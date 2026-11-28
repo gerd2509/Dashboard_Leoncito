@@ -517,13 +517,14 @@ export class ReporteGlobalComponent implements OnInit {
       };
       for (const kpi of this.comparativoKpis) kpi.valores[k] = valoresKpi[kpi.key] ?? 0;
 
-      // Aliados por entidad × periodo (mismas filas que el KPI "Aliados").
+      // MOTOS por entidad × periodo (compañía): mismo bucketMoto() que "Motos por Sede ×
+      // Periodo" — GLOBAL GO / Propio Crédito / Propio Contado / cada aliado.
       const totPer = (aliTotPorPeriodo[k] = this.celdaMotoVacia());
       const genPer = (genTotPorPeriodo[k] = this.celdaMotoVacia());
-      for (const x of rows) {
-        const e = norm(x.entidad);
-        const esPropio = !e || e === 'LEONCITO';
-        const ent = esPropio ? 'PROPIO (LEONCITO)' : e;
+      for (const x of rows.filter(x => x.es_moto)) {
+        const b = this.bucketMoto(norm(x.entidad), !!x.con_cuotas);
+        const esPropio = b === 'LEONCITO_CREDITO' || b === 'LEONCITO_CONTADO';
+        const ent = b;
         let f = aliPorEnt.get(ent);
         if (!f) { f = { entidad: ent, esPropio, porPeriodo: {}, tot: this.celdaMotoVacia() }; aliPorEnt.set(ent, f); }
         const celda = f.porPeriodo[k] ?? (f.porPeriodo[k] = this.celdaMotoVacia());
@@ -589,11 +590,13 @@ export class ReporteGlobalComponent implements OnInit {
     pivTipo.filas.sort((a, b) => (ordenTipoMoto.indexOf(a.sedeKey) + 1 || 99) - (ordenTipoMoto.indexOf(b.sedeKey) + 1 || 99) || b.total - a.total);
     this.comparativoTipo = pivTipo;
     this.comparativoSede = this.buildPivot(sedeEnt, cols);
-    // Propio primero; luego el mismo orden que Aliados por Entidad (GLOBAL GO, BRILLA,
-    // EFECTIVA primero) y el resto por monto.
+    // Mismo orden de columnas que Motos por Sede: GLOBAL GO, Propio Crédito/Contado y
+    // luego cada aliado (BRILLA/EFECTIVA primero, el resto por monto). `entidad` = key del
+    // bucket; se muestra con labelMoto().
+    const ordenFijo = ['GLOBAL GO', 'LEONCITO_CREDITO', 'LEONCITO_CONTADO', ...this.ORDEN_ALIADO];
     const filasAli = [...aliPorEnt.values()].sort((a, b) =>
-      (Number(b.esPropio) - Number(a.esPropio)) ||
-      (this.ORDEN_ALIADO.indexOf(a.entidad) + 1 || 99) - (this.ORDEN_ALIADO.indexOf(b.entidad) + 1 || 99) || b.tot.monto - a.tot.monto);
+      (ordenFijo.indexOf(a.entidad) + 1 || 99) - (ordenFijo.indexOf(b.entidad) + 1 || 99) || b.tot.monto - a.tot.monto)
+      .map(f => ({ ...f, entidad: this.labelMoto(f.entidad) }));
     this.comparativoAliados = { filas: filasAli, totPorPeriodo: aliTotPorPeriodo, total: aliTotal, totGenPorPeriodo: genTotPorPeriodo, totalGen: genTotal };
     this.construirChartComparativo();
   }
@@ -1007,9 +1010,9 @@ export class ReporteGlobalComponent implements OnInit {
     wsMotos.columns.forEach((col, i) => { col.width = i === 0 ? 22 : 13; });
     wsMotos.views = [{ state: 'frozen', xSplit: 1, ySplit: 2 }];
 
-    // Hoja: Aliados por Entidad × Periodo (Ops y S/ por periodo + total).
+    // Hoja: Motos por Entidad × Periodo (Ops y S/ por periodo + total).
     if (this.comparativoAliados) {
-      const wsAli = wb.addWorksheet('Aliados x Entidad x Periodo');
+      const wsAli = wb.addWorksheet('Motos x Entidad x Periodo');
       const f1: string[] = ['Entidad'], f2: string[] = [''];
       for (const b of [...this.comparativoCols, { key: '__TOTAL__', label: 'TOTAL' }]) { f1.push(b.label, ''); f2.push('Ops', 'S/'); }
       const h1 = wsAli.addRow(f1), h2 = wsAli.addRow(f2);
@@ -1019,9 +1022,8 @@ export class ReporteGlobalComponent implements OnInit {
       const celdas = (por: (c: ColPivot) => MotoTipoCelda | undefined, tot: MotoTipoCelda) => [
         ...this.comparativoCols.flatMap(c => [por(c)?.ops || 0, Math.round(por(c)?.monto || 0)]), tot.ops, Math.round(tot.monto)];
       for (const f of this.comparativoAliados.filas) wsAli.addRow([f.entidad, ...celdas(c => f.porPeriodo[c.key], f.tot)]);
-      const trAli = wsAli.addRow(['TOTAL ALIADOS', ...celdas(c => this.comparativoAliados!.totPorPeriodo[c.key], this.comparativoAliados.total)]);
-      const trGen = wsAli.addRow(['TOTAL GENERAL', ...celdas(c => this.comparativoAliados!.totGenPorPeriodo[c.key], this.comparativoAliados.totalGen)]);
-      [trAli, trGen].forEach(tr => tr.eachCell(cell => { cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF3FB' } }; }));
+      const trGen = wsAli.addRow(['TOTAL', ...celdas(c => this.comparativoAliados!.totGenPorPeriodo[c.key], this.comparativoAliados.totalGen)]);
+      [trGen].forEach(tr => tr.eachCell(cell => { cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF3FB' } }; }));
       wsAli.columns.forEach((col, i) => { col.width = i === 0 ? 22 : 13; });
       wsAli.views = [{ state: 'frozen', xSplit: 1, ySplit: 2 }];
     }
