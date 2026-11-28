@@ -116,9 +116,12 @@ export class ReporteGlobalComponent implements OnInit {
   // Aliados por entidad × periodo (entidad ≠ LEONCITO, # operaciones + S/ neto) — mismo
   // criterio que el KPI "Aliados (neto)" / "Operaciones Aliados" y que la tabla Aliados
   // por Entidad del mes individual.
+  // Incluye además la fila PROPIO (Leoncito / sin entidad) al inicio: el subtotal de aliados
+  // cuadra con el KPI y el TOTAL GENERAL (propio + aliados) con el Neto Global.
   comparativoAliados: {
-    filas: { entidad: string; porPeriodo: Partial<Record<string, MotoTipoCelda>>; tot: MotoTipoCelda }[];
+    filas: { entidad: string; esPropio: boolean; porPeriodo: Partial<Record<string, MotoTipoCelda>>; tot: MotoTipoCelda }[];
     totPorPeriodo: Partial<Record<string, MotoTipoCelda>>; total: MotoTipoCelda;
+    totGenPorPeriodo: Partial<Record<string, MotoTipoCelda>>; totalGen: MotoTipoCelda;
   } | null = null;
 
   // ── Gráfico de evolución del Comparativo (crecimiento/decrecimiento) — reutiliza
@@ -476,9 +479,11 @@ export class ReporteGlobalComponent implements OnInit {
     const marcaEnt: { sedeKey: string; sede: string; col: string; value: number }[] = [];
     const tipoEnt: { sedeKey: string; sede: string; col: string; value: number }[] = [];
     const sedeEnt: { sedeKey: string; sede: string; col: string; value: number }[] = [];
-    const aliPorEnt = new Map<string, { entidad: string; porPeriodo: Partial<Record<string, MotoTipoCelda>>; tot: MotoTipoCelda }>();
+    const aliPorEnt = new Map<string, { entidad: string; esPropio: boolean; porPeriodo: Partial<Record<string, MotoTipoCelda>>; tot: MotoTipoCelda }>();
     const aliTotPorPeriodo: Partial<Record<string, MotoTipoCelda>> = {};
     const aliTotal = this.celdaMotoVacia();
+    const genTotPorPeriodo: Partial<Record<string, MotoTipoCelda>> = {};
+    const genTotal = this.celdaMotoVacia();
 
     for (const r of resultados) {
       const k = r.periodo.key;
@@ -514,15 +519,22 @@ export class ReporteGlobalComponent implements OnInit {
 
       // Aliados por entidad × periodo (mismas filas que el KPI "Aliados").
       const totPer = (aliTotPorPeriodo[k] = this.celdaMotoVacia());
-      for (const x of aliadosRows) {
-        const ent = norm(x.entidad);
+      const genPer = (genTotPorPeriodo[k] = this.celdaMotoVacia());
+      for (const x of rows) {
+        const e = norm(x.entidad);
+        const esPropio = !e || e === 'LEONCITO';
+        const ent = esPropio ? 'PROPIO (LEONCITO)' : e;
         let f = aliPorEnt.get(ent);
-        if (!f) { f = { entidad: ent, porPeriodo: {}, tot: this.celdaMotoVacia() }; aliPorEnt.set(ent, f); }
+        if (!f) { f = { entidad: ent, esPropio, porPeriodo: {}, tot: this.celdaMotoVacia() }; aliPorEnt.set(ent, f); }
         const celda = f.porPeriodo[k] ?? (f.porPeriodo[k] = this.celdaMotoVacia());
         celda.ops += x.ops || 0; celda.monto += x.neto || 0;
         f.tot.ops += x.ops || 0; f.tot.monto += x.neto || 0;
-        totPer.ops += x.ops || 0; totPer.monto += x.neto || 0;
-        aliTotal.ops += x.ops || 0; aliTotal.monto += x.neto || 0;
+        genPer.ops += x.ops || 0; genPer.monto += x.neto || 0;
+        genTotal.ops += x.ops || 0; genTotal.monto += x.neto || 0;
+        if (!esPropio) {
+          totPer.ops += x.ops || 0; totPer.monto += x.neto || 0;
+          aliTotal.ops += x.ops || 0; aliTotal.monto += x.neto || 0;
+        }
       }
 
       // Detalle de motos por sede: mismo criterio que la tabla "Motos por Sede" del mes
@@ -577,10 +589,12 @@ export class ReporteGlobalComponent implements OnInit {
     pivTipo.filas.sort((a, b) => (ordenTipoMoto.indexOf(a.sedeKey) + 1 || 99) - (ordenTipoMoto.indexOf(b.sedeKey) + 1 || 99) || b.total - a.total);
     this.comparativoTipo = pivTipo;
     this.comparativoSede = this.buildPivot(sedeEnt, cols);
-    // Mismo orden que Aliados por Entidad (GLOBAL GO, BRILLA, EFECTIVA primero) y luego por monto.
+    // Propio primero; luego el mismo orden que Aliados por Entidad (GLOBAL GO, BRILLA,
+    // EFECTIVA primero) y el resto por monto.
     const filasAli = [...aliPorEnt.values()].sort((a, b) =>
+      (Number(b.esPropio) - Number(a.esPropio)) ||
       (this.ORDEN_ALIADO.indexOf(a.entidad) + 1 || 99) - (this.ORDEN_ALIADO.indexOf(b.entidad) + 1 || 99) || b.tot.monto - a.tot.monto);
-    this.comparativoAliados = { filas: filasAli, totPorPeriodo: aliTotPorPeriodo, total: aliTotal };
+    this.comparativoAliados = { filas: filasAli, totPorPeriodo: aliTotPorPeriodo, total: aliTotal, totGenPorPeriodo: genTotPorPeriodo, totalGen: genTotal };
     this.construirChartComparativo();
   }
 
@@ -1005,8 +1019,9 @@ export class ReporteGlobalComponent implements OnInit {
       const celdas = (por: (c: ColPivot) => MotoTipoCelda | undefined, tot: MotoTipoCelda) => [
         ...this.comparativoCols.flatMap(c => [por(c)?.ops || 0, Math.round(por(c)?.monto || 0)]), tot.ops, Math.round(tot.monto)];
       for (const f of this.comparativoAliados.filas) wsAli.addRow([f.entidad, ...celdas(c => f.porPeriodo[c.key], f.tot)]);
-      const trAli = wsAli.addRow(['TOTAL', ...celdas(c => this.comparativoAliados!.totPorPeriodo[c.key], this.comparativoAliados.total)]);
-      trAli.eachCell(cell => { cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF3FB' } }; });
+      const trAli = wsAli.addRow(['TOTAL ALIADOS', ...celdas(c => this.comparativoAliados!.totPorPeriodo[c.key], this.comparativoAliados.total)]);
+      const trGen = wsAli.addRow(['TOTAL GENERAL', ...celdas(c => this.comparativoAliados!.totGenPorPeriodo[c.key], this.comparativoAliados.totalGen)]);
+      [trAli, trGen].forEach(tr => tr.eachCell(cell => { cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF3FB' } }; }));
       wsAli.columns.forEach((col, i) => { col.width = i === 0 ? 22 : 13; });
       wsAli.views = [{ state: 'frozen', xSplit: 1, ySplit: 2 }];
     }

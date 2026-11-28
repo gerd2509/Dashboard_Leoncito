@@ -70,6 +70,14 @@
 .rg-celda-moto b { display: block; font-size: 13px; color: #1E3A5F; }
 .rg-celda-moto small { display: block; font-size: 10.5px; color: #8d99a8; }
 .rg-celda-moto.tot b { color: #EF6C00; }
+/* Propio y Aliados × Periodo: todo centrado, columnas de periodo del mismo ancho. */
+.rg-comp-ali { table-layout: fixed; }
+.rg-comp-ali thead th:first-child { width: 190px; }
+.rg-comp-ali th, .rg-comp-ali td { text-align: center !important; }
+.rg-comp-ali .rg-ali-ent { font-weight: 700; color: #1E3A5F; min-width: 150px; }
+.rg-comp-ali tr.rg-ali-propio td { background: #f2f8ff; }
+.rg-comp-ali tr.rg-ali-propio .rg-ali-ent { color: #1A5FAD; }
+.rg-comp-ali tfoot tr.rg-ali-gen td { background: #e6eef9; border-top: 2px solid #c9d8ee; }
 
 .am-card { background: #fff; border: 1px solid #e6edf5; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(20,50,90,.05); }
 .am-cardhead { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 800; color: #fff; padding: 12px 16px; background: #283593; }
