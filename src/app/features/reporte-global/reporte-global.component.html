@@ -85,6 +85,17 @@
       <ng-container *ngTemplateOutlet="tablaKpis"></ng-container>
     </div>
 
+    <!-- ── Aliados por entidad × periodo (operaciones y S/ neto, compañía) ── -->
+    <div class="am-cardhead fte rg-comp-sub">
+      <mat-icon>handshake</mat-icon> Aliados por Entidad × Periodo <em>(operaciones y S/ neto, compañía)</em>
+      <button class="rg-ampliar" type="button" (click)="abrirAmpliado('aliados')" title="Ver en grande">
+        <mat-icon>open_in_full</mat-icon>
+      </button>
+    </div>
+    <div class="am-scroll">
+      <ng-container *ngTemplateOutlet="tablaAliadosPeriodo"></ng-container>
+    </div>
+
     <!-- ── Motos por sede × periodo: GLOBAL GO / Propio Crédito-Contado / otras entidades,
          operaciones y S/ (incl. Piura/Lima) ── -->
     <div class="am-cardhead moto rg-comp-sub">
@@ -167,6 +178,39 @@
         </td>
       </tr>
     </tbody>
+  </table>
+</ng-template>
+
+<ng-template #tablaAliadosPeriodo>
+  <table class="am-table rg-comp-motos-tabla" *ngIf="comparativoAliados">
+    <thead>
+      <tr>
+        <th class="ta-l">Entidad</th>
+        <th *ngFor="let c of comparativoCols">{{ c.label }}</th>
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let f of comparativoAliados.filas">
+        <td class="ta-l">{{ f.entidad }}</td>
+        <td class="rg-celda-moto" *ngFor="let c of comparativoCols">
+          <b>{{ (f.porPeriodo[c.key]?.ops || 0) | number }}</b>
+          <small>{{ soles(f.porPeriodo[c.key]?.monto || 0) }}</small>
+        </td>
+        <td class="rg-celda-moto tot"><b>{{ f.tot.ops | number }}</b><small>{{ soles(f.tot.monto) }}</small></td>
+      </tr>
+      <tr *ngIf="!comparativoAliados.filas.length" class="vacio"><td [attr.colspan]="comparativoCols.length + 2">Sin datos para el periodo</td></tr>
+    </tbody>
+    <tfoot *ngIf="comparativoAliados.filas.length">
+      <tr>
+        <td class="ta-l">TOTAL</td>
+        <td class="rg-celda-moto tot" *ngFor="let c of comparativoCols">
+          <b>{{ (comparativoAliados.totPorPeriodo[c.key]?.ops || 0) | number }}</b>
+          <small>{{ soles(comparativoAliados.totPorPeriodo[c.key]?.monto || 0) }}</small>
+        </td>
+        <td class="rg-celda-moto tot"><b>{{ comparativoAliados.total.ops | number }}</b><small>{{ soles(comparativoAliados.total.monto) }}</small></td>
+      </tr>
+    </tfoot>
   </table>
 </ng-template>
 
@@ -309,11 +353,11 @@
   <div class="rg-detalle-modal rg-amplio-modal" [class.rg-amplio-chart]="popupAmpliado === 'chart'" (click)="$event.stopPropagation()">
     <div class="rg-detalle-head" [style.background]="'#1A5FAD'">
       <div class="rg-detalle-head-ico">
-        <mat-icon>{{ popupAmpliado === 'kpis' ? 'insights' : (popupAmpliado === 'motos' ? 'two_wheeler' : (popupAmpliado === 'marca' ? 'sell' : (popupAmpliado === 'tipo' ? 'two_wheeler' : (popupAmpliado === 'sede' ? 'store' : 'show_chart')))) }}</mat-icon>
+        <mat-icon>{{ popupAmpliado === 'kpis' ? 'insights' : popupAmpliado === 'aliados' ? 'handshake' : (popupAmpliado === 'motos' ? 'two_wheeler' : (popupAmpliado === 'marca' ? 'sell' : (popupAmpliado === 'tipo' ? 'two_wheeler' : (popupAmpliado === 'sede' ? 'store' : 'show_chart')))) }}</mat-icon>
       </div>
       <div class="rg-detalle-head-txt">
         <h3>
-          {{ popupAmpliado === 'kpis' ? 'Indicadores (Compañía)' : (popupAmpliado === 'motos' ? 'Motos por Sede × Periodo' : (popupAmpliado === 'marca' ? 'Motos por Marca × Periodo' : (popupAmpliado === 'tipo' ? 'Motos por Tipo × Periodo' : (popupAmpliado === 'sede' ? 'Motos por Sede × Periodo (# motos)' : 'Evolución')))) }}
+          {{ popupAmpliado === 'kpis' ? 'Indicadores (Compañía)' : popupAmpliado === 'aliados' ? 'Aliados por Entidad × Periodo' : (popupAmpliado === 'motos' ? 'Motos por Sede × Periodo' : (popupAmpliado === 'marca' ? 'Motos por Marca × Periodo' : (popupAmpliado === 'tipo' ? 'Motos por Tipo × Periodo' : (popupAmpliado === 'sede' ? 'Motos por Sede × Periodo (# motos)' : 'Evolución')))) }}
         </h3>
       </div>
       <div class="rg-chart-tools" *ngIf="popupAmpliado === 'chart'">
@@ -339,7 +383,7 @@
         <ng-container *ngTemplateOutlet="graficoComp; context: { ampliado: true }"></ng-container>
       </ng-container>
       <ng-template #tablasAmpliadas>
-        <ng-container *ngTemplateOutlet="popupAmpliado === 'kpis' ? tablaKpis : (popupAmpliado === 'motos' ? tablaMotosSedePeriodo : (popupAmpliado === 'tipo' ? tablaMotosTipo : (popupAmpliado === 'sede' ? tablaMotosSedeCant : tablaMotosMarca)))"></ng-container>
+        <ng-container *ngTemplateOutlet="popupAmpliado === 'kpis' ? tablaKpis : popupAmpliado === 'aliados' ? tablaAliadosPeriodo : (popupAmpliado === 'motos' ? tablaMotosSedePeriodo : (popupAmpliado === 'tipo' ? tablaMotosTipo : (popupAmpliado === 'sede' ? tablaMotosSedeCant : tablaMotosMarca)))"></ng-container>
       </ng-template>
     </div>
   </div>

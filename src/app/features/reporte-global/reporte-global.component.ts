@@ -113,6 +113,13 @@ export class ReporteGlobalComponent implements OnInit {
   comparativoTipo: Pivot | null = null;
   // Motos por sede × periodo (# motos, mismo conteo que marca/tipo: sin refacturaciones).
   comparativoSede: Pivot | null = null;
+  // Aliados por entidad × periodo (entidad ≠ LEONCITO, # operaciones + S/ neto) — mismo
+  // criterio que el KPI "Aliados (neto)" / "Operaciones Aliados" y que la tabla Aliados
+  // por Entidad del mes individual.
+  comparativoAliados: {
+    filas: { entidad: string; porPeriodo: Partial<Record<string, MotoTipoCelda>>; tot: MotoTipoCelda }[];
+    totPorPeriodo: Partial<Record<string, MotoTipoCelda>>; total: MotoTipoCelda;
+  } | null = null;
 
   // ── Gráfico de evolución del Comparativo (crecimiento/decrecimiento) — reutiliza
   // los mismos indicadores de comparativoKpis, así que no pide datos aparte. Mismo
@@ -350,8 +357,8 @@ export class ReporteGlobalComponent implements OnInit {
 
   // ── Popup "Ver en grande" de las 3 tablas del Comparativo (KPIs / Motos por Sede ×
   // Periodo / Motos por Marca × Periodo) — mismas tablas, agrandadas en un modal. ──
-  popupAmpliado: '' | 'kpis' | 'motos' | 'marca' | 'tipo' | 'sede' | 'chart' = '';
-  abrirAmpliado(t: 'kpis' | 'motos' | 'marca' | 'tipo' | 'sede' | 'chart'): void { this.popupAmpliado = t; }
+  popupAmpliado: '' | 'kpis' | 'aliados' | 'motos' | 'marca' | 'tipo' | 'sede' | 'chart' = '';
+  abrirAmpliado(t: 'kpis' | 'aliados' | 'motos' | 'marca' | 'tipo' | 'sede' | 'chart'): void { this.popupAmpliado = t; }
   cerrarAmpliado(): void { this.popupAmpliado = ''; }
 
   constructor(private fb: UntypedFormBuilder) {
@@ -422,6 +429,7 @@ export class ReporteGlobalComponent implements OnInit {
     this.comparativoMarca = null;
     this.comparativoTipo = null;
     this.comparativoSede = null;
+    this.comparativoAliados = null;
     this.comparativoCols = [];
     this.puntosComp = [];
     this.seriesChartComp = [];
@@ -468,6 +476,9 @@ export class ReporteGlobalComponent implements OnInit {
     const marcaEnt: { sedeKey: string; sede: string; col: string; value: number }[] = [];
     const tipoEnt: { sedeKey: string; sede: string; col: string; value: number }[] = [];
     const sedeEnt: { sedeKey: string; sede: string; col: string; value: number }[] = [];
+    const aliPorEnt = new Map<string, { entidad: string; porPeriodo: Partial<Record<string, MotoTipoCelda>>; tot: MotoTipoCelda }>();
+    const aliTotPorPeriodo: Partial<Record<string, MotoTipoCelda>> = {};
+    const aliTotal = this.celdaMotoVacia();
 
     for (const r of resultados) {
       const k = r.periodo.key;
@@ -500,6 +511,19 @@ export class ReporteGlobalComponent implements OnInit {
         margen: margenTotal,
       };
       for (const kpi of this.comparativoKpis) kpi.valores[k] = valoresKpi[kpi.key] ?? 0;
+
+      // Aliados por entidad × periodo (mismas filas que el KPI "Aliados").
+      const totPer = (aliTotPorPeriodo[k] = this.celdaMotoVacia());
+      for (const x of aliadosRows) {
+        const ent = norm(x.entidad);
+        let f = aliPorEnt.get(ent);
+        if (!f) { f = { entidad: ent, porPeriodo: {}, tot: this.celdaMotoVacia() }; aliPorEnt.set(ent, f); }
+        const celda = f.porPeriodo[k] ?? (f.porPeriodo[k] = this.celdaMotoVacia());
+        celda.ops += x.ops || 0; celda.monto += x.neto || 0;
+        f.tot.ops += x.ops || 0; f.tot.monto += x.neto || 0;
+        totPer.ops += x.ops || 0; totPer.monto += x.neto || 0;
+        aliTotal.ops += x.ops || 0; aliTotal.monto += x.neto || 0;
+      }
 
       // Detalle de motos por sede: mismo criterio que la tabla "Motos por Sede" del mes
       // individual — GLOBAL GO / Propio Crédito / Propio Contado / cada otra entidad.
@@ -553,6 +577,10 @@ export class ReporteGlobalComponent implements OnInit {
     pivTipo.filas.sort((a, b) => (ordenTipoMoto.indexOf(a.sedeKey) + 1 || 99) - (ordenTipoMoto.indexOf(b.sedeKey) + 1 || 99) || b.total - a.total);
     this.comparativoTipo = pivTipo;
     this.comparativoSede = this.buildPivot(sedeEnt, cols);
+    // Mismo orden que Aliados por Entidad (GLOBAL GO, BRILLA, EFECTIVA primero) y luego por monto.
+    const filasAli = [...aliPorEnt.values()].sort((a, b) =>
+      (this.ORDEN_ALIADO.indexOf(a.entidad) + 1 || 99) - (this.ORDEN_ALIADO.indexOf(b.entidad) + 1 || 99) || b.tot.monto - a.tot.monto);
+    this.comparativoAliados = { filas: filasAli, totPorPeriodo: aliTotPorPeriodo, total: aliTotal };
     this.construirChartComparativo();
   }
 
@@ -965,6 +993,23 @@ export class ReporteGlobalComponent implements OnInit {
     wsMotos.columns.forEach((col, i) => { col.width = i === 0 ? 22 : 13; });
     wsMotos.views = [{ state: 'frozen', xSplit: 1, ySplit: 2 }];
 
+    // Hoja: Aliados por Entidad × Periodo (Ops y S/ por periodo + total).
+    if (this.comparativoAliados) {
+      const wsAli = wb.addWorksheet('Aliados x Entidad x Periodo');
+      const f1: string[] = ['Entidad'], f2: string[] = [''];
+      for (const b of [...this.comparativoCols, { key: '__TOTAL__', label: 'TOTAL' }]) { f1.push(b.label, ''); f2.push('Ops', 'S/'); }
+      const h1 = wsAli.addRow(f1), h2 = wsAli.addRow(f2);
+      [h1, h2].forEach(hr => hr.eachCell(cell => { cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A5FAD' } }; }));
+      wsAli.mergeCells(1, 1, 2, 1);
+      for (let i = 0; i <= this.comparativoCols.length; i++) wsAli.mergeCells(1, 2 + i * 2, 1, 3 + i * 2);
+      const celdas = (por: (c: ColPivot) => MotoTipoCelda | undefined, tot: MotoTipoCelda) => [
+        ...this.comparativoCols.flatMap(c => [por(c)?.ops || 0, Math.round(por(c)?.monto || 0)]), tot.ops, Math.round(tot.monto)];
+      for (const f of this.comparativoAliados.filas) wsAli.addRow([f.entidad, ...celdas(c => f.porPeriodo[c.key], f.tot)]);
+      const trAli = wsAli.addRow(['TOTAL', ...celdas(c => this.comparativoAliados!.totPorPeriodo[c.key], this.comparativoAliados.total)]);
+      trAli.eachCell(cell => { cell.font = { bold: true }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF3FB' } }; });
+      wsAli.columns.forEach((col, i) => { col.width = i === 0 ? 22 : 13; });
+      wsAli.views = [{ state: 'frozen', xSplit: 1, ySplit: 2 }];
+    }
     // Hoja 3: Motos por Marca × Periodo (compañía completa, # operaciones).
     if (this.comparativoMarca) this.hojaPivot(wb, 'Motos x Marca x Periodo', this.comparativoMarca, false, 'Marca');
     // Hoja 4: Motos por Tipo × Periodo (Moto Lineal / Mototaxi / Moto Carguera).
