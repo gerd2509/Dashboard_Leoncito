@@ -99,7 +99,7 @@
 
     <!-- ── Motos por entidad × periodo (GLOBAL GO / Propio Crédito-Contado / aliados, compañía) ── -->
     <div class="am-cardhead moto rg-comp-sub">
-      <mat-icon>handshake</mat-icon> Motos por Entidad × Periodo <em>(operaciones y S/ neto, compañía)</em>
+      <mat-icon>handshake</mat-icon> Motos por Entidad × Periodo <em>(operaciones y S/ neto, compañía · clic en un número para ver el detalle)</em>
       <button class="rg-ampliar" type="button" (click)="abrirAmpliado('aliados')" title="Ver en grande">
         <mat-icon>open_in_full</mat-icon>
       </button>
@@ -193,7 +193,9 @@
     <tbody>
       <tr *ngFor="let f of comparativoAliados.filas" [class.rg-ali-propio]="f.esPropio">
         <td class="rg-ali-ent">{{ f.entidad }}</td>
-        <td class="rg-celda-moto" *ngFor="let c of comparativoCols">
+        <td class="rg-celda-moto" *ngFor="let c of comparativoCols" [class.rg-celda-link]="f.porPeriodo[c.key]?.ops"
+            (click)="f.porPeriodo[c.key]?.ops && abrirDetalleEntidadComparativo(f, c)"
+            [title]="f.porPeriodo[c.key]?.ops ? 'Ver el detalle de estas ventas' : ''">
           <b>{{ (f.porPeriodo[c.key]?.ops || 0) | number }}</b>
           <small>{{ soles(f.porPeriodo[c.key]?.monto || 0) }}</small>
         </td>

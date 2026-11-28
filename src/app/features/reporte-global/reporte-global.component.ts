@@ -119,7 +119,7 @@ export class ReporteGlobalComponent implements OnInit {
   // Incluye además la fila PROPIO (Leoncito / sin entidad) al inicio: el subtotal de aliados
   // cuadra con el KPI y el TOTAL GENERAL (propio + aliados) con el Neto Global.
   comparativoAliados: {
-    filas: { entidad: string; esPropio: boolean; porPeriodo: Partial<Record<string, MotoTipoCelda>>; tot: MotoTipoCelda }[];
+    filas: { key: string; entidad: string; esPropio: boolean; porPeriodo: Partial<Record<string, MotoTipoCelda>>; tot: MotoTipoCelda }[];
     totPorPeriodo: Partial<Record<string, MotoTipoCelda>>; total: MotoTipoCelda;
     totGenPorPeriodo: Partial<Record<string, MotoTipoCelda>>; totalGen: MotoTipoCelda;
   } | null = null;
@@ -216,6 +216,33 @@ export class ReporteGlobalComponent implements OnInit {
   // Por periodo del comparativo: año/mes/corte de día y textos de sede (tal cual en la BD)
   // que entraron al cálculo — para pedir el detalle de una celda con el mismo universo.
   private comparativoPeriodoInfo = new Map<string, { anio: number; mes: number; dia?: number; sedesRaw: string[] }>();
+
+  /** Clic en una celda de Motos por Entidad × Periodo → motos de esa entidad en ese periodo
+   *  (compañía). Propio Crédito/Contado piden la entidad real LEONCITO + filtro de cuotas,
+   *  igual que la tabla Motos por Sede del mes individual. */
+  async abrirDetalleEntidadComparativo(fila: { key: string; entidad: string }, col: ColPivot): Promise<void> {
+    const info = this.comparativoPeriodoInfo.get(col.key);
+    if (!info || !info.sedesRaw.length) return;
+    const esPropio = fila.key === 'LEONCITO_CREDITO' || fila.key === 'LEONCITO_CONTADO';
+    const filtro = {
+      entidad: esPropio ? 'LEONCITO' : fila.key,
+      soloMoto: true,
+      ...(esPropio ? { conCuotas: fila.key === 'LEONCITO_CREDITO' } : {}),
+    };
+    this.detalleTitulo = `Motos ${fila.entidad} — ${col.label}`;
+    this.detalleColor = '#EF6C00';
+    this.detalleCompleto = true;
+    this.detalleAbierto = true;
+    this.detalleCargando = true;
+    this.detalleFilas = [];
+    try {
+      const filas = await lastValueFrom(this.ventas.obtenerReporteGlobalDetalle(info.anio, info.mes, info.dia, info.sedesRaw, filtro));
+      this.detalleFilas = filas || [];
+    } catch (e) {
+      console.error('Error detalle comparativo por entidad:', e);
+    }
+    this.detalleCargando = false;
+  }
 
   /** Clic en una celda de Motos por Marca/Tipo × Periodo → ventas de ese periodo (compañía). */
   async abrirDetalleComparativo(fila: FilaPivot, col: ColPivot, dimension: 'marca' | 'tipo' | 'sede'): Promise<void> {
@@ -562,7 +589,10 @@ export class ReporteGlobalComponent implements OnInit {
       const motosSede = r.motos.filter((m: any) => this.sedeInfo(m.sede).key !== 'otras');
       this.comparativoPeriodoInfo.set(k, {
         anio: r.periodo.anio, mes: r.periodo.mes, dia: r.dia,
-        sedesRaw: [...new Set<string>(r.motos.map((m: any) => m.sede).filter((x: string) => this.sedeInfo(x).key !== 'otras'))],
+        // Sedes de las motos (endpoint de motos) + las de las filas moto de reporte-global
+        // (Motos por Entidad × Periodo sale de esas filas): mismo universo al pedir el detalle.
+        sedesRaw: [...new Set<string>([...r.motos.map((m: any) => m.sede), ...rows.filter(x => x.es_moto).map(x => x.sede)]
+          .filter((x: string) => this.sedeInfo(x).key !== 'otras'))],
       });
       const porMarca = new Map<string, number>();
       motosSede.forEach((m: any) => porMarca.set(m.marca, (porMarca.get(m.marca) || 0) + (m.motos || 0)));
@@ -596,7 +626,7 @@ export class ReporteGlobalComponent implements OnInit {
     const ordenFijo = ['GLOBAL GO', 'LEONCITO_CREDITO', 'LEONCITO_CONTADO', ...this.ORDEN_ALIADO];
     const filasAli = [...aliPorEnt.values()].sort((a, b) =>
       (ordenFijo.indexOf(a.entidad) + 1 || 99) - (ordenFijo.indexOf(b.entidad) + 1 || 99) || b.tot.monto - a.tot.monto)
-      .map(f => ({ ...f, entidad: this.labelMoto(f.entidad) }));
+      .map(f => ({ ...f, key: f.entidad, entidad: this.labelMoto(f.entidad) }));
     this.comparativoAliados = { filas: filasAli, totPorPeriodo: aliTotPorPeriodo, total: aliTotal, totGenPorPeriodo: genTotPorPeriodo, totalGen: genTotal };
     this.construirChartComparativo();
   }
