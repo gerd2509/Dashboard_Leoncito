@@ -76,6 +76,11 @@
                   <option [value]="4">Jueves</option>
                   <option [value]="5">Viernes</option>
                 </select>
+              } @else if (tienePlanSem) {
+                <span title="Días de descanso entre semana de este mes (plan del mes)">{{ a.corto }}</span>
+                <input class="txt-dias" [value]="diasPlanTexto(a.nombre)"
+                  (change)="setDiasPlan(a.nombre, $any($event.target).value)" placeholder="días, ej: 1, 10, 29"
+                  [title]="'Descansa: ' + (diasPlanTexto(a.nombre) || '—')">
               } @else {
                 <span title="Su día cambia cada semana: rota entre martes, miércoles y jueves">{{ a.corto }} ↻</span>
                 <select [ngModel]="reglaDe(a.nombre).grupo" (ngModelChange)="cambiarGrupo(a.nombre, +$event)">
@@ -91,7 +96,11 @@
               </label>
             </div>
           }
-          <div class="fijo-leyenda">↻ = rota de día cada semana según su grupo. * = día fijo e inamovible (no rota, no se suspende aunque esa semana le toque domingo).</div>
+          @if (tienePlanSem) {
+            <div class="fijo-leyenda">Este mes usa un <b>plan fijo de días</b>: escribe los días del mes en que descansa entre semana, separados por coma. * = día fijo semanal e inamovible.</div>
+          } @else {
+            <div class="fijo-leyenda">↻ = rota de día cada semana según su grupo. * = día fijo e inamovible (no rota, no se suspende aunque esa semana le toque domingo).</div>
+          }
         </div>
       </div>
     </div>

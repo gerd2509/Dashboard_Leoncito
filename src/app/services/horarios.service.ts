@@ -18,9 +18,16 @@ export interface HorarioRotacionAsesor {
   inamovible: boolean;
   nota?: string | null;
 }
+/** Plan explícito del mes: días (1-31) de descanso entre semana de un asesor. Si existe,
+ *  reemplaza a la rotación automática por grupo para ese mes. */
+export interface HorarioDescansoSem {
+  asesor: string;
+  dias: number[];
+}
 export interface HorarioReglas {
   slots: HorarioSlot[];
   rotacion: HorarioRotacionAsesor[];
+  descansosSem?: HorarioDescansoSem[];
 }
 export interface HorarioCambio {
   id: number; asesor: string; fecha: string; tipo: string;
@@ -63,6 +70,8 @@ export function estadoDiaAsesor(
   if (dow === 0) return tieneDomingoEstaSemana ? 'desc-dom' : 'trabaja';
 
   const regla = reglas.rotacion.find(r => r.asesor === asesor);
+  const plan = (reglas.descansosSem || []).find(p => p.asesor === asesor);
+  if (plan && !regla?.inamovible) return plan.dias.includes(dia) ? 'desc-sem' : 'trabaja';
   if (!regla) return 'trabaja';
   const domRef = domingoDeLaSemana(dia);
   const diaQueLeToca = regla.inamovible ? regla.diaFijo : (regla.grupo != null ? diaRotacion(regla.grupo, domRef) : null);
@@ -82,8 +91,9 @@ export class HorariosService {
     return this.http.get<HorarioReglas>(`${this.base}/horarios/reglas`, { params });
   }
 
-  guardarReglas(sede: string, anio: number, mes: number, slots: HorarioSlot[], rotacion: HorarioRotacionAsesor[]): Observable<{ success: boolean }> {
-    return this.http.put<{ success: boolean }>(`${this.base}/horarios/reglas`, { sede, anio, mes, slots, rotacion });
+  guardarReglas(sede: string, anio: number, mes: number, slots: HorarioSlot[], rotacion: HorarioRotacionAsesor[],
+                descansosSem: HorarioDescansoSem[]): Observable<{ success: boolean }> {
+    return this.http.put<{ success: boolean }>(`${this.base}/horarios/reglas`, { sede, anio, mes, slots, rotacion, descansosSem });
   }
 
   obtenerCambios(sede: string, anio: number, mes: number): Observable<HorarioCambio[]> {

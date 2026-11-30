@@ -3,7 +3,7 @@ import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { MatIconModule } from '@angular/material/icon';
 import { lastValueFrom } from 'rxjs';
 import { CapSedesService } from '../../services/cap-sedes.service';
-import { HorariosService, HorarioSlot, HorarioRotacionAsesor, HorarioCambio } from '../../services/horarios.service';
+import { HorariosService, HorarioSlot, HorarioRotacionAsesor, HorarioCambio, HorarioDescansoSem } from '../../services/horarios.service';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
 
 // Sede fija por ahora — el módulo nace solo para Realzza Chiclayo.
@@ -17,6 +17,13 @@ const EXCLUIDOS_ROTACION = new Set([
   'MORALES ÑIQUE MARIA CANDELARIA',
   'MORETO DELGADO PATRICIA ESTEFANY',
 ]);
+
+// Bajas por mes: desde ese mes (YYYY-MM) ya no aparecen en la rotación, aunque el CAP
+// todavía las tenga ACTIVO (cuando el CAP pase a RENUNCIA desaparecen solas de todos los meses).
+const BAJAS_DESDE: Record<string, string> = {
+  'QUISPE FONSECA KAREN AIMEE': '2026-12',
+  'BELEN CARRASCO MARYORI JAHAIRA': '2026-12',
+};
 
 // Nombres cortos conocidos (para los demás, se deriva automáticamente del 3er token del nombre CAP).
 const NOMBRES_CORTOS: Record<string, string> = {
@@ -113,7 +120,12 @@ export class HorariosComponent implements OnInit {
     { anio: 2026, mes: 12, label: 'Diciembre 2026' },
   ];
 
+  private rosterCompleto: AsesorVM[] = [];
   asesores: AsesorVM[] = [];
+  /** Plan explícito del mes (días de descanso entre semana por asesor). Vacío = rotación automática. */
+  descansosSem: HorarioDescansoSem[] = [];
+  private planSemMap = new Map<string, number[]>();
+  get tienePlanSem(): boolean { return this.descansosSem.length > 0; }
   pendientesCap: string[] = [];
   slots: HorarioSlot[] = [];
   rotacion: HorarioRotacionAsesor[] = [];
@@ -138,6 +150,10 @@ export class HorariosComponent implements OnInit {
   }
 
   async ngOnInit() {
+    // Abre en el mes actual si está entre las opciones.
+    const hoy = new Date();
+    const actual = this.opcionesMes.find(o => o.anio === hoy.getFullYear() && o.mes === hoy.getMonth() + 1);
+    if (actual) { this.anio = actual.anio; this.mes = actual.mes; }
     await this.cargarRoster();
     await this.cargarMes();
   }
@@ -151,7 +167,7 @@ export class HorariosComponent implements OnInit {
 
   private async cargarRoster() {
     const filas = await this.capSedes.filasSede(SEDE, true);
-    this.asesores = filas
+    this.rosterCompleto = filas
       .map(f => f.vendedor.toUpperCase())
       .filter(nombre => !EXCLUIDOS_ROTACION.has(nombre))
       .map(nombre => ({ nombre, corto: this.nombreCorto(nombre) }))
@@ -172,12 +188,15 @@ export class HorariosComponent implements OnInit {
     this.cargando = true;
     try {
       this.diasMes = Array.from({ length: new Date(this.anio, this.mes, 0).getDate() }, (_, i) => i + 1);
+      const ym = `${this.anio}-${String(this.mes).padStart(2, '0')}`;
+      this.asesores = this.rosterCompleto.filter(a => !BAJAS_DESDE[a.nombre] || ym < BAJAS_DESDE[a.nombre]);
       const [reglas, cambios] = await Promise.all([
         lastValueFrom(this.horariosSvc.obtenerReglas(SEDE, this.anio, this.mes)),
         lastValueFrom(this.horariosSvc.obtenerCambios(SEDE, this.anio, this.mes)),
       ]);
       this.slots = reglas.slots || [];
       this.rotacion = reglas.rotacion || [];
+      this.descansosSem = reglas.descansosSem || [];
       this.cambios = cambios || [];
 
       const nombresRoster = new Set(this.asesores.map(a => a.nombre));
@@ -203,6 +222,7 @@ export class HorariosComponent implements OnInit {
 
   private reconstruirMapas() {
     this.rotacionMap = new Map(this.rotacion.map(r => [r.asesor, r]));
+    this.planSemMap = new Map(this.descansosSem.map(p => [p.asesor, p.dias || []]));
     this.cambiosMap = new Map(this.cambios.map(c => [`${c.asesor}|${this.diaDeFecha(c.fecha)}`, c]));
   }
 
@@ -256,6 +276,9 @@ export class HorariosComponent implements OnInit {
     const tieneDomingoEstaSemana = this.descansaDomingoEsaSemana(asesor, dia);
     if (dow === 0) return tieneDomingoEstaSemana ? { tipo: 'desc-dom' } : { tipo: 'trabaja' };
     const regla = this.rotacionMap.get(asesor);
+    // Plan explícito del mes: sus días de descanso entre semana son exactamente esos.
+    const plan = this.planSemMap.get(asesor);
+    if (plan && !regla?.inamovible) return plan.includes(dia) ? { tipo: 'desc-sem' } : { tipo: 'trabaja' };
     if (!regla) return { tipo: 'trabaja' };
     const domRef = this.domingoDeLaSemana(dia);
     let diaQueLeToca = regla.inamovible ? regla.diaFijo : (regla.grupo != null ? this.diaRotacion(regla.grupo, domRef) : null);
@@ -355,8 +378,19 @@ export class HorariosComponent implements OnInit {
     this.guardarReglas();
   }
 
+  diasPlanTexto(asesor: string): string { return (this.planSemMap.get(asesor) || []).join(', '); }
+  setDiasPlan(asesor: string, texto: string) {
+    const dias = texto.split(',').map(s => parseInt(s.trim(), 10))
+      .filter(n => !isNaN(n) && n >= 1 && n <= this.diasMes.length && this.diaSemana(n) !== 0);
+    const p = this.descansosSem.find(x => x.asesor === asesor);
+    if (p) p.dias = dias; else this.descansosSem.push({ asesor, dias });
+    this.reconstruirMapas();
+    this.guardarReglas();
+  }
+  diaCorto(d: number): string { return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][this.diaSemana(d)] + ' ' + d; }
+
   async guardarReglas() {
-    await lastValueFrom(this.horariosSvc.guardarReglas(SEDE, this.anio, this.mes, this.slots, this.rotacion));
+    await lastValueFrom(this.horariosSvc.guardarReglas(SEDE, this.anio, this.mes, this.slots, this.rotacion, this.descansosSem));
   }
 
   toggleCard(cual: 'reglas' | 'cal' | 'log') {
