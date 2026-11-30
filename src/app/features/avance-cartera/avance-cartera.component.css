@@ -168,6 +168,17 @@ mat-icon.girando { animation: ac-spin .8s linear infinite; }
 .part-venta-naturaleza h4, .part-venta-detalle h4 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--texto); }
 .part-venta-detalle-scroll { max-height: 420px; overflow-y: auto; }
 @media (max-width: 900px) { .part-venta-body { grid-template-columns: 1fr; } }
+/* Ranking por sede de NUEVO / R. NO ASIGNADO */
+.ranking-tipo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+.ranking-tipo h5 { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: var(--azul); }
+.ranking-tipo h5 small { font-weight: 600; color: var(--gris); margin-left: 6px; }
+.ranking-tipo table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ranking-tipo tfoot td { padding: 8px 10px; border-top: 2px solid var(--borde); text-align: center; font-weight: 800; background: var(--azul-suave); }
+.ranking-tipo tfoot td.left { text-align: left; }
+.ranking-tipo tr.rk-sel td { background: #FFF3E0 !important; }
+.rk-link { color: var(--azul); cursor: pointer; text-decoration: underline dotted; font-weight: 700; }
+.rk-link:hover { text-decoration: underline; }
+.rk-detalle .asesor-head h4 { margin: 0; }
 
 /* Tabla asesores */
 .tabla-asesores { margin-bottom: 20px; }

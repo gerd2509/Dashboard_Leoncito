@@ -222,6 +222,60 @@
           </table>
         </div>
 
+        <!-- Ranking por sede de NUEVO y R. NO ASIGNADO (no tienen tabla propia abajo).
+             Clic en la sede o en el # de ventas → detalle de esas ventas. -->
+        <div class="part-venta-naturaleza" *ngIf="rankingSedeTipo.length">
+          <h4>Ranking por sede — clientes sin base asignada</h4>
+          <div class="ranking-tipo-grid">
+            <div class="ranking-tipo" *ngFor="let rk of rankingSedeTipo">
+              <h5>{{ rk.tipo }} <small>{{ rk.totVentas }} ventas · {{ soles(rk.totMonto) }}</small></h5>
+              <table>
+                <thead><tr><th>#</th><th class="left">Sede</th><th>Ventas</th><th>Monto</th><th>%</th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let f of rk.filas; let i = index"
+                      [class.rk-sel]="rankingSel?.tipo === rk.tipo && rankingSel?.sede === f.sede">
+                    <td>{{ i + 1 }}</td>
+                    <td class="left"><a class="rk-link" (click)="verDetalleRanking(rk.tipo, f.sede)" title="Ver el detalle de estas ventas">{{ f.sede }}</a></td>
+                    <td><a class="rk-link" (click)="verDetalleRanking(rk.tipo, f.sede)" title="Ver el detalle de estas ventas">{{ f.ventas }}</a></td>
+                    <td>{{ soles(f.monto) }}</td>
+                    <td>{{ f.pct }}%</td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr><td></td><td class="left">Total</td><td>{{ rk.totVentas }}</td><td>{{ soles(rk.totMonto) }}</td><td>100%</td></tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
+          <div class="part-venta-detalle rk-detalle" *ngIf="rankingSel">
+            <div class="asesor-head">
+              <h4>{{ rankingSel.tipo }} · {{ rankingSel.sede }} — {{ detalleRankingSel.length }} ventas · {{ soles(totalMontoTipo(detalleRankingSel)) }}</h4>
+              <button class="btn-regresar" (click)="rankingSel = null"><mat-icon>close</mat-icon> Cerrar</button>
+            </div>
+            <div class="tabla-scroll part-venta-detalle-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="left">DNI</th><th class="left">Vendedor</th><th class="left">Naturaleza</th>
+                    <th class="left">Sede</th><th class="left">Grupo Días</th><th>Monto</th><th>Fecha</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let d of detalleRankingSel">
+                    <td class="left">{{ d.dni }}</td>
+                    <td class="left">{{ d.vendedor }}</td>
+                    <td class="left">{{ d.naturaleza }}</td>
+                    <td class="left">{{ d.sedeNombre }}</td>
+                    <td class="left">{{ d.grupoDias }}</td>
+                    <td>{{ soles(d.monto) }}</td>
+                    <td>{{ d.fecha }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- Detalle fila por fila: cada venta con su asesor asignado, quién la vendió,
              naturaleza, BASE y sede — igual que el reporte de referencia. -->
         <div class="part-venta-detalle" *ngIf="mostrarDetalleParticipacion">

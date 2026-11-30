@@ -104,6 +104,13 @@ interface DetalleVentaTipo {
   grupo: string; sedeNombre: string; monto: number; fecha: string; grupoDias: string;
 }
 
+/** Ranking por sede de un tipo de cliente (NUEVO / R. NO ASIGNADO) — sale del mismo
+ *  detalle de Participación, así que suma igual que el donut. */
+interface RankingSedeTipo {
+  tipo: string; totVentas: number; totMonto: number;
+  filas: { sede: string; ventas: number; monto: number; pct: number }[];
+}
+
 interface ResumenSede {
   sedeKey: string; sede: string;
   asignados: number; gestionados: number;
@@ -197,6 +204,35 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   detalleParticipacionVenta: DetalleVentaTipo[] = [];
   mostrarDetalleParticipacion = false;
   toggleDetalleParticipacion(): void { this.mostrarDetalleParticipacion = !this.mostrarDetalleParticipacion; }
+  // Ranking por sede de los tipos que no tienen tabla propia abajo (los clientes NUEVO y
+  // R. NO ASIGNADO no están en ninguna base subida). Solo en Piso global.
+  readonly TIPOS_RANKING_SEDE = ['NUEVO', 'R. NO ASIGNADO'];
+  rankingSedeTipo: RankingSedeTipo[] = [];
+  rankingSel: { tipo: string; sede: string } | null = null;
+  verDetalleRanking(tipo: string, sede: string): void {
+    this.rankingSel = this.rankingSel?.tipo === tipo && this.rankingSel?.sede === sede ? null : { tipo, sede };
+  }
+  get detalleRankingSel(): DetalleVentaTipo[] {
+    const sel = this.rankingSel;
+    return sel ? this.detalleParticipacionVenta.filter(d => d.grupo === sel.tipo && d.sedeNombre === sel.sede) : [];
+  }
+  private calcularRankingSedeTipo(detalle: DetalleVentaTipo[]): RankingSedeTipo[] {
+    return this.TIPOS_RANKING_SEDE.map(tipo => {
+      const porSede = new Map<string, { ventas: number; monto: number }>();
+      for (const d of detalle) {
+        if (d.grupo !== tipo) continue;
+        const r = porSede.get(d.sedeNombre) || { ventas: 0, monto: 0 };
+        r.ventas++; r.monto += d.monto;
+        porSede.set(d.sedeNombre, r);
+      }
+      const totVentas = [...porSede.values()].reduce((a, r) => a + r.ventas, 0);
+      const totMonto = [...porSede.values()].reduce((a, r) => a + r.monto, 0);
+      const filas = [...porSede.entries()]
+        .map(([sede, r]) => ({ sede, ...r, pct: totMonto > 0 ? Math.round((r.monto / totMonto) * 1000) / 10 : 0 }))
+        .sort((a, b) => b.monto - a.monto || b.ventas - a.ventas);
+      return { tipo, totVentas, totMonto, filas };
+    }).filter(r => r.filas.length);
+  }
   // sedeKey → dni → registros de gestión reales ese mes (para Intensidad, acotado al
   // grupo/cuadro que se esté mostrando — no el total de la sede completa). El # de
   // gestiones = registros.length; se guarda el detalle para poder verlo caso por caso.
@@ -498,6 +534,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.detalleSeguimiento = []; this.detSeguimiento = null;
     this.porDia = []; this.distribucion = []; this.participacionVenta = []; this.naturalezaVenta = [];
     this.detalleParticipacionVenta = []; this.mostrarDetalleParticipacion = false;
+    this.rankingSedeTipo = []; this.rankingSel = null;
     this.sedeDetalle = ''; this.sedesDisponiblesDetalle = [];
     this.totalCartera = this.totalGestionados = this.totalContacto = 0;
     this.totalNoContacto = this.totalPendientes = this.avanceGlobal = this.gestionesMes = 0;
@@ -1083,6 +1120,8 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.detalleParticipacionVenta = detalleVenta;
     this.participacionVenta = this.calcularParticipacionVenta(detalleVenta);
     this.naturalezaVenta = this.calcularNaturalezaVenta(detalleVenta);
+    this.rankingSedeTipo = (this.esPiso && !this.sedeDetalle) ? this.calcularRankingSedeTipo(detalleVenta) : [];
+    this.rankingSel = null;
   }
 
   /** Detalle de Intensidad: 1 fila por cliente (DNI) con su # real de gestiones (con
@@ -1379,6 +1418,8 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.detalleParticipacionVenta = detalleVenta;
     this.participacionVenta = this.esPiso ? this.calcularParticipacionVenta(detalleVenta) : [];
     this.naturalezaVenta = this.esPiso ? this.calcularNaturalezaVenta(detalleVenta) : [];
+    this.rankingSedeTipo = (this.esPiso && !this.sedeDetalle) ? this.calcularRankingSedeTipo(detalleVenta) : [];
+    this.rankingSel = null;
     this.asesorDesplegado = null;
   }
 
