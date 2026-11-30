@@ -102,6 +102,7 @@ interface NaturalezaVenta { label: string; monto: number; pct: number; }
 interface DetalleVentaTipo {
   dni: string; asesorAsignado: string; vendedor: string; naturaleza: string;
   grupo: string; sedeNombre: string; monto: number; fecha: string; grupoDias: string;
+  cv: string; cliente: string;
 }
 
 /** Ranking por sede de un tipo de cliente (NUEVO / R. NO ASIGNADO) — sale del mismo
@@ -137,7 +138,7 @@ interface ResumenSede {
 }
 
 interface DetalleVenta { dni: string; cv: string; asesorBase: string; sedeBase: string; sedeVenta: string; monto: number; fecha: string; }
-interface VentaLista { cv: string; sedeKey: string; sedeNombre: string; monto: number; fecha: string; vendedor: string; tipoCliente: string; }
+interface VentaLista { cv: string; sedeKey: string; sedeNombre: string; monto: number; fecha: string; vendedor: string; tipoCliente: string; cliente: string; }
 /** Un registro de gestión real (fecha/resultado) para el detalle de un cliente —
  *  detrás del número de "N° Gestiones" de la Intensidad. */
 interface RegistroGestionDetalle { fecha: Date; tipo: string; estado: string; celular: string; motivo: string; }
@@ -876,6 +877,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
           cv, sedeKey: sedeVenta, sedeNombre: this.sedeCfg.getConfig(sedeVenta)?.nombre ?? String(r.sede ?? ''),
           monto, fecha: String(r.fecha_cv ?? '').slice(0, 10), vendedor: (r.vendedor || '').toString().trim().toUpperCase(),
           tipoCliente: (r.tipo_cliente || '').toString().trim().toUpperCase(),
+          cliente: (r.cliente_venta || '').toString().trim().toUpperCase(),
         });
         this.ventasLista.set(dni, listaDni);
       }
@@ -1072,12 +1074,14 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.resumenSedes = this.buildSedes(clientes, `cartera:${ym}:`, '');
     this.sedesDisponiblesDetalle = this.resumenSedes.map(s => ({ key: s.sedeKey || 'sin-sede', nombre: s.sede }));
     // Cuadro consolidado general (Todos) + un cuadro separado por cada grupo de tipo de cliente.
-    this.consolidado = this.buildSedes(this.clientes, `cartera:${ym}:`, '');
+    // Ordenados de mayor a menor MONTO vendido (Call Center se agrega aparte, al final).
+    const porMonto = (a: ResumenSede, b: ResumenSede) => b.monto - a.monto || b.asignados - a.asignados;
+    this.consolidado = this.buildSedes(this.clientes, `cartera:${ym}:`, '').sort(porMonto);
     const grupos = [...new Set(this.clientes.map(c => this.grupoTipo(c.tipoCliente)))].sort();
     this.consolidadoGrupos = (grupos.length > 1 || (grupos.length === 1 && grupos[0] !== 'SIN TIPO'))
       ? grupos.map(g => ({
           grupo: g,
-          filas: this.buildSedes(this.clientes.filter(c => this.grupoTipo(c.tipoCliente) === g), `cartera:${ym}:${g}:`, ''),
+          filas: this.buildSedes(this.clientes.filter(c => this.grupoTipo(c.tipoCliente) === g), `cartera:${ym}:${g}:`, '').sort(porMonto),
         }))
       : [];   // si no hay tipos reales, no muestra cuadros por grupo
 
@@ -1564,6 +1568,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
             dni, asesorAsignado: asesorAsignado || '—', vendedor: v.vendedor || '—', naturaleza,
             grupo: this.categoriaVentaFinal(v.tipoCliente, info?.tipoClienteCartera),
             sedeNombre: v.sedeNombre, monto: v.monto, fecha: v.fecha, grupoDias: this.grupoDiasDe(v.fecha),
+            cv: v.cv, cliente: v.cliente,
           });
         }
       }
@@ -1584,6 +1589,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
         out.push({
           dni: c.dni, asesorAsignado: c.asesor, vendedor: c.asesor, naturaleza: 'Vendido por el asesor asignado',
           grupo: 'R.A CONTAC', sedeNombre: 'Call Center', monto: d.monto, fecha: '', grupoDias: '',
+          cv: '', cliente: '',
         });
       }
     }
