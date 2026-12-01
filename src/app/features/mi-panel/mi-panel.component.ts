@@ -282,7 +282,7 @@ export class MiPanelComponent implements OnInit, OnDestroy {
   private readonly MOTIVO_AGENDA = 'CONSULTARÁ - AGENDAR PARA RESPUESTA (INTERNO)';
   // Metas diarias por asesor de Realzza Chiclayo: gestión normal (llamadas), agendamientos
   // (cuentan de CUALQUIER gestión normal, ya se calculan así arriba), KOMMO y Market Place.
-  private readonly META_RZ_LLAMADAS = 30;
+  private readonly META_RZ_LLAMADAS = 50;
   private readonly META_RZ_AGENDA = 5;
   private readonly META_RZ_KOMMO = 5;
   private readonly META_RZ_MARKET = 5;
