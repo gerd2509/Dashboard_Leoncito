@@ -1,5 +1,23 @@
 <app-loading-overlay [visible]="isLoading" mensaje="Cargando control…" icon="location_city"></app-loading-overlay>
 
+<!-- Aviso de capacidad de la hoja del formulario (tope de Google: 100.000 filas) -->
+<div class="cap-form" *ngIf="capacidadForm && nivelCapacidad !== 'ok'" [ngClass]="'cap-' + nivelCapacidad">
+    <mat-icon>{{ nivelCapacidad === 'error' ? 'link_off' : (nivelCapacidad === 'critico' ? 'error' : 'warning') }}</mat-icon>
+    <div class="cap-txt" *ngIf="nivelCapacidad !== 'error'">
+        <b>{{ nivelCapacidad === 'critico' ? '¡La hoja del formulario está por llenarse!' : 'La hoja del formulario se está llenando' }}</b>
+        — {{ capacidadForm.filas | number }} de {{ capacidadForm.limite | number }} registros ({{ capacidadForm.pct }}%),
+        quedan <b>{{ capacidadForm.restantes | number }}</b>.
+        Al llegar al tope deja de recibir respuestas: sincroniza, vincula una hoja nueva al formulario y registra su ID en el sistema.
+        <div class="cap-barra"><div [style.width.%]="capacidadForm.pct"></div></div>
+    </div>
+    <div class="cap-txt" *ngIf="nivelCapacidad === 'error'">
+        <b>No se puede leer la hoja del formulario</b>
+        <ng-container *ngIf="capacidadForm.sinPermiso"> — no está compartida con la cuenta de servicio
+            (<code>ffvv-realzza-campo&#64;ffvv-realzza-campo.iam.gserviceaccount.com</code>, como Lector). Mientras tanto "Sincronizar formulario" no trae nada nuevo.</ng-container>
+        <ng-container *ngIf="!capacidadForm.sinPermiso"> — revisa que la hoja exista y esté vinculada.</ng-container>
+    </div>
+</div>
+
 <form class="form mt-2" [formGroup]="formCtrl">
     <dx-date-box formControlName="fechaGestion" type="date" [openOnFieldClick]="true"
         label="Fecha de Gestión" labelMode="floating" stylingMode="underlined" [displayFormat]="'dd/MM/yyyy'">

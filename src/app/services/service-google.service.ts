@@ -222,6 +222,10 @@ export class SheetsService {
     const params = new HttpParams().set('desde', this.fechaISO(rango.desde)).set('hasta', this.fechaISO(rango.hasta));
     return this.http.get<any>(`${base}/evolucion`, { params });
   }
+  /** Filas usadas de la hoja del formulario vs. el tope de 100k (aviso de capacidad). */
+  getCapacidadFormulario(sheet = 'sedes'): Observable<{ filas: number | null; limite: number; restantes?: number; pct?: number; ultima?: string; sinPermiso?: boolean; error?: string }> {
+    return this.http.get<any>(`${environment.apiBase}/capacidad/${sheet}`);
+  }
   /** Copia al BD lo NUEVO del formulario de sedes (botón "Sincronizar"). Opcional: acotar
    *  por rango (recomendado: el día que se ve) → mucho más rápido que releer todo. */
   sincronizarGestionSedes(rango?: { desde?: Date; hasta?: Date }): Observable<{ success: boolean; leidas: number; insertados: number; duplicados: number }> {

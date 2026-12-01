@@ -440,3 +440,12 @@
     font-weight: 700;
     color: #1A5FAD;
 }
+/* Aviso de capacidad de la hoja del formulario (tope 100k filas) */
+.cap-form { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 4px; padding: 10px 14px; border-radius: 10px; border: 1px solid; font-size: 13px; line-height: 1.45; }
+.cap-form mat-icon { flex: 0 0 auto; margin-top: 1px; }
+.cap-form .cap-txt { flex: 1; }
+.cap-form code { font-size: 12px; }
+.cap-aviso { background: #FFF8E1; border-color: #FFD54F; color: #6D4C00; }
+.cap-critico, .cap-error { background: #FDECEA; border-color: #EF9A9A; color: #8E1C1C; }
+.cap-barra { margin-top: 6px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.1); overflow: hidden; }
+.cap-barra > div { height: 100%; background: currentColor; }

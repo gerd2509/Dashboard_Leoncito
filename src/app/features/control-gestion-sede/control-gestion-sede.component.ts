@@ -242,6 +242,23 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
 
   sincronizando = false;
 
+  /** Capacidad de la hoja del formulario (tope 100.000 filas). Aviso desde 90%. */
+  capacidadForm: { filas: number | null; limite: number; restantes?: number; pct?: number; ultima?: string; sinPermiso?: boolean; error?: string } | null = null;
+  get nivelCapacidad(): 'ok' | 'aviso' | 'critico' | 'error' {
+    const c = this.capacidadForm;
+    if (!c) return 'ok';
+    if (c.filas == null) return 'error';
+    if ((c.pct ?? 0) >= 97) return 'critico';
+    if ((c.pct ?? 0) >= 90) return 'aviso';
+    return 'ok';
+  }
+  private cargarCapacidadForm(): void {
+    this.sheetsService.getCapacidadFormulario('sedes').subscribe({
+      next: c => this.capacidadForm = c,
+      error: () => this.capacidadForm = null,
+    });
+  }
+
   constructor(
     private fb: UntypedFormBuilder,
     private sheetsService: SheetsService,
@@ -272,6 +289,7 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
 
     // El CAP se carga en segundo plano; al llegar, recalcula con los nombres correctos.
     this.cargarRosterCap();
+    this.cargarCapacidadForm();
   }
 
   /** Arma `sedesObjetivo` según el perfil del usuario, filtrando además las sedes
@@ -404,6 +422,7 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
         this.sincronizando = false;
         this.snack.open(`✔ Sincronizado: ${r.insertados} gestiones nuevas del formulario.`, 'OK',
           { duration: 3500, horizontalPosition: 'end', verticalPosition: 'top', panelClass: 'toast-ok' });
+        this.cargarCapacidadForm();
         await this.cargarDatos();
       },
       error: () => {
