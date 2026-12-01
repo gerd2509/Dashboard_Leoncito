@@ -36,6 +36,11 @@ interface SerieMulti {
   valor: (s: SnapshotCarteraPiso) => number | null;
 }
 interface GrupoSeries { titulo: string; eje: EjeMulti; series: SerieMulti[]; }
+type TipoGrafico = 'combo' | 'area' | 'bar' | 'line';
+/** Serie lista para dibujar (tipo/color/símbolo según el estilo elegido). */
+interface SerieDibujo { s: SerieMulti; tipo: any; color: string; simbolo: any; key: string; }
+const PALETA = ['#1A5FAD', '#E91E63', '#FFB300', '#26A69A', '#7E57C2', '#FB8C00', '#43A047', '#00ACC1', '#8D6E63', '#EC407A', '#5C6BC0', '#9E9D24'];
+const SIMBOLOS = ['circle', 'square', 'triangleUp', 'polygon', 'triangleDown', 'cross'];
 const EJES: Record<EjeMulti, { titulo: string; soles: boolean }> = {
   cartera: { titulo: 'Clientes en cartera', soles: false },
   ops: { titulo: 'Operaciones', soles: false },
@@ -76,8 +81,19 @@ export class TendenciaCarteraComponent implements OnInit {
   seriesMulti: SerieMulti[] = [];
   ejesMulti: { id: EjeMulti; titulo: string; fmt: (a: any) => string }[] = [];
   chartMulti: any[] = [];
-  tipoGrafico: 'bar' | 'line' = 'bar';
+  tipoGrafico: TipoGrafico = 'combo';
+  readonly estilos: { id: TipoGrafico; label: string; icon: string }[] = [
+    { id: 'combo', label: 'Barras + tendencia', icon: 'insert_chart' },
+    { id: 'area', label: 'Áreas', icon: 'area_chart' },
+    { id: 'bar', label: 'Barras', icon: 'bar_chart' },
+    { id: 'line', label: 'Líneas', icon: 'show_chart' },
+  ];
+  /** Vistas rápidas: atajos de selección de series. 'principal' es la de inicio. */
+  vistas: { id: string; label: string; ids: string[] }[] = [];
+  vistaActiva = 'principal';
+  seriesDibujo: SerieDibujo[] = [];
   mostrarEtiquetas = true;
+  verSeries = false;
   resumenMulti: { nombre: string; desde: string; hasta: string; ini: number | null; fin: number | null; delta: number | null; soles: boolean }[] = [];
 
   async ngOnInit() {
@@ -298,21 +314,66 @@ export class TendenciaCarteraComponent implements OnInit {
     ];
     const ids = new Set(this.gruposSeries.flatMap(x => x.series.map(s => s.id)));
     for (const id of [...this.seriesSel]) if (!ids.has(id)) this.seriesSel.delete(id);
-    if (!this.seriesSel.size) {
-      // Por defecto: cartera total + operaciones de cada tipo (incluye NUEVO y R. NO ASIGNADO).
-      this.seriesSel.add('cart:total');
-      for (const t of tipos) this.seriesSel.add('ops:' + t);
-    }
+    this.vistas = [
+      { id: 'principal', label: 'Principal', ids: ['cart:total', 'ops:total', 'monto:total'] },
+      { id: 'ops', label: 'Operaciones por tipo', ids: ['ops:total', ...tipos.map(t => 'ops:' + t)] },
+      { id: 'monto', label: 'Monto por tipo', ids: ['monto:total', ...tipos.map(t => 'monto:' + t)] },
+      { id: 'cartera', label: 'Cartera por tipo', ids: ['cart:total', ...grupos.map(gr => 'cart:' + gr)] },
+      { id: 'cart-ops', label: 'Cartera vs operaciones', ids: ['cart:total', ...tipos.map(t => 'ops:' + t)] },
+    ];
+    const v = this.vistas.find(x => x.id === this.vistaActiva);
+    if (v) this.seriesSel = new Set(v.ids);
+    else if (!this.seriesSel.size) { this.vistaActiva = 'principal'; this.seriesSel = new Set(this.vistas[0].ids); }
     this.armarChartMulti();
+  }
+
+  aplicarVista(id: string): void {
+    const v = this.vistas.find(x => x.id === id);
+    if (!v) return;
+    this.vistaActiva = id;
+    this.seriesSel = new Set(v.ids);
+    this.armarChartMulti();
+  }
+  setEstilo(t: TipoGrafico): void { this.tipoGrafico = t; this.armarDibujo(); }
+  trackDibujo = (_: number, d: SerieDibujo) => d.key;
+
+  /** Tipo de cada serie según el estilo:
+   *  combo -> las series del eje principal (operaciones > monto > cartera) en barras y el resto como línea de tendencia;
+   *           si todo es del mismo eje, el "total" va como línea sobre las barras de cada tipo. */
+  private armarDibujo(): void {
+    const todas = this.gruposSeries.flatMap(x => x.series);
+    const ejes = new Set(this.seriesMulti.map(s => s.eje));
+    const ejeBarras = (['ops', 'monto', 'cartera'] as EjeMulti[]).find(e => ejes.has(e));
+    const hayTotalYTipos = ejes.size === 1 && this.seriesMulti.length > 1 && this.seriesMulti.some(s => s.id.endsWith(':total'));
+    this.seriesDibujo = this.seriesMulti.map((s, i) => {
+      let tipo: string;
+      switch (this.tipoGrafico) {
+        case 'area': tipo = 'splinearea'; break;
+        case 'bar': tipo = 'bar'; break;
+        case 'line': tipo = 'spline'; break;
+        default:
+          tipo = hayTotalYTipos ? (s.id.endsWith(':total') ? 'spline' : 'bar')
+            : (ejes.size > 1 ? (s.eje === ejeBarras ? 'bar' : 'spline') : 'bar');
+      }
+      const idx = todas.indexOf(s);
+      return { s, tipo, color: PALETA[idx % PALETA.length], simbolo: SIMBOLOS[i % SIMBOLOS.length], key: `${s.id}|${tipo}` };
+    });
+    // En áreas, la serie más grande se dibuja primero para que no tape a las pequeñas.
+    if (this.tipoGrafico === 'area') {
+      const tot = (d: SerieDibujo) => this.chartMulti.reduce((a, r) => a + (r[d.s.campo] || 0), 0);
+      this.seriesDibujo.sort((a, b) => tot(b) - tot(a));
+    }
   }
 
   estaSel(s: SerieMulti): boolean { return this.seriesSel.has(s.id); }
   toggleSerie(s: SerieMulti): void {
     this.seriesSel.has(s.id) ? this.seriesSel.delete(s.id) : this.seriesSel.add(s.id);
+    this.vistaActiva = '';
     this.armarChartMulti();
   }
   marcarGrupo(gr: GrupoSeries, on: boolean): void {
     for (const s of gr.series) on ? this.seriesSel.add(s.id) : this.seriesSel.delete(s.id);
+    this.vistaActiva = '';
     this.armarChartMulti();
   }
 
@@ -342,6 +403,7 @@ export class TendenciaCarteraComponent implements OnInit {
       return { nombre: s.nombre, desde: C[0]?.label || '', hasta: C[C.length - 1]?.label || '', ini, fin,
         delta: ini && fin != null ? Math.round(((fin - ini) / ini) * 1000) / 10 : null, soles: EJES[s.eje].soles };
     });
+    this.armarDibujo();
   }
 
   private serieMultiPorNombre(nombre: string): SerieMulti | undefined {

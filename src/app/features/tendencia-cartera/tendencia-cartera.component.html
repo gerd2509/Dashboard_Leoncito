@@ -82,14 +82,22 @@
     <section class="card" *ngIf="gruposSeries.length">
       <div class="card-h">
         <h3><mat-icon>stacked_line_chart</mat-icon> Crecimiento mes a mes — gráfico comparativo</h3>
-        <small>Elige las series que quieres comparar</small>
         <div class="cm-opc">
-          <button type="button" class="seg" [class.on]="tipoGrafico === 'bar'" (click)="tipoGrafico = 'bar'"><mat-icon>bar_chart</mat-icon> Barras</button>
-          <button type="button" class="seg" [class.on]="tipoGrafico === 'line'" (click)="tipoGrafico = 'line'"><mat-icon>show_chart</mat-icon> Líneas</button>
+          <button type="button" class="seg" *ngFor="let e of estilos" [class.on]="tipoGrafico === e.id" (click)="setEstilo(e.id)">
+            <mat-icon>{{ e.icon }}</mat-icon> {{ e.label }}
+          </button>
           <label class="cm-chk"><input type="checkbox" [(ngModel)]="mostrarEtiquetas"> Valores y variación</label>
         </div>
       </div>
-      <div class="cm-grupos">
+      <div class="cm-vistas">
+        <span class="cm-vl">Ver:</span>
+        <button type="button" class="vista" *ngFor="let v of vistas" [class.on]="vistaActiva === v.id" (click)="aplicarVista(v.id)">{{ v.label }}</button>
+        <button type="button" class="vista on" disabled *ngIf="!vistaActiva">Personalizada</button>
+        <button type="button" class="lnk cm-pers" (click)="verSeries = !verSeries">
+          <mat-icon>{{ verSeries ? 'expand_less' : 'tune' }}</mat-icon>{{ verSeries ? 'Ocultar series' : 'Elegir series' }}
+        </button>
+      </div>
+      <div class="cm-grupos" *ngIf="verSeries">
         <div class="cm-grupo" *ngFor="let gr of gruposSeries">
           <div class="cm-gt">
             {{ gr.titulo }}
@@ -106,11 +114,16 @@
 
       <p class="nota" *ngIf="!seriesMulti.length">Elige al menos una serie.</p>
       <dx-chart class="cm-chart" *ngIf="seriesMulti.length" [dataSource]="chartMulti">
-        <dxi-series *ngFor="let s of seriesMulti" [valueField]="s.campo" [name]="s.nombre" [axis]="s.eje"
-                    [type]="tipoGrafico === 'bar' ? 'bar' : 'line'">
-          <dxo-label [visible]="mostrarEtiquetas" [customizeText]="etiquetaMulti" [font]="{ size: 10 }"></dxo-label>
+        <dxi-series *ngFor="let d of seriesDibujo; trackBy: trackDibujo" [valueField]="d.s.campo" [name]="d.s.nombre" [axis]="d.s.eje"
+                    [type]="d.tipo" [color]="d.color" [opacity]="d.tipo === 'splinearea' ? 0.22 : (d.tipo === 'bar' ? 0.9 : 1)"
+                    [width]="3" [cornerRadius]="4">
+          <dxo-border [visible]="d.tipo === 'splinearea'" [width]="2.5" [color]="d.color"></dxo-border>
+          <dxo-point [visible]="d.tipo !== 'bar'" [symbol]="d.simbolo" [size]="9" [color]="d.color"></dxo-point>
+          <dxo-label [visible]="mostrarEtiquetas" [customizeText]="etiquetaMulti" backgroundColor="transparent"
+                     [font]="{ size: 11, color: '#1f2d3d', weight: 600 }"></dxo-label>
         </dxi-series>
-        <dxo-common-series-settings argumentField="mes"><dxo-point [visible]="true" [size]="8"></dxo-point></dxo-common-series-settings>
+        <dxo-common-series-settings argumentField="mes" [barPadding]="0.25"></dxo-common-series-settings>
+        <dxo-argument-axis><dxo-grid [visible]="false"></dxo-grid><dxo-title text="Mes"></dxo-title></dxo-argument-axis>
         <dxi-value-axis *ngFor="let ax of ejesMulti; let i = index" [name]="ax.id" [position]="i === 0 ? 'left' : 'right'"
                         [title]="ax.titulo" [showZero]="true">
           <dxo-label [customizeText]="ax.fmt"></dxo-label>
