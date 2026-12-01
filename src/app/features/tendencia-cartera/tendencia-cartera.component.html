@@ -1,0 +1,132 @@
+<app-loading-overlay [visible]="calculando || cargando" [mensaje]="progreso || 'Cargando…'" icon="insights"></app-loading-overlay>
+
+<div class="tc-wrap">
+  <div class="encabezado">
+    <div class="enc-icono"><mat-icon>insights</mat-icon></div>
+    <div>
+      <h2>Tendencia de Cartera — Piso</h2>
+      <p>Sube la cartera de cada mes una sola vez (queda guardada) y compara mes a mes: global, por tipo de cliente y por sede.</p>
+    </div>
+  </div>
+
+  <!-- 1. Carteras por mes -->
+  <section class="card">
+    <div class="card-h">
+      <h3><mat-icon>folder_open</mat-icon> Carteras por mes</h3>
+      <small>{{ guardados }} {{ guardados === 1 ? 'mes guardado' : 'meses guardados' }} · marca los que quieres comparar</small>
+    </div>
+    <div class="meses">
+      <div class="mes" *ngFor="let o of opciones" [class.ok]="o.guardado">
+        <label class="mes-chk" [class.disabled]="!o.guardado">
+          <input type="checkbox" [(ngModel)]="o.incluir" [disabled]="!o.guardado">
+          <b>{{ o.label }}</b>
+        </label>
+        <div class="mes-info" *ngIf="o.guardado">
+          <mat-icon class="ok-ico">check_circle</mat-icon>
+          {{ o.guardado.filas | number }} clientes · {{ o.guardado.archivo || 'sin nombre' }}
+          <span class="mes-fecha">· {{ o.guardado.subidoEn | date:'dd/MM/yy HH:mm' }}</span>
+        </div>
+        <div class="mes-info vacio" *ngIf="!o.guardado">Sin cartera</div>
+        <div class="mes-acc">
+          <input #f type="file" accept=".xlsx,.xls,.csv" hidden (change)="subirArchivo(o, $event)">
+          <button mat-stroked-button type="button" (click)="f.click()" [disabled]="o.subiendo">
+            <mat-icon>{{ o.subiendo ? 'hourglass_empty' : 'upload_file' }}</mat-icon>
+            {{ o.subiendo ? 'Guardando…' : (o.guardado ? 'Reemplazar' : 'Subir cartera') }}
+          </button>
+          <button mat-icon-button type="button" *ngIf="o.guardado" (click)="quitarMes(o)" title="Quitar la cartera guardada de este mes">
+            <mat-icon>delete_outline</mat-icon>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="acciones">
+      <button mat-flat-button color="primary" type="button" (click)="calcular()" [disabled]="calculando || !seleccionados.length">
+        <mat-icon>query_stats</mat-icon> Calcular tendencia ({{ seleccionados.length }} {{ seleccionados.length === 1 ? 'mes' : 'meses' }})
+      </button>
+      <button mat-stroked-button type="button" (click)="exportarExcel()" *ngIf="calculados.length">
+        <mat-icon>file_download</mat-icon> Exportar Excel
+      </button>
+      <span class="err" *ngIf="error">{{ error }}</span>
+    </div>
+  </section>
+
+  <ng-container *ngIf="calculados.length">
+    <p class="nota" *ngIf="hayMesEnCurso">* Mes en curso: calculado hasta hoy, todavía no es comparable con un mes cerrado.</p>
+
+    <!-- 2. Gráficos -->
+    <div class="charts">
+      <section class="card">
+        <div class="card-h"><h3><mat-icon>bar_chart</mat-icon> Monto vendido por tipo de cliente</h3></div>
+        <dx-chart [dataSource]="chartMontos">
+          <dxi-series *ngFor="let t of tiposVenta" [valueField]="t" [name]="t" type="stackedbar"></dxi-series>
+          <dxo-common-series-settings argumentField="mes"></dxo-common-series-settings>
+          <dxi-value-axis><dxo-label [customizeText]="etiquetaSoles"></dxo-label></dxi-value-axis>
+          <dxo-legend verticalAlignment="bottom" horizontalAlignment="center"></dxo-legend>
+          <dxo-tooltip [enabled]="true" [customizeTooltip]="customizeSoles"></dxo-tooltip>
+        </dx-chart>
+      </section>
+      <section class="card">
+        <div class="card-h"><h3><mat-icon>show_chart</mat-icon> Avance, contactabilidad y concreción</h3></div>
+        <dx-chart [dataSource]="chartTasas">
+          <dxi-series valueField="avance" name="% Avance" color="#1A5FAD"></dxi-series>
+          <dxi-series valueField="contactabilidad" name="% Contactabilidad" color="#2E9E5B"></dxi-series>
+          <dxi-series valueField="concrecion" name="% Concreción" color="#E0603A"></dxi-series>
+          <dxo-common-series-settings argumentField="mes" type="line"><dxo-point [visible]="true"></dxo-point></dxo-common-series-settings>
+          <dxo-legend verticalAlignment="bottom" horizontalAlignment="center"></dxo-legend>
+          <dxo-tooltip [enabled]="true" [customizeTooltip]="customizePct"></dxo-tooltip>
+        </dx-chart>
+      </section>
+    </div>
+
+    <!-- 3. Tablas -->
+    <ng-template #tabla let-b>
+      <section class="card">
+        <div class="card-h"><h3>{{ b.titulo }}</h3></div>
+        <div class="tabla-scroll">
+          <table class="tt">
+            <thead>
+              <tr>
+                <th class="left">Indicador</th>
+                <th *ngFor="let c of calculados">{{ c.label }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let f of b.filas" [class.sub]="f.sub">
+                <td class="left">{{ f.label }}</td>
+                <td *ngFor="let v of f.valores; let i = index">
+                  <div class="v">{{ valor(v, f.formato) }}</div>
+                  <div class="d" [ngClass]="claseDelta(f.deltas[i])" *ngIf="i > 0">{{ delta(f.deltas[i], f.formato) }}</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </ng-template>
+
+    <ng-container *ngTemplateOutlet="tabla; context: { $implicit: bloqueGlobal }"></ng-container>
+
+    <h3 class="seccion" *ngIf="bloquesGrupo.length">Por tipo de cliente de la cartera</h3>
+    <div class="grid-2">
+      <ng-container *ngFor="let b of bloquesGrupo">
+        <ng-container *ngTemplateOutlet="tabla; context: { $implicit: b }"></ng-container>
+      </ng-container>
+    </div>
+
+    <ng-container *ngIf="bloqueTipoVenta">
+      <ng-container *ngTemplateOutlet="tabla; context: { $implicit: bloqueTipoVenta }"></ng-container>
+    </ng-container>
+
+    <h3 class="seccion">Por sede</h3>
+    <div class="grid-2">
+      <ng-container *ngTemplateOutlet="tabla; context: { $implicit: bloqueSedeMonto }"></ng-container>
+      <ng-container *ngTemplateOutlet="tabla; context: { $implicit: bloqueSedeVentas }"></ng-container>
+    </div>
+
+    <p class="nota">
+      Cada mes se calcula igual que en Avance de Cartera (Piso, vista global) con su fecha de corte a fin de mes.
+      La variación compara contra el mes anterior de la tabla: en % para cantidades y montos, en puntos (pp) para porcentajes.
+      NUEVO y R. NO ASIGNADO son ventas de clientes que no estaban en la cartera de ese mes.
+    </p>
+  </ng-container>
+</div>

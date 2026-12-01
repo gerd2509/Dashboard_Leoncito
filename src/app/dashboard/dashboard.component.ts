@@ -39,6 +39,7 @@ import { LimpiezaBbddComponent } from "../features/limpieza-bbdd/limpieza-bbdd.c
 import { GpsRutaComponent } from "../features/gps-ruta/gps-ruta.component";
 import { PizarraMetasComponent } from "../features/pizarra-metas/pizarra-metas.component";
 import { AvanceCarteraComponent } from "../features/avance-cartera/avance-cartera.component";
+import { TendenciaCarteraComponent } from "../features/tendencia-cartera/tendencia-cartera.component";
 import { EmbudosGestionComponent } from "../features/embudos-gestion/embudos-gestion.component";
 import { Seguimiento135Component } from "../features/seguimiento-135/seguimiento-135.component";
 import { AulaVirtualComponent } from "../features/aula-virtual/aula-virtual.component";
@@ -123,6 +124,7 @@ interface MenuItem {
     GpsRutaComponent,
     PizarraMetasComponent,
     AvanceCarteraComponent,
+    TendenciaCarteraComponent,
     EmbudosGestionComponent,
     Seguimiento135Component,
     AulaVirtualComponent,
@@ -256,6 +258,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       submenu: [
         { label: 'Cierre Gestión',        icon: 'done_all',       modulo: 'cierre' },
         { label: 'Avance de Cartera',     icon: 'trending_up',    modulo: 'avance-cartera' },
+        { label: 'Tendencia de Cartera',  icon: 'insights',       modulo: 'tendencia-cartera' },
         { label: 'Embudos de Gestión',    icon: 'filter_alt',     modulo: 'embudos-gestion' },
         { label: 'Seguimiento 1-3-5-7',   icon: 'repeat',         modulo: 'seguimiento-135' },
         { label: 'Comparativo Cartera Ventas Piso', icon: 'compare_arrows', modulo: 'comparativo-cartera-ventas' },

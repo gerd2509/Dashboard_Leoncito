@@ -95,6 +95,7 @@ export const ALL_MODULES: ModuleConfig[] = [
   { key: 'horarios',                     label: 'Horarios — Realzza Chiclayo',  grupo: 'Supervisión Realzza' },
   { key: 'cierre',                       label: 'Cierre Gestión',               grupo: 'Análisis' },
   { key: 'avance-cartera',               label: 'Avance de Cartera',            grupo: 'Análisis' },
+  { key: 'tendencia-cartera',            label: 'Tendencia de Cartera',         grupo: 'Análisis' },
   { key: 'embudos-gestion',              label: 'Embudos de Gestión',           grupo: 'Análisis' },
   { key: 'seguimiento-135',              label: 'Seguimiento 1-3-5-7',          grupo: 'Análisis' },
   { key: 'comparativo-cartera-ventas',   label: 'Comparativo Cartera Ventas Piso', grupo: 'Análisis' },
@@ -119,7 +120,7 @@ export const ALL_MODULES: ModuleConfig[] = [
 export const CALL_MODULES = [
   'agendamientos-sedes', 'gestion-sede', 'gestion-derivaciones-sede', 'control-gestion-sede', 'cierre-gestion-sedes', 'gestion-call-sedes', 'control-call-sedes',
   'evolucion-registros',
-  'ventas-sedes', 'pizarra-metas', 'avance-cartera', 'embudos-gestion', 'registro-gestion',
+  'ventas-sedes', 'pizarra-metas', 'avance-cartera', 'tendencia-cartera', 'embudos-gestion', 'registro-gestion',
   'comparativo-cartera-ventas', 'concrecion-cartera', 'maduracion-leads', 'registro-kommo', 'gestion-kommo', 'atribucion-call',
   'avance-metas', 'reporte-global', 'seguimiento-135', 'ventas-linea', 'evolutivo-asesor',
 ];
@@ -164,7 +165,7 @@ const DEFAULT_PERMISSIONS: Record<string, string[]> = {
   'almacenero-zona':    [...ALMACENERO_MODULES],
 };
 
-const STORAGE_KEY = 'gd_permissions_v38';
+const STORAGE_KEY = 'gd_permissions_v39';
 
 @Injectable({ providedIn: 'root' })
 export class PermissionsService {

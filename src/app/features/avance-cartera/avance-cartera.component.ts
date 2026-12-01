@@ -177,6 +177,22 @@ interface DetalleSeguimiento {
   fechaUltima: Date; tipoUltima: string; tieneCarta: boolean; fechaCarta: Date | null;
 }
 
+/** Fila mínima de una cartera de piso guardada en BD (Tendencia de Cartera). */
+export interface CarteraPisoFila { dni: string; asesor: string; sede: string; tipoCliente: string; telefonos: string; }
+
+/** Métricas de UN mes calculadas con la MISMA lógica que Avance de Cartera (Piso global). */
+export interface SnapshotCarteraPiso {
+  asignados: number; gestionados: number; contacto: number; noContacto: number; pendientes: number;
+  avance: number;           // % gestionados / asignados
+  contactabilidad: number;  // % contacto / gestionados
+  ventasCartera: number; montoCartera: number;   // ventas de clientes de la cartera (Asignados Totales)
+  concrecion: number;       // % ventasCartera / contacto
+  ventasTotal: number; montoTotal: number;       // TODAS las ventas piso del mes (Participación)
+  porGrupo: { grupo: string; asignados: number; gestionados: number; contacto: number; ventas: number; monto: number }[];
+  porTipoVenta: { tipo: string; ventas: number; monto: number }[];
+  porSede: { sede: string; asignados: number; gestionados: number; contacto: number; ventas: number; monto: number }[];
+}
+
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
 import { ASESORES_CALL, ASESORES_CALL_CENTER_CARTERA, ASESORES_CALL_EN_CARTERA_PISO } from '../../shared/asesores';
 
@@ -1740,6 +1756,72 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   }
 
   // ── Helpers ──
+  // ───────────── Reutilizable desde Tendencia de Cartera (instancia sin vista) ─────────────
+
+  /** Del Excel de cartera de piso, extrae solo lo que usa el cálculo (para guardarlo en BD). */
+  extraerCarteraPiso(filas: Record<string, any>[]): CarteraPisoFila[] {
+    if (!filas.length) throw new Error('El archivo no contiene filas de datos.');
+    const headers = Object.keys(filas[0]);
+    const dniH = this.buscarHeader(headers, CANDIDATOS_DNI)
+      ?? this.buscarHeaderIncluye(headers, ['dni', 'documento', 'docidentidad']);
+    if (!dniH) throw new Error('No se encontró la columna de DNI en el archivo.');
+    const asesorH = this.buscarHeader(headers, CANDIDATOS_ASESOR)
+      ?? this.buscarHeaderIncluye(headers, ['asesorcontact', 'asignacioncontact', 'asesorrealzza', 'asesor', 'asignacion']);
+    const zonaH = this.buscarHeader(headers, CANDIDATOS_ZONA) ?? this.buscarHeaderIncluye(headers, ['zona', 'sede', 'tienda']);
+    if (!zonaH) throw new Error('No se encontró la columna ZONA/SEDE en el archivo (necesaria para separar por sede).');
+    const tipoH = this.buscarHeader(headers, CANDIDATOS_TIPO_CLIENTE)
+      ?? this.buscarHeaderIncluye(headers, ['tipocliente', 'tipodecliente', 'segmento']);
+    const telHs = COLUMNAS_TELEFONO.map(c => this.buscarHeaderExacto(headers, c)).filter((h): h is string => !!h);
+    return filas.map(f => ({
+      dni: this.soloDigitos(String(f[dniH] ?? '')),
+      asesor: (f[asesorH ?? ''] || 'SIN ASESOR').toString().trim().toUpperCase(),
+      sede: (f[zonaH] || '').toString().trim(),
+      tipoCliente: tipoH ? (f[tipoH] ?? '').toString().trim().toUpperCase() : '',
+      telefonos: telHs.flatMap(h => this.extraerNumeros(f[h])).filter((v, i, a) => a.indexOf(v) === i).join(','),
+    }));
+  }
+
+  /** Calcula el resumen de UN mes (Piso, vista global) a partir de una cartera guardada.
+   *  `fecha` = día de corte (fin de mes, o hoy si es el mes en curso). */
+  async snapshotPiso(cartera: CarteraPisoFila[], fecha: Date): Promise<SnapshotCarteraPiso> {
+    this.modo = 'piso';
+    this.reiniciar();
+    this.fecha = fecha;
+    // Se rearma con cabeceras estándar que el cálculo reconoce.
+    const filas = cartera.map(c => ({
+      'DNI': c.dni || '', 'ASIGNACION FINAL': c.asesor || '', 'ZONA': c.sede || '',
+      'TIPO CLIENTE': c.tipoCliente || '', 'CEL actual': c.telefonos || '',
+    }));
+    await this.calcularAvance(filas);
+
+    const sum = (rs: ResumenSede[]) => ({
+      asignados: rs.reduce((a, r) => a + r.asignados, 0), gestionados: rs.reduce((a, r) => a + r.gestionados, 0),
+      contacto: rs.reduce((a, r) => a + r.contacto, 0), ventas: rs.reduce((a, r) => a + r.nVentas, 0),
+      monto: rs.reduce((a, r) => a + r.monto, 0),
+    });
+    const tot = sum(this.consolidado);
+    const porTipo = new Map<string, { ventas: number; monto: number }>();
+    for (const d of this.detalleParticipacionVenta) {
+      const r = porTipo.get(d.grupo) || { ventas: 0, monto: 0 };
+      r.ventas++; r.monto += d.monto; porTipo.set(d.grupo, r);
+    }
+    const ventasTotal = this.detalleParticipacionVenta.length;
+    const montoTotal = this.detalleParticipacionVenta.reduce((a, d) => a + d.monto, 0);
+    return {
+      asignados: this.totalCartera, gestionados: this.totalGestionados, contacto: this.totalContacto,
+      noContacto: this.totalNoContacto, pendientes: this.totalPendientes,
+      avance: this.totalCartera ? Math.round((this.totalGestionados / this.totalCartera) * 1000) / 10 : 0,
+      contactabilidad: this.totalGestionados ? Math.round((this.totalContacto / this.totalGestionados) * 1000) / 10 : 0,
+      ventasCartera: tot.ventas, montoCartera: tot.monto,
+      concrecion: tot.contacto ? Math.round((tot.ventas / tot.contacto) * 1000) / 10 : 0,
+      ventasTotal, montoTotal,
+      porGrupo: this.consolidadoGrupos.map(cg => ({ grupo: cg.grupo, ...sum(cg.filas) })),
+      porTipoVenta: [...porTipo.entries()].map(([tipo, r]) => ({ tipo, ...r })).sort((a, b) => b.monto - a.monto),
+      porSede: this.consolidado.map(r => ({ sede: r.sede, asignados: r.asignados, gestionados: r.gestionados,
+        contacto: r.contacto, ventas: r.nVentas, monto: r.monto })),
+    };
+  }
+
   private buscarHeader(headers: string[], candidatos: string[]): string | undefined {
     for (const c of candidatos) {
       const h = this.buscarHeaderExacto(headers, c);

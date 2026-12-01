@@ -1,0 +1,295 @@
+import { Component, EnvironmentInjector, OnInit, inject, runInInjectionContext } from '@angular/core';
+import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
+import { DX_COMMON_MODULES } from '../dx_common_modules';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { lastValueFrom } from 'rxjs';
+import * as XLSX from 'xlsx';
+import { Workbook } from 'exceljs';
+import * as FileSaver from 'file-saver';
+import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { AvanceCarteraComponent, SnapshotCarteraPiso } from '../avance-cartera/avance-cartera.component';
+import { CarteraPisoService, CarteraPisoMes } from '../../services/cartera-piso.service';
+
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
+const MESES_LARGO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Setiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+// La gestión en BD arranca en junio-2026 → no tiene sentido cargar carteras anteriores.
+const PRIMER_MES = { anio: 2026, mes: 6 };
+
+interface MesOpcion {
+  anio: number; mes: number; key: string; label: string;
+  guardado: CarteraPisoMes | null; incluir: boolean; subiendo: boolean;
+}
+interface MesCalculado { key: string; label: string; anio: number; mes: number; enCurso: boolean; snap: SnapshotCarteraPiso; }
+
+/** Fila de una tabla de tendencia: un valor por mes + variación contra el mes anterior. */
+interface FilaTendencia {
+  label: string; formato: 'n' | 's' | 'p';
+  valores: (number | null)[]; deltas: (number | null)[];
+  sub?: boolean;   // fila secundaria (más tenue)
+}
+interface BloqueTendencia { titulo: string; filas: FilaTendencia[]; }
+
+@Component({
+  selector: 'app-tendencia-cartera',
+  standalone: true,
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  templateUrl: './tendencia-cartera.component.html',
+  styleUrls: ['./tendencia-cartera.component.css'],
+})
+export class TendenciaCarteraComponent implements OnInit {
+  private srv = inject(CarteraPisoService);
+  private injector = inject(EnvironmentInjector);
+  private snack = inject(MatSnackBar);
+
+  opciones: MesOpcion[] = [];
+  cargando = false;
+  calculando = false;
+  progreso = '';
+  error = '';
+
+  calculados: MesCalculado[] = [];
+  bloqueGlobal: BloqueTendencia | null = null;
+  bloquesGrupo: BloqueTendencia[] = [];
+  bloqueTipoVenta: BloqueTendencia | null = null;
+  bloqueSedeMonto: BloqueTendencia | null = null;
+  bloqueSedeVentas: BloqueTendencia | null = null;
+  chartMontos: any[] = [];
+  chartTasas: any[] = [];
+  tiposVenta: string[] = [];
+
+  async ngOnInit() {
+    this.armarOpciones();
+    await this.cargarMeses();
+  }
+
+  private armarOpciones(): void {
+    const hoy = new Date();
+    const fin = { anio: hoy.getFullYear(), mes: hoy.getMonth() + 1 };
+    const out: MesOpcion[] = [];
+    let a = PRIMER_MES.anio, m = PRIMER_MES.mes;
+    while (a < fin.anio || (a === fin.anio && m <= fin.mes)) {
+      out.push({ anio: a, mes: m, key: `${a}-${String(m).padStart(2, '0')}`, label: `${MESES_LARGO[m - 1]} ${a}`,
+        guardado: null, incluir: false, subiendo: false });
+      m++; if (m > 12) { m = 1; a++; }
+    }
+    this.opciones = out.reverse();   // el más reciente arriba
+  }
+
+  async cargarMeses(): Promise<void> {
+    this.cargando = true;
+    try {
+      const meses = await lastValueFrom(this.srv.meses());
+      for (const o of this.opciones) {
+        o.guardado = meses.find(x => x.anio === o.anio && x.mes === o.mes) || null;
+        o.incluir = !!o.guardado;
+      }
+    } catch {
+      this.error = 'No se pudo leer las carteras guardadas (revisa la conexión al servidor).';
+    } finally { this.cargando = false; }
+  }
+
+  get guardados(): number { return this.opciones.filter(o => o.guardado).length; }
+  get seleccionados(): MesOpcion[] { return this.opciones.filter(o => o.guardado && o.incluir); }
+
+  /** Instancia SIN vista de Avance de Cartera: así cada mes se calcula con exactamente
+   *  la misma lógica (cruce DNI+teléfono, Call Center aparte, ventas, tipos de cliente). */
+  private motor(): AvanceCarteraComponent {
+    return runInInjectionContext(this.injector, () => new AvanceCarteraComponent());
+  }
+
+  // ───────────── Carga de carteras ─────────────
+  subirArchivo(o: MesOpcion, ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (o.guardado && !confirm(`${o.label} ya tiene una cartera guardada (${o.guardado.archivo || 'sin nombre'}). ¿Reemplazarla?`)) return;
+    o.subiendo = true;
+    const reader = new FileReader();
+    reader.onload = async (e: any) => {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const filas = XLSX.utils.sheet_to_json<Record<string, any>>(ws, { defval: '', raw: false });
+        const cartera = this.motor().extraerCarteraPiso(filas);
+        const r = await lastValueFrom(this.srv.guardar(o.anio, o.mes, file.name, cartera));
+        this.snack.open(`✔ ${o.label}: cartera guardada (${r.filas.toLocaleString('es-PE')} clientes).`, 'OK',
+          { duration: 3500, horizontalPosition: 'end', verticalPosition: 'top', panelClass: 'toast-ok' });
+        await this.cargarMeses();
+        o.incluir = true;
+        this.calculados = this.calculados.filter(c => c.key !== o.key);   // se recalcula con la nueva
+      } catch (err: any) {
+        this.snack.open(`❌ ${o.label}: ${err?.error?.message || err?.message || 'no se pudo guardar la cartera.'}`, 'OK',
+          { duration: 6000, horizontalPosition: 'end', verticalPosition: 'top', panelClass: 'toast-error' });
+      } finally { o.subiendo = false; }
+    };
+    reader.onerror = () => { o.subiendo = false; };
+    reader.readAsArrayBuffer(file);
+  }
+
+  async quitarMes(o: MesOpcion): Promise<void> {
+    if (!o.guardado || !confirm(`¿Quitar la cartera guardada de ${o.label}? Se borra de la base de datos y no se puede deshacer.`)) return;
+    await lastValueFrom(this.srv.quitar(o.anio, o.mes));
+    this.calculados = this.calculados.filter(c => c.key !== o.key);
+    await this.cargarMeses();
+    this.armarTablas();
+  }
+
+  // ───────────── Cálculo de la tendencia ─────────────
+  async calcular(): Promise<void> {
+    const sel = [...this.seleccionados].sort((a, b) => a.key.localeCompare(b.key));
+    if (!sel.length) { this.error = 'Selecciona al menos un mes con cartera guardada.'; return; }
+    this.error = '';
+    this.calculando = true;
+    const hoy = new Date();
+    const res: MesCalculado[] = [];
+    try {
+      for (const [i, o] of sel.entries()) {
+        this.progreso = `Calculando ${o.label} (${i + 1} de ${sel.length})…`;
+        const ya = this.calculados.find(c => c.key === o.key);
+        const enCurso = o.anio === hoy.getFullYear() && o.mes === hoy.getMonth() + 1;
+        if (ya && !enCurso) { res.push(ya); continue; }   // meses cerrados no cambian
+        const cartera = await lastValueFrom(this.srv.obtener(o.anio, o.mes));
+        const corte = enCurso ? new Date() : new Date(o.anio, o.mes, 0);
+        const snap = await this.motor().snapshotPiso(cartera, corte);
+        res.push({ key: o.key, label: `${MESES[o.mes - 1]} ${String(o.anio).slice(2)}${enCurso ? '*' : ''}`,
+          anio: o.anio, mes: o.mes, enCurso, snap });
+      }
+      this.calculados = res;
+      this.armarTablas();
+    } catch (err: any) {
+      this.error = err?.message || 'No se pudo calcular la tendencia.';
+    } finally { this.calculando = false; this.progreso = ''; }
+  }
+
+  get hayMesEnCurso(): boolean { return this.calculados.some(c => c.enCurso); }
+
+  private fila(label: string, formato: 'n' | 's' | 'p', valor: (s: SnapshotCarteraPiso) => number | null, sub = false): FilaTendencia {
+    const valores = this.calculados.map(c => valor(c.snap));
+    // Variación vs. mes anterior: % para cantidades/montos, puntos (pp) para porcentajes.
+    const deltas = valores.map((v, i) => {
+      if (i === 0 || v == null) return null;
+      const prev = valores[i - 1];
+      if (prev == null) return null;
+      if (formato === 'p') return Math.round((v - prev) * 10) / 10;
+      return prev > 0 ? Math.round(((v - prev) / prev) * 1000) / 10 : null;
+    });
+    return { label, formato, valores, deltas, sub };
+  }
+
+  private armarTablas(): void {
+    const C = this.calculados;
+    if (!C.length) {
+      this.bloqueGlobal = this.bloqueTipoVenta = this.bloqueSedeMonto = this.bloqueSedeVentas = null;
+      this.bloquesGrupo = []; this.chartMontos = []; this.chartTasas = []; return;
+    }
+    this.bloqueGlobal = {
+      titulo: 'Global — cartera de piso',
+      filas: [
+        this.fila('Clientes asignados', 'n', s => s.asignados),
+        this.fila('Gestionados', 'n', s => s.gestionados),
+        this.fila('% Avance (gestionados)', 'p', s => s.avance),
+        this.fila('Contactados', 'n', s => s.contacto),
+        this.fila('% Contactabilidad', 'p', s => s.contactabilidad),
+        this.fila('Ventas de la cartera', 'n', s => s.ventasCartera),
+        this.fila('Monto de la cartera', 's', s => s.montoCartera),
+        this.fila('% Concreción (ventas ÷ contactados)', 'p', s => s.concrecion),
+        this.fila('Ventas totales piso (todas las bases)', 'n', s => s.ventasTotal),
+        this.fila('Monto total piso', 's', s => s.montoTotal),
+        this.fila('Ticket promedio', 's', s => s.ventasTotal ? Math.round(s.montoTotal / s.ventasTotal) : 0),
+      ],
+    };
+
+    // Por tipo de cliente de la cartera (Afiliaciones / Lover A / Lover B …).
+    const grupos = [...new Set(C.flatMap(c => c.snap.porGrupo.map(g => g.grupo)))].sort();
+    const g = (s: SnapshotCarteraPiso, nombre: string) => s.porGrupo.find(x => x.grupo === nombre);
+    this.bloquesGrupo = grupos.map(nombre => ({
+      titulo: nombre,
+      filas: [
+        this.fila('Asignados', 'n', s => g(s, nombre)?.asignados ?? null),
+        this.fila('% Avance', 'p', s => { const x = g(s, nombre); return x && x.asignados ? Math.round(x.gestionados / x.asignados * 1000) / 10 : null; }),
+        this.fila('% Contactabilidad', 'p', s => { const x = g(s, nombre); return x && x.gestionados ? Math.round(x.contacto / x.gestionados * 1000) / 10 : null; }),
+        this.fila('Ventas', 'n', s => g(s, nombre)?.ventas ?? null),
+        this.fila('Monto', 's', s => g(s, nombre)?.monto ?? null),
+        this.fila('% Conversión (ventas ÷ asignados)', 'p', s => { const x = g(s, nombre); return x && x.asignados ? Math.round(x.ventas / x.asignados * 1000) / 10 : null; }),
+      ],
+    }));
+
+    // Ventas por tipo de cliente (incluye NUEVO y R. NO ASIGNADO, que no están en la cartera).
+    const tipos = [...new Set(C.flatMap(c => c.snap.porTipoVenta.map(t => t.tipo)))];
+    const montoTipo = (t: string) => C.reduce((a, c) => a + (c.snap.porTipoVenta.find(x => x.tipo === t)?.monto || 0), 0);
+    tipos.sort((a, b) => montoTipo(b) - montoTipo(a));
+    this.tiposVenta = tipos;
+    const tv = (s: SnapshotCarteraPiso, t: string) => s.porTipoVenta.find(x => x.tipo === t);
+    this.bloqueTipoVenta = {
+      titulo: 'Ventas por tipo de cliente',
+      filas: tipos.flatMap(t => [
+        this.fila(`${t} — ventas`, 'n', s => tv(s, t)?.ventas ?? 0),
+        this.fila(`${t} — monto`, 's', s => tv(s, t)?.monto ?? 0, true),
+      ]),
+    };
+
+    // Por sede.
+    const sedes = [...new Set(C.flatMap(c => c.snap.porSede.map(x => x.sede)))];
+    const montoSede = (sd: string) => C.reduce((a, c) => a + (c.snap.porSede.find(x => x.sede === sd)?.monto || 0), 0);
+    sedes.sort((a, b) => (a === 'Call Center' ? 1 : b === 'Call Center' ? -1 : montoSede(b) - montoSede(a)));
+    const ps = (s: SnapshotCarteraPiso, sd: string) => s.porSede.find(x => x.sede === sd);
+    this.bloqueSedeMonto = { titulo: 'Monto de la cartera por sede', filas: sedes.map(sd => this.fila(sd, 's', s => ps(s, sd)?.monto ?? null)) };
+    this.bloqueSedeVentas = {
+      titulo: '% Avance de la cartera por sede',
+      filas: sedes.map(sd => this.fila(sd, 'p', s => { const x = ps(s, sd); return x && x.asignados ? Math.round(x.gestionados / x.asignados * 1000) / 10 : null; })),
+    };
+
+    // Gráficos.
+    this.chartMontos = C.map(c => {
+      const o: any = { mes: c.label };
+      for (const t of tipos) o[t] = tv(c.snap, t)?.monto || 0;
+      return o;
+    });
+    this.chartTasas = C.map(c => ({ mes: c.label, avance: c.snap.avance, contactabilidad: c.snap.contactabilidad, concrecion: c.snap.concrecion }));
+  }
+
+  // ───────────── Formato ─────────────
+  valor(v: number | null, f: 'n' | 's' | 'p'): string {
+    if (v == null) return '—';
+    if (f === 's') return 'S/ ' + Math.round(v).toLocaleString('es-PE');
+    if (f === 'p') return v.toFixed(1) + '%';
+    return Math.round(v).toLocaleString('es-PE');
+  }
+  delta(d: number | null, f: 'n' | 's' | 'p'): string {
+    if (d == null) return '';
+    const signo = d > 0 ? '▲ ' : d < 0 ? '▼ ' : '';
+    return signo + Math.abs(d).toFixed(1) + (f === 'p' ? ' pp' : '%');
+  }
+  claseDelta(d: number | null): string { return d == null ? '' : d > 0 ? 'sube' : d < 0 ? 'baja' : 'igual'; }
+  customizeSoles = (arg: any) => ({ text: `${arg.seriesName}: S/ ${Math.round(arg.value).toLocaleString('es-PE')}` });
+  customizePct = (arg: any) => ({ text: `${arg.seriesName}: ${Number(arg.value).toFixed(1)}%` });
+  etiquetaSoles = (arg: any) => 'S/ ' + (arg.value >= 1000 ? Math.round(arg.value / 1000).toLocaleString('es-PE') + 'k' : arg.value);
+
+  // ───────────── Excel ─────────────
+  async exportarExcel(): Promise<void> {
+    if (!this.calculados.length) return;
+    const wb = new Workbook();
+    const bloques: BloqueTendencia[] = [this.bloqueGlobal!, ...this.bloquesGrupo, this.bloqueTipoVenta!, this.bloqueSedeMonto!, this.bloqueSedeVentas!].filter(Boolean);
+    const ws = wb.addWorksheet('Tendencia');
+    const meses = this.calculados.map(c => c.label);
+    for (const b of bloques) {
+      const t = ws.addRow([b.titulo]); t.font = { bold: true, size: 12, color: { argb: 'FF1A5FAD' } };
+      const h = ws.addRow(['Indicador', ...meses.flatMap((m, i) => i === 0 ? [m] : [m, 'Var.'])]);
+      h.eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A5FAD' } }; });
+      for (const f of b.filas) {
+        ws.addRow([f.label, ...f.valores.flatMap((v, i) => {
+          const val = v == null ? '' : (f.formato === 'p' ? v / 100 : v);
+          return i === 0 ? [val] : [val, this.delta(f.deltas[i], f.formato)];
+        })]).eachCell((c, col) => {
+          if (col > 1 && typeof c.value === 'number') c.numFmt = f.formato === 'p' ? '0.0%' : f.formato === 's' ? '"S/ "#,##0' : '#,##0';
+        });
+      }
+      ws.addRow([]);
+    }
+    ws.getColumn(1).width = 42;
+    for (let i = 2; i <= meses.length * 2; i++) ws.getColumn(i).width = 14;
+    const buf = await wb.xlsx.writeBuffer();
+    FileSaver.saveAs(new Blob([buf]), `tendencia-cartera-piso.xlsx`);
+  }
+}
