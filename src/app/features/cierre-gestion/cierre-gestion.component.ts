@@ -570,7 +570,7 @@ export class CierreGestionComponent implements OnInit {
   }
 
   // Metas diarias por asesor — Realzza Chiclayo únicamente (igual que en Mi Panel).
-  private readonly META_RZ_LLAMADAS = 30;
+  private readonly META_RZ_LLAMADAS = 50;
   private readonly META_RZ_KOMMO = 5;
   private readonly META_RZ_MARKET = 5;
   private readonly META_RZ_AGENDA = 5;
