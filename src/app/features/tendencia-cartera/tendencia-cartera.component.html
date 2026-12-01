@@ -78,6 +78,57 @@
       </section>
     </div>
 
+    <!-- 2b. Gráfico comparativo: el usuario elige las series -->
+    <section class="card" *ngIf="gruposSeries.length">
+      <div class="card-h">
+        <h3><mat-icon>stacked_line_chart</mat-icon> Crecimiento mes a mes — gráfico comparativo</h3>
+        <small>Elige las series que quieres comparar</small>
+        <div class="cm-opc">
+          <button type="button" class="seg" [class.on]="tipoGrafico === 'bar'" (click)="tipoGrafico = 'bar'"><mat-icon>bar_chart</mat-icon> Barras</button>
+          <button type="button" class="seg" [class.on]="tipoGrafico === 'line'" (click)="tipoGrafico = 'line'"><mat-icon>show_chart</mat-icon> Líneas</button>
+          <label class="cm-chk"><input type="checkbox" [(ngModel)]="mostrarEtiquetas"> Valores y variación</label>
+        </div>
+      </div>
+      <div class="cm-grupos">
+        <div class="cm-grupo" *ngFor="let gr of gruposSeries">
+          <div class="cm-gt">
+            {{ gr.titulo }}
+            <button type="button" class="lnk" (click)="marcarGrupo(gr, true)">todas</button>
+            <button type="button" class="lnk" (click)="marcarGrupo(gr, false)">ninguna</button>
+          </div>
+          <div class="cm-chips">
+            <button type="button" class="chip" *ngFor="let s of gr.series" [class.on]="estaSel(s)" (click)="toggleSerie(s)">
+              <mat-icon>{{ estaSel(s) ? 'check' : 'add' }}</mat-icon>{{ s.nombre }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="nota" *ngIf="!seriesMulti.length">Elige al menos una serie.</p>
+      <dx-chart class="cm-chart" *ngIf="seriesMulti.length" [dataSource]="chartMulti">
+        <dxi-series *ngFor="let s of seriesMulti" [valueField]="s.campo" [name]="s.nombre" [axis]="s.eje"
+                    [type]="tipoGrafico === 'bar' ? 'bar' : 'line'">
+          <dxo-label [visible]="mostrarEtiquetas" [customizeText]="etiquetaMulti" [font]="{ size: 10 }"></dxo-label>
+        </dxi-series>
+        <dxo-common-series-settings argumentField="mes"><dxo-point [visible]="true" [size]="8"></dxo-point></dxo-common-series-settings>
+        <dxi-value-axis *ngFor="let ax of ejesMulti; let i = index" [name]="ax.id" [position]="i === 0 ? 'left' : 'right'"
+                        [title]="ax.titulo" [showZero]="true">
+          <dxo-label [customizeText]="ax.fmt"></dxo-label>
+        </dxi-value-axis>
+        <dxo-legend verticalAlignment="bottom" horizontalAlignment="center"></dxo-legend>
+        <dxo-tooltip [enabled]="true" [customizeTooltip]="tooltipMulti"></dxo-tooltip>
+      </dx-chart>
+
+      <div class="cm-resumen" *ngIf="resumenMulti.length && calculados.length > 1">
+        <div class="cm-res" *ngFor="let r of resumenMulti">
+          <span class="cm-rn">{{ r.nombre }}</span>
+          <span class="cm-rv">{{ r.desde }}: {{ r.ini == null ? '—' : (r.soles ? 'S/ ' : '') + (r.ini | number:'1.0-0') }}
+            → {{ r.hasta }}: {{ r.fin == null ? '—' : (r.soles ? 'S/ ' : '') + (r.fin | number:'1.0-0') }}</span>
+          <span class="d" [ngClass]="claseDelta(r.delta)">{{ r.delta == null ? 'sin base' : delta(r.delta, 'n') }}</span>
+        </div>
+      </div>
+    </section>
+
     <!-- 3. Tablas -->
     <ng-template #tabla let-b>
       <section class="card">
