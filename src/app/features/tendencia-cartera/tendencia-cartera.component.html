@@ -53,48 +53,126 @@
   <ng-container *ngIf="calculados.length">
     <p class="nota" *ngIf="hayMesEnCurso">* Mes en curso: calculado hasta hoy, todavía no es comparable con un mes cerrado.</p>
 
-    <!-- 2. Gráficos -->
-    <div class="charts">
-      <section class="card">
-        <div class="card-h"><h3><mat-icon>bar_chart</mat-icon> Monto vendido por tipo de cliente</h3></div>
-        <dx-chart [dataSource]="chartMontos">
-          <dxi-series *ngFor="let t of tiposVenta" [valueField]="t" [name]="t" type="stackedbar"></dxi-series>
-          <dxo-common-series-settings argumentField="mes"></dxo-common-series-settings>
-          <dxi-value-axis><dxo-label [customizeText]="etiquetaSoles"></dxo-label></dxi-value-axis>
-          <dxo-legend verticalAlignment="bottom" horizontalAlignment="center"></dxo-legend>
-          <dxo-tooltip [enabled]="true" [customizeTooltip]="customizeSoles"></dxo-tooltip>
-        </dx-chart>
-      </section>
-      <section class="card">
-        <div class="card-h"><h3><mat-icon>show_chart</mat-icon> Avance, contactabilidad y concreción</h3></div>
-        <dx-chart [dataSource]="chartTasas">
-          <dxi-series valueField="avance" name="% Avance" color="#1A5FAD"></dxi-series>
-          <dxi-series valueField="contactabilidad" name="% Contactabilidad" color="#2E9E5B"></dxi-series>
-          <dxi-series valueField="concrecion" name="% Concreción" color="#E0603A"></dxi-series>
-          <dxo-common-series-settings argumentField="mes" type="line"><dxo-point [visible]="true"></dxo-point></dxo-common-series-settings>
-          <dxo-legend verticalAlignment="bottom" horizontalAlignment="center"></dxo-legend>
-          <dxo-tooltip [enabled]="true" [customizeTooltip]="customizePct"></dxo-tooltip>
-        </dx-chart>
-      </section>
-    </div>
+    <!-- ═════════ Plantillas de gráficos: se usan en la tarjeta y en el popup ampliado ═════════ -->
+    <ng-template #gMulti let-grande="grande">
+      <dx-chart [class]="grande ? 'ch-grande' : 'cm-chart'" [dataSource]="chartMulti" resolveLabelOverlapping="hide" [barGroupPadding]="0.25">
+        <dxi-series *ngFor="let d of seriesDibujo; trackBy: trackDibujo" [valueField]="d.s.campo" [name]="d.s.nombre" [axis]="d.s.eje"
+                    [type]="d.tipo" [color]="d.color" [opacity]="d.tipo === 'splinearea' ? 0.18 : (d.tipo === 'bar' ? 0.92 : 1)"
+                    [width]="grande ? 3.5 : 3" [cornerRadius]="5">
+          <dxo-border [visible]="d.tipo === 'splinearea'" [width]="2.5" [color]="d.color"></dxo-border>
+          <dxo-point [visible]="d.tipo !== 'bar'" [symbol]="d.simbolo" [size]="grande ? 11 : 9" [color]="d.color"></dxo-point>
+          <dxo-label [visible]="mostrarEtiquetas" [customizeText]="etiquetaMulti" backgroundColor="transparent"
+                     [font]="{ size: grande ? 13 : 11, color: d.color, weight: 700 }"></dxo-label>
+        </dxi-series>
+        <dxo-common-series-settings argumentField="mes" [barPadding]="0.2"></dxo-common-series-settings>
+        <dxo-argument-axis [label]="{ font: { size: grande ? 14 : 12, weight: 700, color: '#1f2d3d' } }">
+          <dxo-grid [visible]="false"></dxo-grid>
+        </dxo-argument-axis>
+        <dxi-value-axis *ngFor="let ax of ejesMulti; let i = index" [name]="ax.id" [position]="i === 0 ? 'left' : 'right'"
+                        [showZero]="true" [title]="{ text: ax.titulo, font: { color: ax.color, size: grande ? 14 : 12, weight: 700 } }"
+                        [grid]="{ visible: i === 0, color: '#eef2f8' }" [color]="ax.color">
+          <dxo-label [customizeText]="ax.fmt" [font]="{ color: ax.color, size: grande ? 13 : 11 }"></dxo-label>
+        </dxi-value-axis>
+        <dxo-legend verticalAlignment="top" horizontalAlignment="center" itemTextPosition="right" [font]="{ size: grande ? 14 : 12 }"></dxo-legend>
+        <dxo-tooltip [enabled]="true" [shared]="true" [customizeTooltip]="tooltipMulti" [zIndex]="5000" [cornerRadius]="8"></dxo-tooltip>
+        <dxo-crosshair [enabled]="true" [horizontalLine]="{ visible: false }" [verticalLine]="{ color: '#9fb3cf', dashStyle: 'dash' }"></dxo-crosshair>
+        <dxo-animation [duration]="600"></dxo-animation>
+      </dx-chart>
+    </ng-template>
 
-    <!-- 2b. Gráfico comparativo: el usuario elige las series -->
-    <section class="card" *ngIf="gruposSeries.length">
-      <div class="card-h">
-        <h3><mat-icon>stacked_line_chart</mat-icon> Crecimiento mes a mes — gráfico comparativo</h3>
+    <ng-template #gMontos let-grande="grande">
+      <dx-chart [class]="grande ? 'ch-grande' : 'ch-normal'" [dataSource]="chartMontos" [palette]="paletaMontos">
+        <dxi-series *ngFor="let t of tiposVenta" [valueField]="t" [name]="t" type="stackedbar" [cornerRadius]="3"></dxi-series>
+        <dxi-series valueField="total" name="Total" type="scatter" [showInLegend]="false">
+          <dxo-point [visible]="false"></dxo-point>
+          <dxo-label [visible]="true" [customizeText]="etiquetaTotal" backgroundColor="transparent"
+                     [font]="{ size: grande ? 14 : 12, color: '#1f2d3d', weight: 800 }"></dxo-label>
+        </dxi-series>
+        <dxo-common-series-settings argumentField="mes" [barPadding]="0.35"></dxo-common-series-settings>
+        <dxo-argument-axis [label]="{ font: { size: grande ? 14 : 12, weight: 700, color: '#1f2d3d' } }"><dxo-grid [visible]="false"></dxo-grid></dxo-argument-axis>
+        <dxi-value-axis [grid]="{ color: '#eef2f8' }"><dxo-label [customizeText]="etiquetaSoles"></dxo-label></dxi-value-axis>
+        <dxo-legend verticalAlignment="top" horizontalAlignment="center" [font]="{ size: grande ? 14 : 12 }"></dxo-legend>
+        <dxo-tooltip [enabled]="true" [shared]="true" [customizeTooltip]="tooltipMontos" [zIndex]="5000" [cornerRadius]="8"></dxo-tooltip>
+      </dx-chart>
+    </ng-template>
+
+    <ng-template #gTasas let-grande="grande">
+      <dx-chart [class]="grande ? 'ch-grande' : 'ch-normal'" [dataSource]="chartTasas" resolveLabelOverlapping="hide">
+        <dxi-series valueField="avance" name="% Avance" color="#1A5FAD"><dxo-point symbol="circle"></dxo-point></dxi-series>
+        <dxi-series valueField="contactabilidad" name="% Contactabilidad" color="#2E9E5B"><dxo-point symbol="square"></dxo-point></dxi-series>
+        <dxi-series valueField="concrecion" name="% Concreción" color="#E0603A"><dxo-point symbol="triangleUp"></dxo-point></dxi-series>
+        <dxo-common-series-settings argumentField="mes" type="spline" [width]="3">
+          <dxo-point [visible]="true" [size]="grande ? 11 : 9"></dxo-point>
+          <dxo-label [visible]="true" [customizeText]="etiquetaPct" backgroundColor="transparent" [font]="{ size: grande ? 13 : 11, weight: 700, color: '#1f2d3d' }"></dxo-label>
+        </dxo-common-series-settings>
+        <dxo-argument-axis [label]="{ font: { size: grande ? 14 : 12, weight: 700, color: '#1f2d3d' } }"><dxo-grid [visible]="false"></dxo-grid></dxo-argument-axis>
+        <dxi-value-axis [grid]="{ color: '#eef2f8' }"><dxo-label [customizeText]="etiquetaPct"></dxo-label></dxi-value-axis>
+        <dxo-legend verticalAlignment="top" horizontalAlignment="center" [font]="{ size: grande ? 14 : 12 }"></dxo-legend>
+        <dxo-tooltip [enabled]="true" [shared]="true" [customizeTooltip]="tooltipTasas" [zIndex]="5000" [cornerRadius]="8"></dxo-tooltip>
+        <dxo-crosshair [enabled]="true" [horizontalLine]="{ visible: false }" [verticalLine]="{ color: '#9fb3cf', dashStyle: 'dash' }"></dxo-crosshair>
+      </dx-chart>
+    </ng-template>
+
+    <!-- Controles del comparativo (estilo + vistas) -->
+    <ng-template #ctrlMulti>
+      <div class="cm-barra">
+        <div class="cm-vistas">
+          <span class="cm-vl">Ver</span>
+          <button type="button" class="vista" *ngFor="let v of vistas" [class.on]="vistaActiva === v.id" (click)="aplicarVista(v.id)">{{ v.label }}</button>
+          <button type="button" class="vista on" disabled *ngIf="!vistaActiva">Personalizada</button>
+        </div>
         <div class="cm-opc">
-          <button type="button" class="seg" *ngFor="let e of estilos" [class.on]="tipoGrafico === e.id" (click)="setEstilo(e.id)">
-            <mat-icon>{{ e.icon }}</mat-icon> {{ e.label }}
-          </button>
-          <label class="cm-chk"><input type="checkbox" [(ngModel)]="mostrarEtiquetas"> Valores y variación</label>
+          <div class="segs">
+            <button type="button" class="seg" *ngFor="let e of estilos" [class.on]="tipoGrafico === e.id" (click)="setEstilo(e.id)" [title]="e.label">
+              <mat-icon>{{ e.icon }}</mat-icon><span>{{ e.label }}</span>
+            </button>
+          </div>
+          <label class="cm-chk"><input type="checkbox" [(ngModel)]="mostrarEtiquetas" (ngModelChange)="toggleVariacion()"> Valores</label>
+          <label class="cm-chk"><input type="checkbox" [(ngModel)]="mostrarVariacion" (ngModelChange)="toggleVariacion()" [disabled]="!mostrarEtiquetas"> % vs mes ant.</label>
         </div>
       </div>
-      <div class="cm-vistas">
-        <span class="cm-vl">Ver:</span>
-        <button type="button" class="vista" *ngFor="let v of vistas" [class.on]="vistaActiva === v.id" (click)="aplicarVista(v.id)">{{ v.label }}</button>
-        <button type="button" class="vista on" disabled *ngIf="!vistaActiva">Personalizada</button>
+    </ng-template>
+
+    <!-- KPIs del comparativo: último mes y variación -->
+    <ng-template #kpisMulti>
+      <div class="titular" *ngIf="titularMulti">
+        <mat-icon>campaign</mat-icon>
+        <span><b>{{ titularMulti.mes }} vs {{ titularMulti.prev }}:</b>
+          <ng-container *ngIf="titularMulti.suben.length"> crecen
+            <ng-container *ngFor="let r of titularMulti.suben; let l = last"><b class="sube">{{ r.nombre }} (▲{{ r.deltaMes | number:'1.0-1' }}%)</b>{{ l ? '' : ', ' }}</ng-container>.
+          </ng-container>
+          <ng-container *ngIf="titularMulti.bajan.length"> Bajan
+            <ng-container *ngFor="let r of titularMulti.bajan; let l = last"><b class="baja">{{ r.nombre }} (▼{{ -(r.deltaMes || 0) | number:'1.0-1' }}%)</b>{{ l ? '' : ', ' }}</ng-container>.
+          </ng-container>
+          <ng-container *ngIf="!titularMulti.suben.length && !titularMulti.bajan.length"> sin variación.</ng-container>
+        </span>
+      </div>
+      <div class="kpis">
+        <div class="kpi" *ngFor="let r of resumenMulti" [style.border-top-color]="r.color">
+          <div class="kpi-n"><span class="dot" [style.background]="r.color"></span>{{ r.nombre }}</div>
+          <div class="kpi-v">{{ abreviar(r.fin, r.soles) }} <small>{{ r.hasta }}</small></div>
+          <div class="kpi-d" *ngIf="r.prev">
+            <span class="d" [ngClass]="claseDelta(r.deltaMes)">{{ r.deltaMes == null ? '—' : delta(r.deltaMes, 'n') }}</span>
+            <span class="kpi-c">vs {{ r.prev }} ({{ abreviar(r.anterior, r.soles) }})</span>
+          </div>
+          <div class="kpi-d" *ngIf="calculados.length > 2">
+            <span class="d" [ngClass]="claseDelta(r.delta)">{{ r.delta == null ? '—' : delta(r.delta, 'n') }}</span>
+            <span class="kpi-c">vs {{ r.desde }} ({{ abreviar(r.ini, r.soles) }})</span>
+          </div>
+        </div>
+      </div>
+    </ng-template>
+
+    <!-- 2. Gráfico comparativo (principal) -->
+    <section class="card card-main" *ngIf="gruposSeries.length">
+      <div class="card-h">
+        <h3><mat-icon>stacked_line_chart</mat-icon> {{ titulosGrafico.multi }}</h3>
+        <button type="button" class="btn-amp" (click)="ampliar('multi')" title="Ver en grande"><mat-icon>open_in_full</mat-icon> Ampliar</button>
+      </div>
+      <ng-container *ngTemplateOutlet="ctrlMulti"></ng-container>
+      <div class="cm-pers-wrap">
         <button type="button" class="lnk cm-pers" (click)="verSeries = !verSeries">
-          <mat-icon>{{ verSeries ? 'expand_less' : 'tune' }}</mat-icon>{{ verSeries ? 'Ocultar series' : 'Elegir series' }}
+          <mat-icon>{{ verSeries ? 'expand_less' : 'tune' }}</mat-icon>{{ verSeries ? 'Ocultar series' : 'Elegir series una por una' }}
         </button>
       </div>
       <div class="cm-grupos" *ngIf="verSeries">
@@ -111,36 +189,47 @@
           </div>
         </div>
       </div>
+      <ng-container *ngIf="seriesMulti.length; else sinSeries">
+        <ng-container *ngTemplateOutlet="kpisMulti"></ng-container>
+        <ng-container *ngIf="ampliado !== 'multi'"><ng-container *ngTemplateOutlet="gMulti; context: { grande: false }"></ng-container></ng-container>
+      </ng-container>
+      <ng-template #sinSeries><p class="nota">Elige al menos una serie.</p></ng-template>
+    </section>
 
-      <p class="nota" *ngIf="!seriesMulti.length">Elige al menos una serie.</p>
-      <dx-chart class="cm-chart" *ngIf="seriesMulti.length" [dataSource]="chartMulti">
-        <dxi-series *ngFor="let d of seriesDibujo; trackBy: trackDibujo" [valueField]="d.s.campo" [name]="d.s.nombre" [axis]="d.s.eje"
-                    [type]="d.tipo" [color]="d.color" [opacity]="d.tipo === 'splinearea' ? 0.22 : (d.tipo === 'bar' ? 0.9 : 1)"
-                    [width]="3" [cornerRadius]="4">
-          <dxo-border [visible]="d.tipo === 'splinearea'" [width]="2.5" [color]="d.color"></dxo-border>
-          <dxo-point [visible]="d.tipo !== 'bar'" [symbol]="d.simbolo" [size]="9" [color]="d.color"></dxo-point>
-          <dxo-label [visible]="mostrarEtiquetas" [customizeText]="etiquetaMulti" backgroundColor="transparent"
-                     [font]="{ size: 11, color: '#1f2d3d', weight: 600 }"></dxo-label>
-        </dxi-series>
-        <dxo-common-series-settings argumentField="mes" [barPadding]="0.25"></dxo-common-series-settings>
-        <dxo-argument-axis><dxo-grid [visible]="false"></dxo-grid><dxo-title text="Mes"></dxo-title></dxo-argument-axis>
-        <dxi-value-axis *ngFor="let ax of ejesMulti; let i = index" [name]="ax.id" [position]="i === 0 ? 'left' : 'right'"
-                        [title]="ax.titulo" [showZero]="true">
-          <dxo-label [customizeText]="ax.fmt"></dxo-label>
-        </dxi-value-axis>
-        <dxo-legend verticalAlignment="bottom" horizontalAlignment="center"></dxo-legend>
-        <dxo-tooltip [enabled]="true" [customizeTooltip]="tooltipMulti"></dxo-tooltip>
-      </dx-chart>
+    <!-- 2b. Gráficos de apoyo -->
+    <div class="charts">
+      <section class="card">
+        <div class="card-h">
+          <h3><mat-icon>bar_chart</mat-icon> {{ titulosGrafico.montos }}</h3>
+          <button type="button" class="btn-amp" (click)="ampliar('montos')" title="Ver en grande"><mat-icon>open_in_full</mat-icon> Ampliar</button>
+        </div>
+        <ng-container *ngIf="ampliado !== 'montos'"><ng-container *ngTemplateOutlet="gMontos; context: { grande: false }"></ng-container></ng-container>
+      </section>
+      <section class="card">
+        <div class="card-h">
+          <h3><mat-icon>show_chart</mat-icon> {{ titulosGrafico.tasas }}</h3>
+          <button type="button" class="btn-amp" (click)="ampliar('tasas')" title="Ver en grande"><mat-icon>open_in_full</mat-icon> Ampliar</button>
+        </div>
+        <ng-container *ngIf="ampliado !== 'tasas'"><ng-container *ngTemplateOutlet="gTasas; context: { grande: false }"></ng-container></ng-container>
+      </section>
+    </div>
 
-      <div class="cm-resumen" *ngIf="resumenMulti.length && calculados.length > 1">
-        <div class="cm-res" *ngFor="let r of resumenMulti">
-          <span class="cm-rn">{{ r.nombre }}</span>
-          <span class="cm-rv">{{ r.desde }}: {{ r.ini == null ? '—' : (r.soles ? 'S/ ' : '') + (r.ini | number:'1.0-0') }}
-            → {{ r.hasta }}: {{ r.fin == null ? '—' : (r.soles ? 'S/ ' : '') + (r.fin | number:'1.0-0') }}</span>
-          <span class="d" [ngClass]="claseDelta(r.delta)">{{ r.delta == null ? 'sin base' : delta(r.delta, 'n') }}</span>
+    <!-- Popup: gráfico ampliado -->
+    <div class="modal-bg" *ngIf="ampliado" (click)="cerrarAmpliado()">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <div class="modal-h">
+          <h3><mat-icon>insights</mat-icon> {{ titulosGrafico[ampliado] }}</h3>
+          <button type="button" class="btn-cerrar" (click)="cerrarAmpliado()" title="Cerrar (Esc)"><mat-icon>close</mat-icon></button>
+        </div>
+        <ng-container *ngIf="ampliado === 'multi'">
+          <ng-container *ngTemplateOutlet="ctrlMulti"></ng-container>
+          <ng-container *ngTemplateOutlet="kpisMulti"></ng-container>
+        </ng-container>
+        <div class="modal-body">
+          <ng-container *ngTemplateOutlet="ampliado === 'multi' ? gMulti : ampliado === 'montos' ? gMontos : gTasas; context: { grande: true }"></ng-container>
         </div>
       </div>
-    </section>
+    </div>
 
     <!-- 3. Tablas -->
     <ng-template #tabla let-b>

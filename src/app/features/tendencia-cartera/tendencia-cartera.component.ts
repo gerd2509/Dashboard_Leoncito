@@ -1,4 +1,4 @@
-import { Component, EnvironmentInjector, OnInit, inject, runInInjectionContext } from '@angular/core';
+import { Component, EnvironmentInjector, HostListener, OnInit, inject, runInInjectionContext } from '@angular/core';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -38,6 +38,13 @@ interface SerieMulti {
 interface GrupoSeries { titulo: string; eje: EjeMulti; series: SerieMulti[]; }
 type TipoGrafico = 'combo' | 'area' | 'bar' | 'line';
 /** Serie lista para dibujar (tipo/color/símbolo según el estilo elegido). */
+interface ResumenSerie {
+  nombre: string; color: string; soles: boolean;
+  desde: string; hasta: string; prev: string;
+  ini: number | null; fin: number | null; anterior: number | null;
+  delta: number | null;      // primer mes → último
+  deltaMes: number | null;   // penúltimo → último
+}
 interface SerieDibujo { s: SerieMulti; tipo: any; color: string; simbolo: any; key: string; }
 const PALETA = ['#1A5FAD', '#E91E63', '#FFB300', '#26A69A', '#7E57C2', '#FB8C00', '#43A047', '#00ACC1', '#8D6E63', '#EC407A', '#5C6BC0', '#9E9D24'];
 const SIMBOLOS = ['circle', 'square', 'triangleUp', 'polygon', 'triangleDown', 'cross'];
@@ -79,7 +86,7 @@ export class TendenciaCarteraComponent implements OnInit {
   gruposSeries: GrupoSeries[] = [];
   seriesSel = new Set<string>();
   seriesMulti: SerieMulti[] = [];
-  ejesMulti: { id: EjeMulti; titulo: string; fmt: (a: any) => string }[] = [];
+  ejesMulti: { id: EjeMulti; titulo: string; fmt: (a: any) => string; color: string }[] = [];
   chartMulti: any[] = [];
   tipoGrafico: TipoGrafico = 'combo';
   readonly estilos: { id: TipoGrafico; label: string; icon: string }[] = [
@@ -94,7 +101,18 @@ export class TendenciaCarteraComponent implements OnInit {
   seriesDibujo: SerieDibujo[] = [];
   mostrarEtiquetas = true;
   verSeries = false;
-  resumenMulti: { nombre: string; desde: string; hasta: string; ini: number | null; fin: number | null; delta: number | null; soles: boolean }[] = [];
+  resumenMulti: ResumenSerie[] = [];
+  titularMulti: { suben: ResumenSerie[]; bajan: ResumenSerie[]; mes: string; prev: string } | null = null;
+  mostrarVariacion = false;
+  /** Gráfico abierto en el popup ampliado. */
+  ampliado: 'multi' | 'montos' | 'tasas' | null = null;
+  readonly titulosGrafico = {
+    multi: 'Crecimiento mes a mes — gráfico comparativo',
+    montos: 'Monto vendido por tipo de cliente',
+    tasas: 'Avance, contactabilidad y concreción',
+  };
+  ampliar(g: 'multi' | 'montos' | 'tasas'): void { this.ampliado = g; }
+  @HostListener('document:keydown.escape') cerrarAmpliado(): void { this.ampliado = null; }
 
   async ngOnInit() {
     this.armarOpciones();
@@ -284,6 +302,7 @@ export class TendenciaCarteraComponent implements OnInit {
     this.chartMontos = C.map(c => {
       const o: any = { mes: c.label };
       for (const t of tipos) o[t] = tv(c.snap, t)?.monto || 0;
+      o.total = tipos.reduce((a, t) => a + (o[t] || 0), 0);
       return o;
     });
     this.chartTasas = C.map(c => ({ mes: c.label, avance: c.snap.avance, contactabilidad: c.snap.contactabilidad, concrecion: c.snap.concrecion }));
@@ -356,8 +375,13 @@ export class TendenciaCarteraComponent implements OnInit {
             : (ejes.size > 1 ? (s.eje === ejeBarras ? 'bar' : 'spline') : 'bar');
       }
       const idx = todas.indexOf(s);
-      return { s, tipo, color: PALETA[idx % PALETA.length], simbolo: SIMBOLOS[i % SIMBOLOS.length], key: `${s.id}|${tipo}` };
+      return { s, tipo, color: PALETA[idx % PALETA.length], simbolo: SIMBOLOS[i % SIMBOLOS.length], key: `${s.id}|${tipo}|${this.mostrarVariacion}|${this.mostrarEtiquetas}` };
     });
+    // Eje con una sola serie → se pinta del color de esa serie (se lee a qué línea/barra corresponde).
+    for (const ax of this.ejesMulti) {
+      const del = this.seriesDibujo.filter(d => d.s.eje === ax.id);
+      ax.color = del.length === 1 ? del[0].color : '#6b7a90';
+    }
     // En áreas, la serie más grande se dibuja primero para que no tape a las pequeñas.
     if (this.tipoGrafico === 'area') {
       const tot = (d: SerieDibujo) => this.chartMulti.reduce((a, r) => a + (r[d.s.campo] || 0), 0);
@@ -383,8 +407,8 @@ export class TendenciaCarteraComponent implements OnInit {
     this.seriesMulti = todas.filter(s => this.seriesSel.has(s.id));
     const ejes = (['cartera', 'ops', 'monto'] as EjeMulti[]).filter(e => this.seriesMulti.some(s => s.eje === e));
     this.ejesMulti = ejes.map(e => ({
-      id: e, titulo: EJES[e].titulo,
-      fmt: (a: any) => EJES[e].soles ? this.etiquetaSoles(a) : Number(a.value).toLocaleString('es-PE'),
+      id: e, titulo: EJES[e].titulo, color: '#6b7a90',
+      fmt: (a: any) => this.abreviar(a.value, EJES[e].soles),
     }));
     this.chartMulti = C.map((c, i) => {
       const o: any = { mes: c.label };
@@ -396,15 +420,35 @@ export class TendenciaCarteraComponent implements OnInit {
       }
       return o;
     });
-    // Resumen: primer mes → último mes de cada serie elegida.
+    // Resumen por serie: último mes, variación vs mes anterior y vs primer mes.
+    const pct = (a: number | null, b: number | null) => a && b != null ? Math.round(((b - a) / a) * 1000) / 10 : null;
+    const n = C.length;
     this.resumenMulti = this.seriesMulti.map(s => {
-      const ini = C.length ? s.valor(C[0].snap) : null;
-      const fin = C.length ? s.valor(C[C.length - 1].snap) : null;
-      return { nombre: s.nombre, desde: C[0]?.label || '', hasta: C[C.length - 1]?.label || '', ini, fin,
-        delta: ini && fin != null ? Math.round(((fin - ini) / ini) * 1000) / 10 : null, soles: EJES[s.eje].soles };
+      const ini = n ? s.valor(C[0].snap) : null;
+      const fin = n ? s.valor(C[n - 1].snap) : null;
+      const anterior = n > 1 ? s.valor(C[n - 2].snap) : null;
+      return { nombre: s.nombre, color: PALETA[todas.indexOf(s) % PALETA.length], soles: EJES[s.eje].soles,
+        desde: C[0]?.label || '', hasta: C[n - 1]?.label || '', prev: n > 1 ? C[n - 2].label : '',
+        ini, fin, anterior, delta: pct(ini, fin), deltaMes: pct(anterior, fin) };
     });
+    this.titularMulti = n > 1 ? {
+      mes: C[n - 1].label, prev: C[n - 2].label,
+      suben: this.resumenMulti.filter(r => (r.deltaMes ?? 0) > 0),
+      bajan: this.resumenMulti.filter(r => (r.deltaMes ?? 0) < 0),
+    } : null;
     this.armarDibujo();
   }
+
+  /** 1234 → 1,234 · 12345 → 12.3k · 1234567 → 1.23M (con S/ si es monto). */
+  abreviar(v: number | null | undefined, soles = false): string {
+    if (v == null || isNaN(v)) return '—';
+    const a = Math.abs(v);
+    const t = a >= 1e6 ? (v / 1e6).toLocaleString('es-PE', { maximumFractionDigits: 2 }) + 'M'
+      : a >= 1e4 ? (v / 1e3).toLocaleString('es-PE', { maximumFractionDigits: 1 }) + 'k'
+      : Math.round(v).toLocaleString('es-PE');
+    return (soles ? 'S/ ' : '') + t;
+  }
+  toggleVariacion(): void { this.armarDibujo(); }
 
   private serieMultiPorNombre(nombre: string): SerieMulti | undefined {
     return this.seriesMulti.find(s => s.nombre === nombre);
@@ -418,19 +462,49 @@ export class TendenciaCarteraComponent implements OnInit {
   }
   etiquetaMulti = (arg: any) => {
     const s = this.serieMultiPorNombre(arg.seriesName);
+    const v = this.abreviar(arg.value, !!s && EJES[s.eje].soles);
+    if (!this.mostrarVariacion) return v;
     const d = this.deltaMulti(s, arg.argument);
-    const v = s && EJES[s.eje].soles
-      ? 'S/ ' + (arg.value >= 1000 ? Math.round(arg.value / 1000).toLocaleString('es-PE') + 'k' : Math.round(arg.value))
-      : Math.round(arg.value).toLocaleString('es-PE');
-    return d == null ? v : `${v} (${d > 0 ? '▲' : d < 0 ? '▼' : ''}${Math.abs(d).toFixed(0)}%)`;
+    return d == null ? v : `${v} ${d > 0 ? '▲' : d < 0 ? '▼' : '='}${Math.abs(d).toFixed(0)}%`;
   };
+  /** Tooltip compartido: al pasar por un mes se ven TODAS las series de ese mes con su variación. */
   tooltipMulti = (arg: any) => {
-    const s = this.serieMultiPorNombre(arg.seriesName);
-    const d = this.deltaMulti(s, arg.argument);
-    const col = d == null ? '' : d > 0 ? '#2E9E5B' : d < 0 ? '#E0603A' : '#6b7a90';
-    const dt = d == null ? '' : `<br><b style="color:${col}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d).toFixed(1)}%</b> vs mes anterior`;
-    return { html: `<b>${arg.seriesName}</b> — ${arg.argument}<br>${this.fmtMulti(s, arg.value)}${dt}` };
+    const pts: any[] = arg.points?.length ? arg.points : [arg];
+    const filas = pts.map(p => {
+      const s = this.serieMultiPorNombre(p.seriesName);
+      const d = this.deltaMulti(s, p.argument);
+      const col = d == null ? '#6b7a90' : d > 0 ? '#2E9E5B' : d < 0 ? '#E0603A' : '#6b7a90';
+      const dt = d == null ? '' : `${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${Math.abs(d).toFixed(1)}%`;
+      const color = p.point?.getColor?.() || p.series?.getColor?.() || '#999';
+      return `<tr><td style="padding:2px 6px 2px 0"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${color};margin-right:6px"></span>${p.seriesName}</td>`
+        + `<td style="padding:2px 8px;text-align:right;font-weight:700">${this.fmtMulti(s, p.value)}</td>`
+        + `<td style="padding:2px 0;text-align:right;font-weight:700;color:${col}">${dt}</td></tr>`;
+    }).join('');
+    return { html: `<div style="font-size:13px"><div style="font-weight:800;margin-bottom:4px">${arg.argumentText || arg.argument}</div>`
+      + `<table style="border-collapse:collapse">${filas}</table>`
+      + `<div style="color:#6b7a90;font-size:11px;margin-top:4px">Variación vs mes anterior</div></div>` };
   };
+  tooltipMontos = (arg: any) => {
+    const pts: any[] = (arg.points || [arg]).filter((p: any) => p.seriesName !== 'Total');
+    const total = pts.reduce((a, p) => a + (p.value || 0), 0);
+    const filas = pts.slice().reverse().map(p =>
+      `<tr><td style="padding:2px 6px 2px 0"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${p.point?.getColor?.() || '#999'};margin-right:6px"></span>${p.seriesName}</td>`
+      + `<td style="padding:2px 6px;text-align:right;font-weight:700">S/ ${Math.round(p.value).toLocaleString('es-PE')}</td>`
+      + `<td style="text-align:right;color:#6b7a90">${total ? Math.round(p.value / total * 100) : 0}%</td></tr>`).join('');
+    return { html: `<div style="font-size:13px"><div style="font-weight:800;margin-bottom:4px">${arg.argumentText || arg.argument}</div>`
+      + `<table style="border-collapse:collapse">${filas}<tr><td style="padding-top:4px;font-weight:800">Total</td>`
+      + `<td style="padding:4px 6px 0;text-align:right;font-weight:800">S/ ${Math.round(total).toLocaleString('es-PE')}</td><td></td></tr></table></div>` };
+  };
+  tooltipTasas = (arg: any) => {
+    const pts: any[] = arg.points || [arg];
+    const filas = pts.map(p =>
+      `<tr><td style="padding:2px 6px 2px 0"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${p.point?.getColor?.() || '#999'};margin-right:6px"></span>${p.seriesName}</td>`
+      + `<td style="padding:2px 0;text-align:right;font-weight:700">${Number(p.value).toFixed(1)}%</td></tr>`).join('');
+    return { html: `<div style="font-size:13px"><div style="font-weight:800;margin-bottom:4px">${arg.argumentText || arg.argument}</div><table>${filas}</table></div>` };
+  };
+  etiquetaTotal = (arg: any) => this.abreviar(arg.value, true);
+  etiquetaPct = (arg: any) => Number(arg.value).toFixed(1) + '%';
+  paletaMontos = PALETA.slice(1);
 
   // ───────────── Formato ─────────────
   valor(v: number | null, f: 'n' | 's' | 'p'): string {
@@ -447,7 +521,7 @@ export class TendenciaCarteraComponent implements OnInit {
   claseDelta(d: number | null): string { return d == null ? '' : d > 0 ? 'sube' : d < 0 ? 'baja' : 'igual'; }
   customizeSoles = (arg: any) => ({ text: `${arg.seriesName}: S/ ${Math.round(arg.value).toLocaleString('es-PE')}` });
   customizePct = (arg: any) => ({ text: `${arg.seriesName}: ${Number(arg.value).toFixed(1)}%` });
-  etiquetaSoles = (arg: any) => 'S/ ' + (arg.value >= 1000 ? Math.round(arg.value / 1000).toLocaleString('es-PE') + 'k' : arg.value);
+  etiquetaSoles = (arg: any) => this.abreviar(arg.value, true);
 
   // ───────────── Excel ─────────────
   async exportarExcel(): Promise<void> {
