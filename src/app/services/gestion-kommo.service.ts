@@ -36,6 +36,16 @@ export interface GestionKommo {
   origen?: string;               // sheet | dashboard
 }
 
+/** Fila del embudo Market Place (GET /gestion-kommo/embudo-mp). */
+export interface RegistroEmbudoMP {
+  id: string; fecha: string; hora: string; asesor: string; sede: string; dni: string;
+  nombre_cliente: string | null; celular_gestionado: string | null; tipo_cliente: string | null;
+  estado_gestion: string | null; resultado_gestion: string | null; mk_presupuesto: string | null;
+  producto_interes: string | null; motivo_no_cierre: string | null;
+  codigo_cv: string | null; fecha_venta: string | null; monto_venta: number | null;
+  productos_venta: string | null; sede_venta: string | null; vendedor_venta: string | null;
+}
+
 /**
  * CRUD de la gestión KOMMO contra gestion-service (tabla gestion_kommo). Reemplaza
  * el Google Form: registrar / listar / editar / eliminar van directo a la BD.
@@ -57,6 +67,13 @@ export class GestionKommoService {
     if (opts?.asesor) params = params.set('asesor', opts.asesor);
     if (opts?.sede)   params = params.set('sede', opts.sede);   // REALZZA PIURA / REALZZA LIMA (dentro de canal REALZZA)
     return this.http.get<GestionKommo[]>(this.url, { params });
+  }
+
+  /** Registros MARKET PLACE Realzza del rango + presupuesto + 1ª venta posterior por DNI. */
+  embudoMarketPlace(desde: string, hasta: string, tienda = ''): Observable<RegistroEmbudoMP[]> {
+    let params = new HttpParams().set('desde', desde).set('hasta', hasta);
+    if (tienda) params = params.set('tienda', tienda);
+    return this.http.get<RegistroEmbudoMP[]>(`${this.url}/embudo-mp`, { params });
   }
 
   actualizar(id: number, body: Partial<GestionKommo>): Observable<any> {

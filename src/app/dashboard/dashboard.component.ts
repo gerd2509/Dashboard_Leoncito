@@ -27,6 +27,7 @@ import { VentasLineaComponent } from "../features/ventas-linea/ventas-linea.comp
 import { VentasXTipoProductoComponent } from "../features/ventas-x-tipo-producto/ventas-x-tipo-producto.component";
 import { EvolutivoAsesorComponent } from "../features/evolutivo-asesor/evolutivo-asesor.component";
 import { ListadoKommoRealzzaComponent } from "../features/listado-kommo-realzza/listado-kommo-realzza.component";
+import { EmbudoMarketPlaceComponent } from "../features/embudo-market-place/embudo-market-place.component";
 import { GestionSedeComponent } from "../features/Gestion/gestion-sede/gestion-sede.component";
 import { GestionDerivacionesSedeComponent } from "../features/Gestion/gestion-derivaciones-sede/gestion-derivaciones-sede.component";
 import { GestionCallSedesComponent } from "../features/Gestion/gestion-call-sedes/gestion-call-sedes.component";
@@ -112,6 +113,7 @@ interface MenuItem {
     VentasXTipoProductoComponent,
     EvolutivoAsesorComponent,
     ListadoKommoRealzzaComponent,
+    EmbudoMarketPlaceComponent,
     GestionSedeComponent,
     GestionDerivacionesSedeComponent,
     GestionCallSedesComponent,
@@ -265,7 +267,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { label: 'Concreción de Cartera por Sede', icon: 'insights',        modulo: 'concrecion-cartera' },
         { label: 'Post Venta — Análisis', icon: 'post_add',       modulo: 'post-venta' },
         { label: 'Maduración de Leads',   icon: 'hub',            modulo: 'maduracion-leads' },
-        { label: 'Listado Kommo — Realzza', icon: 'fact_check',   modulo: 'listado-kommo-realzza' }
+        { label: 'Listado Kommo — Realzza', icon: 'fact_check',   modulo: 'listado-kommo-realzza' },
+        { label: 'Embudo Market Place',   icon: 'filter_alt',     modulo: 'embudo-market-place' }
       ]
     },
     {

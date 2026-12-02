@@ -1,0 +1,214 @@
+<app-loading-overlay [visible]="cargando" mensaje="Armando el embudo de Market Place…" icon="filter_alt"></app-loading-overlay>
+
+<div class="mp-wrap">
+
+  <!-- Controles -->
+  <div class="mp-form">
+    <dx-date-box [(value)]="desde" type="date" label="Desde" labelMode="floating" stylingMode="underlined"
+      displayFormat="dd/MM/yyyy" [width]="150"></dx-date-box>
+    <dx-date-box [(value)]="hasta" type="date" label="Hasta" labelMode="floating" stylingMode="underlined"
+      displayFormat="dd/MM/yyyy" [width]="150"></dx-date-box>
+    <dx-select-box *ngIf="tiendasOpciones.length > 1" [items]="tiendasOpciones" valueExpr="id" displayExpr="nombre"
+      [(value)]="tienda" label="Tienda" labelMode="floating" stylingMode="underlined" [width]="190"></dx-select-box>
+    <span class="chip-tienda" *ngIf="tiendasOpciones.length === 1">🏢 Realzza {{ tiendasOpciones[0].nombre }}</span>
+    <button mat-flat-button type="button" (click)="cargar()" [disabled]="cargando">
+      <mat-icon>refresh</mat-icon> Actualizar
+    </button>
+    <dx-select-box [items]="asesores" [(value)]="asesor" (onValueChanged)="onAsesor()" [showClearButton]="true"
+      placeholder="Todos los asesores" label="Asesor" labelMode="floating" stylingMode="underlined" [width]="280"
+      [searchEnabled]="true"></dx-select-box>
+    <span class="sp"></span>
+    <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!data.length">
+      <mat-icon>download</mat-icon> Excel
+    </button>
+  </div>
+
+  <div class="mp-error" *ngIf="error"><mat-icon>error</mat-icon> {{ error }}</div>
+
+  <div class="mp-aviso" *ngIf="data.length && !hayPresupuesto">
+    <mat-icon>info</mat-icon>
+    En este rango todavía no se registraba el campo <b>MK - Presupuesto</b> (se empezó a usar a mediados de noviembre 2026):
+    los registros salen como "sin dato".
+  </div>
+  <div class="mp-aviso suave" *ngIf="hayPresupuesto && totales.sinDato">
+    <mat-icon>info</mat-icon>
+    {{ totales.sinDato }} registros no tienen presupuesto marcado (antes de que existiera el campo): cuentan en el total, pero no en ninguna de las dos ramas.
+  </div>
+
+  <!-- KPIs -->
+  <div class="mp-kpis" *ngIf="data.length">
+    <div class="kpi"><span class="n">{{ totales.total | number }}</span><span class="l">Registros Market Place</span>
+      <span class="s">{{ clientesUnicos | number }} clientes únicos</span></div>
+    <div class="kpi verde"><span class="n">{{ totales.pres | number }}</span><span class="l">Con presupuesto</span>
+      <span class="s">{{ pct(totales.pres, totales.total) }} del total</span></div>
+    <div class="kpi naranja"><span class="n">{{ totales.presInt | number }}</span><span class="l">Interesados con presupuesto</span>
+      <span class="s">{{ pct(totales.presInt, totales.pres) }} de los con presupuesto</span></div>
+    <div class="kpi morado"><span class="n">{{ totales.presVenta | number }}</span><span class="l">Ventas de interesados c/ presupuesto</span>
+      <span class="s">{{ pct(totales.presVenta, totales.presInt) }} de los interesados</span></div>
+    <div class="kpi oscuro"><span class="n">S/ {{ montoVentas | number:'1.0-0' }}</span><span class="l">Vendido a clientes de Market Place</span>
+      <span class="s">{{ ventasUnicas }} ventas · {{ totales.ventas }} registros con venta</span></div>
+  </div>
+
+  <!-- Embudos -->
+  <div class="mp-embudos" *ngIf="data.length">
+    <ng-container *ngTemplateOutlet="tplEmbudo; context: { pasos: embudoPres, rama: 'SI', titulo: 'Con presupuesto', clase: 'pres' }"></ng-container>
+    <ng-container *ngTemplateOutlet="tplEmbudo; context: { pasos: embudoSinPres, rama: 'NO', titulo: 'Sin presupuesto', clase: 'sinpres' }"></ng-container>
+  </div>
+  <p class="mp-nota" *ngIf="data.length">
+    <b>Venta</b> = el DNI del registro tiene una venta válida en Realzza (sin NC, incautación ni anulada) desde el día del registro en adelante.
+    <ng-container *ngIf="ventasFueraEmbudo">
+      Además hay <a (click)="verTodasLasVentas()">{{ ventasFueraEmbudo }} registros con venta</a> que no estaban como interesados (o sin presupuesto marcado): no entran en el embudo, pero sí en el total vendido.
+    </ng-container>
+  </p>
+
+  <ng-template #tplEmbudo let-pasos="pasos" let-rama="rama" let-titulo="titulo" let-clase="clase">
+    <div class="emb-card" [ngClass]="clase">
+      <div class="emb-tit"><mat-icon>filter_alt</mat-icon> Embudo {{ titulo | lowercase }}</div>
+      <div class="emb-paso" *ngFor="let p of pasos; let i = index" [class.activo]="esActivo(rama, p.etapa)"
+        (click)="filtrarEtapa(rama, p.etapa)" title="Ver el detalle de esta etapa">
+        <div class="emb-barra-wrap">
+          <div class="emb-barra" [ngClass]="'e' + i" [style.width.%]="anchoPaso(p, pasos)">
+            <span class="emb-val">{{ p.valor | number }}</span>
+          </div>
+        </div>
+        <div class="emb-info">
+          <span class="emb-nom">{{ p.nombre }}</span>
+          <span class="emb-pct" *ngIf="p.pctAnterior !== null">{{ p.pctAnterior }}% <small>de la etapa anterior</small></span>
+        </div>
+      </div>
+    </div>
+  </ng-template>
+
+  <!-- Por día -->
+  <div class="mp-card" *ngIf="data.length">
+    <div class="mp-card-head"><mat-icon>calendar_month</mat-icon> Detalle por día
+      <span class="hint">Clic en un día para ver sus registros; clic en un número para ver solo esa etapa.</span></div>
+    <div class="tabla-scroll">
+      <table class="mp-tabla">
+        <thead>
+          <tr class="grupo">
+            <th rowspan="2" class="izq">Día</th>
+            <th rowspan="2">Registros MP</th>
+            <th colspan="4" class="g-pres">Con presupuesto</th>
+            <th colspan="3" class="g-sin">Sin presupuesto</th>
+            <th rowspan="2" *ngIf="totales.sinDato">Sin dato</th>
+            <th rowspan="2" class="g-venta">Ventas totales</th>
+            <th rowspan="2" class="g-venta">Monto S/</th>
+          </tr>
+          <tr>
+            <th class="g-pres">Total</th><th class="g-pres">% del día</th><th class="g-pres">Interesados</th><th class="g-pres">Venta</th>
+            <th class="g-sin">Total</th><th class="g-sin">Interesados</th><th class="g-sin">Venta</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let f of porDia" (click)="filtrarDia(f.clave)" [class.sel]="filtro.dia === f.clave">
+            <td class="izq dia">{{ f.etiqueta }}</td>
+            <td class="barra-celda"><span class="mini" [style.width.%]="f.total / maxDia * 100"></span><b>{{ f.total }}</b></td>
+            <td class="num g-pres" (click)="filtrarCelda($event, f, 'dia', 'SI', 'rama')">{{ f.pres || '·' }}</td>
+            <td class="pct g-pres">{{ pct(f.pres, f.total) }}</td>
+            <td class="num g-pres" (click)="filtrarCelda($event, f, 'dia', 'SI', 'int')">{{ f.presInt || '·' }}</td>
+            <td class="num g-pres venta" [class.hay]="f.presVenta" (click)="filtrarCelda($event, f, 'dia', 'SI', 'venta')">{{ f.presVenta || '·' }}</td>
+            <td class="num g-sin" (click)="filtrarCelda($event, f, 'dia', 'NO', 'rama')">{{ f.sinPres || '·' }}</td>
+            <td class="num g-sin" (click)="filtrarCelda($event, f, 'dia', 'NO', 'int')">{{ f.sinPresInt || '·' }}</td>
+            <td class="num g-sin venta" [class.hay]="f.sinPresVenta" (click)="filtrarCelda($event, f, 'dia', 'NO', 'venta')">{{ f.sinPresVenta || '·' }}</td>
+            <td class="num" *ngIf="totales.sinDato">{{ f.sinDato || '·' }}</td>
+            <td class="num venta" [class.hay]="f.ventas" (click)="filtrarCelda($event, f, 'dia', undefined, 'venta')">{{ f.ventas || '·' }}</td>
+            <td class="num">{{ f.monto ? (f.monto | number:'1.0-0') : '·' }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td class="izq">Total</td>
+            <td class="num">{{ totales.total }}</td>
+            <td class="num">{{ totales.pres }}</td><td class="pct">{{ pct(totales.pres, totales.total) }}</td>
+            <td class="num">{{ totales.presInt }}</td><td class="num">{{ totales.presVenta }}</td>
+            <td class="num">{{ totales.sinPres }}</td><td class="num">{{ totales.sinPresInt }}</td><td class="num">{{ totales.sinPresVenta }}</td>
+            <td class="num" *ngIf="totales.sinDato">{{ totales.sinDato }}</td>
+            <td class="num">{{ totales.ventas }}</td>
+            <td class="num">{{ totales.monto | number:'1.0-0' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- Por asesor -->
+  <div class="mp-card" *ngIf="data.length && !asesor">
+    <div class="mp-card-head"><mat-icon>groups</mat-icon> Por asesor</div>
+    <div class="tabla-scroll">
+      <table class="mp-tabla">
+        <thead>
+          <tr class="grupo">
+            <th rowspan="2" class="izq">Asesor</th>
+            <th rowspan="2">Registros MP</th>
+            <th colspan="4" class="g-pres">Con presupuesto</th>
+            <th colspan="3" class="g-sin">Sin presupuesto</th>
+            <th rowspan="2" class="g-venta">Ventas totales</th>
+            <th rowspan="2" class="g-venta">Monto S/</th>
+          </tr>
+          <tr>
+            <th class="g-pres">Total</th><th class="g-pres">% propio</th><th class="g-pres">Interesados</th><th class="g-pres">Venta</th>
+            <th class="g-sin">Total</th><th class="g-sin">Interesados</th><th class="g-sin">Venta</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let f of porAsesor" (click)="filtrarAsesor(f.clave)" [class.sel]="filtro.asesor === f.clave">
+            <td class="izq">{{ f.etiqueta }}</td>
+            <td class="num"><b>{{ f.total }}</b></td>
+            <td class="num g-pres" (click)="filtrarCelda($event, f, 'asesor', 'SI', 'rama')">{{ f.pres || '·' }}</td>
+            <td class="pct g-pres">{{ pct(f.pres, f.total) }}</td>
+            <td class="num g-pres" (click)="filtrarCelda($event, f, 'asesor', 'SI', 'int')">{{ f.presInt || '·' }}</td>
+            <td class="num g-pres venta" [class.hay]="f.presVenta" (click)="filtrarCelda($event, f, 'asesor', 'SI', 'venta')">{{ f.presVenta || '·' }}</td>
+            <td class="num g-sin" (click)="filtrarCelda($event, f, 'asesor', 'NO', 'rama')">{{ f.sinPres || '·' }}</td>
+            <td class="num g-sin" (click)="filtrarCelda($event, f, 'asesor', 'NO', 'int')">{{ f.sinPresInt || '·' }}</td>
+            <td class="num g-sin venta" [class.hay]="f.sinPresVenta" (click)="filtrarCelda($event, f, 'asesor', 'NO', 'venta')">{{ f.sinPresVenta || '·' }}</td>
+            <td class="num venta" [class.hay]="f.ventas" (click)="filtrarCelda($event, f, 'asesor', undefined, 'venta')">{{ f.ventas || '·' }}</td>
+            <td class="num">{{ f.monto ? (f.monto | number:'1.0-0') : '·' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Detalle -->
+  <div class="mp-card" *ngIf="data.length">
+    <div class="mp-card-head"><mat-icon>list_alt</mat-icon> Registros
+      <span class="cuenta">{{ detalle.length | number }}</span>
+      <span class="filtro-chip" *ngIf="textoFiltro">{{ textoFiltro }}
+        <button type="button" (click)="limpiarFiltro()" title="Quitar filtro"><mat-icon>close</mat-icon></button>
+      </span>
+    </div>
+    <dx-data-grid [dataSource]="detalle" [showBorders]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true"
+      [wordWrapEnabled]="false" keyExpr="id" (onCellPrepared)="onCellPrepared($event)">
+      <dxo-search-panel [visible]="true" placeholder="Buscar DNI, cliente, asesor…" [width]="260"></dxo-search-panel>
+      <dxo-header-filter [visible]="true"></dxo-header-filter>
+      <dxo-paging [pageSize]="25"></dxo-paging>
+      <dxo-pager [showPageSizeSelector]="true" [allowedPageSizes]="[25, 50, 100]" [showInfo]="true"></dxo-pager>
+      <dxo-scrolling columnRenderingMode="virtual"></dxo-scrolling>
+      <dxi-column dataField="fecha" caption="Fecha" dataType="string" [width]="95"></dxi-column>
+      <dxi-column dataField="hora" caption="Hora" [width]="60"></dxi-column>
+      <dxi-column dataField="sede" caption="Tienda"></dxi-column>
+      <dxi-column dataField="asesor" caption="Asesor"></dxi-column>
+      <dxi-column dataField="dni" caption="DNI"></dxi-column>
+      <dxi-column dataField="nombre_cliente" caption="Cliente"></dxi-column>
+      <dxi-column dataField="tipo_cliente" caption="Tipo cliente"></dxi-column>
+      <dxi-column dataField="estado_gestion" caption="Estado"></dxi-column>
+      <dxi-column dataField="resultado_gestion" caption="Resultado"></dxi-column>
+      <dxi-column dataField="mk_presupuesto" caption="Presupuesto" [calculateCellValue]="presupuestoTexto" alignment="center"></dxi-column>
+      <dxi-column dataField="producto_interes" caption="Producto interés"></dxi-column>
+      <dxi-column caption="Venta" [calculateCellValue]="ventaTexto" alignment="center"></dxi-column>
+      <dxi-column dataField="fecha_venta" caption="Fecha venta" dataType="string"></dxi-column>
+      <dxi-column dataField="monto_venta" caption="Monto venta" dataType="number" format="#,##0.00"></dxi-column>
+      <dxi-column dataField="productos_venta" caption="Productos venta"></dxi-column>
+      <dxi-column dataField="codigo_cv" caption="Código CV"></dxi-column>
+      <dxo-summary>
+        <dxi-total-item column="fecha" summaryType="count" displayFormat="{0} registros"></dxi-total-item>
+        <dxi-total-item column="monto_venta" summaryType="sum" valueFormat="#,##0.00" displayFormat="S/ {0}"></dxi-total-item>
+      </dxo-summary>
+    </dx-data-grid>
+  </div>
+
+  <div class="mp-vacio" *ngIf="!cargando && !data.length && !error">
+    <mat-icon>inbox</mat-icon> No hay registros de Market Place en ese rango.
+  </div>
+</div>

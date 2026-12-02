@@ -80,6 +80,7 @@ export const ALL_MODULES: ModuleConfig[] = [
   { key: 'ventas-linea',                 label: 'Ventas por Línea (Motos/Melamina)', grupo: 'Ventas' },
   { key: 'evolutivo-asesor',             label: 'Evolutivo por Asesor',         grupo: 'Ventas' },
   { key: 'listado-kommo-realzza',        label: 'Listado Kommo — Realzza',      grupo: 'Análisis' },
+  { key: 'embudo-market-place',          label: 'Embudo Market Place — Realzza', grupo: 'Análisis' },
   { key: 'ventas-x-tipo-producto',       label: 'Ventas × Tipo de Producto',    grupo: 'Ventas' },
   { key: 'ventas-sedes',                 label: 'Ventas — Sedes',               grupo: 'Ventas', sedeScoped: true },
   { key: 'ventas-plazo-av',              label: 'Ventas Plazo AV',              grupo: 'Ventas' },
@@ -128,7 +129,7 @@ export const REALZZA_MODULES = [
   'agendamientos-campo', 'gestion-campo', 'ventas-campo', 'cierre', 'avance-cartera', 'embudos-gestion',
   'concrecion-cartera',
   'registro-supervisor', 'control-supervisor', 'gestion-supervisor', 'actividad-realzza', 'maduracion-leads',
-  'registro-kommo', 'gestion-kommo', 'seguimiento-135', 'ventas-linea', 'evolutivo-asesor', 'listado-kommo-realzza',
+  'registro-kommo', 'gestion-kommo', 'seguimiento-135', 'ventas-linea', 'evolutivo-asesor', 'listado-kommo-realzza', 'embudo-market-place',
   'registro-asistencia', 'horarios',
 ];
 
@@ -165,7 +166,7 @@ const DEFAULT_PERMISSIONS: Record<string, string[]> = {
   'almacenero-zona':    [...ALMACENERO_MODULES],
 };
 
-const STORAGE_KEY = 'gd_permissions_v39';
+const STORAGE_KEY = 'gd_permissions_v40';
 
 @Injectable({ providedIn: 'root' })
 export class PermissionsService {
