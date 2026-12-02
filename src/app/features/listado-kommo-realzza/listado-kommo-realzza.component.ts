@@ -14,6 +14,7 @@ import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
 import { AuditoriaKommoService, LoteAuditoria, LeadAuditoria, ResultadoAuditoria } from '../../services/auditoria-kommo.service';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
+import { AuthService } from '../../services/auth.service';
 
 type TiendaRealzza = 'REALZZA' | 'REALZZA PIURA' | 'REALZZA LIMA';
 
@@ -58,12 +59,33 @@ export class ListadoKommoRealzzaComponent implements OnInit, OnDestroy {
   private excelSrv = inject(ExcelExportService);
   private auditSrv = inject(AuditoriaKommoService);
   private sheets = inject(SheetsService);
+  private auth = inject(AuthService);
+
+  /** Tiendas que el usuario puede ver. Admin, o usuario sin sede Realzza asignada (gerencia),
+   *  ve las 3; un usuario con sede REALZZA CHICLAYO/PIURA/LIMA ve solo la(s) suya(s). */
+  readonly TIENDAS: { id: TiendaRealzza; nombre: string }[] = [
+    { id: 'REALZZA', nombre: 'Chiclayo' },
+    { id: 'REALZZA PIURA', nombre: 'Piura' },
+    { id: 'REALZZA LIMA', nombre: 'Lima' },
+  ];
+  tiendasPermitidas: { id: TiendaRealzza; nombre: string }[] = this.calcularTiendasPermitidas();
+  get veTodasLasTiendas(): boolean { return this.tiendasPermitidas.length === this.TIENDAS.length; }
+
+  private calcularTiendasPermitidas(): { id: TiendaRealzza; nombre: string }[] {
+    const u = this.auth.getUsuario();
+    if (!u || u.rol === 'admin') return this.TIENDAS;
+    const sedes = this.auth.sedesUsuario().map(x => (x || '').toString().toUpperCase());
+    if (sedes.some(x => x === 'TODAS')) return this.TIENDAS;
+    const propias = new Set(sedes.filter(x => x.includes('REALZZA')).map(x => tiendaDeSedeRealzza(x)));
+    if (!propias.size) return this.TIENDAS;
+    return this.TIENDAS.filter(t => propias.has(t.id));
+  }
 
   @ViewChild('grid', { static: false }) grid!: DxDataGridComponent;
   @ViewChild('reporteModal', { static: false }) reporteModal?: ElementRef<HTMLElement>;
 
   form: UntypedFormGroup;
-  tienda: TiendaRealzza = 'REALZZA';
+  tienda: TiendaRealzza = this.tiendasPermitidas[0]?.id || 'REALZZA';
   verTodo = false;
   isLoading = false;
   sincronizando = false;
@@ -124,7 +146,7 @@ export class ListadoKommoRealzzaComponent implements OnInit, OnDestroy {
   }
 
   setTienda(t: TiendaRealzza): void {
-    if (this.tienda === t) return;
+    if (this.tienda === t || !this.tiendasPermitidas.some(x => x.id === t)) return;
     this.tienda = t;
     this.refrescarVistaActual();
   }
@@ -527,7 +549,7 @@ export class ListadoKommoRealzzaComponent implements OnInit, OnDestroy {
     }
     this.generandoReporte = true; this.error = '';
     try {
-      const tiendas: TiendaRealzza[] = ['REALZZA', 'REALZZA PIURA', 'REALZZA LIMA'];
+      const tiendas: TiendaRealzza[] = this.tiendasPermitidas.map(t => t.id);   // solo las del usuario
       const resultados = await Promise.all(tiendas.map(t => this.datosReporteTiendaSeguro(t, anio, mes)));
       const datos = resultados.filter((d): d is DatosReporteTienda => d !== null);
       if (!datos.length) {

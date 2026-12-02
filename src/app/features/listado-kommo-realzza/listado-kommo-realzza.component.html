@@ -16,9 +16,7 @@
   </div>
 
   <div class="lk-tabs">
-    <button [class.active]="tienda === 'REALZZA'" (click)="setTienda('REALZZA')">Chiclayo</button>
-    <button [class.active]="tienda === 'REALZZA PIURA'" (click)="setTienda('REALZZA PIURA')">Piura</button>
-    <button [class.active]="tienda === 'REALZZA LIMA'" (click)="setTienda('REALZZA LIMA')">Lima</button>
+    <button *ngFor="let t of tiendasPermitidas" [class.active]="tienda === t.id" (click)="setTienda(t.id)">{{ t.nombre }}</button>
   </div>
 
   <div class="lk-form-row">
@@ -50,7 +48,7 @@
           <mat-icon>group_work</mat-icon> Exportar por Asesor
         </button>
         <button mat-flat-button color="primary" type="button" class="lk-btn-reporte" (click)="abrirReporteGeneral()"
-          [disabled]="generandoReporte || verTodo" title="Un solo reporte con el detalle y el embudo de Chiclayo, Piura y Lima — listo para imprimir o guardar como PDF">
+          [disabled]="generandoReporte || verTodo" [title]="veTodasLasTiendas ? 'Un solo reporte con el detalle y el embudo de Chiclayo, Piura y Lima — listo para imprimir o guardar como PDF' : 'Reporte con el detalle y el embudo de tu tienda — listo para imprimir o guardar como PDF'">
           <mat-icon>{{ generandoReporte ? 'hourglass_empty' : 'summarize' }}</mat-icon>
           {{ generandoReporte ? 'Generando…' : 'Reporte' }}
         </button>
