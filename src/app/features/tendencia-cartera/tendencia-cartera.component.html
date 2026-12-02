@@ -133,7 +133,7 @@
       </div>
     </ng-template>
 
-    <!-- KPIs del comparativo: último mes y variación -->
+    <!-- KPIs del comparativo: último mes CERRADO y su variación -->
     <ng-template #kpisMulti>
       <div class="titular" *ngIf="titularMulti">
         <mat-icon>campaign</mat-icon>
@@ -145,22 +145,24 @@
             <ng-container *ngFor="let r of titularMulti.bajan; let l = last"><b class="baja">{{ r.nombre }} (▼{{ -(r.deltaMes || 0) | number:'1.0-1' }}%)</b>{{ l ? '' : ', ' }}</ng-container>.
           </ng-container>
           <ng-container *ngIf="!titularMulti.suben.length && !titularMulti.bajan.length"> sin variación.</ng-container>
+          <span class="tit-nota" *ngIf="mesEnCursoExcluido">{{ mesEnCursoExcluido }} está en curso: se ve en el gráfico, pero no entra en esta comparación hasta que cierre.</span>
         </span>
       </div>
-      <div class="kpis">
+      <div class="kpis" *ngIf="resumenMulti.length">
         <div class="kpi" *ngFor="let r of resumenMulti" [style.border-top-color]="r.color">
-          <div class="kpi-n"><span class="dot" [style.background]="r.color"></span>{{ r.nombre }}</div>
-          <div class="kpi-v">{{ abreviar(r.fin, r.soles) }} <small>{{ r.hasta }}</small></div>
+          <div class="kpi-n"><span class="dot" [style.background]="r.color"></span>{{ r.nombre }} — {{ r.hasta }}</div>
+          <div class="kpi-v">{{ abreviar(r.fin, r.soles) }}</div>
           <div class="kpi-d" *ngIf="r.prev">
-            <span class="d" [ngClass]="claseDelta(r.deltaMes)">{{ r.deltaMes == null ? '—' : delta(r.deltaMes, 'n') }}</span>
+            <span class="d" [ngClass]="claseDelta(r.deltaMes)">{{ r.deltaMes == null ? 'sin dato' : delta(r.deltaMes, 'n') }}</span>
             <span class="kpi-c">vs {{ r.prev }} ({{ abreviar(r.anterior, r.soles) }})</span>
           </div>
-          <div class="kpi-d" *ngIf="calculados.length > 2">
-            <span class="d" [ngClass]="claseDelta(r.delta)">{{ r.delta == null ? '—' : delta(r.delta, 'n') }}</span>
+          <div class="kpi-d" *ngIf="r.delta != null">
+            <span class="d" [ngClass]="claseDelta(r.delta)">{{ delta(r.delta, 'n') }}</span>
             <span class="kpi-c">vs {{ r.desde }} ({{ abreviar(r.ini, r.soles) }})</span>
           </div>
         </div>
       </div>
+      <p class="nota kpi-nota" *ngIf="tarjetasOcultas">+{{ tarjetasOcultas }} series más en el gráfico (las tarjetas muestran solo las 6 de mayor peso).</p>
     </ng-template>
 
     <!-- 2. Gráfico comparativo (principal) -->

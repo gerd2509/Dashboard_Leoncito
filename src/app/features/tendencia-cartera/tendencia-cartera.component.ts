@@ -104,6 +104,8 @@ export class TendenciaCarteraComponent implements OnInit {
   resumenMulti: ResumenSerie[] = [];
   titularMulti: { suben: ResumenSerie[]; bajan: ResumenSerie[]; mes: string; prev: string } | null = null;
   mostrarVariacion = false;
+  mesEnCursoExcluido = '';
+  tarjetasOcultas = 0;
   /** Gráfico abierto en el popup ampliado. */
   ampliado: 'multi' | 'montos' | 'tasas' | null = null;
   readonly titulosGrafico = {
@@ -420,21 +422,36 @@ export class TendenciaCarteraComponent implements OnInit {
       }
       return o;
     });
-    // Resumen por serie: último mes, variación vs mes anterior y vs primer mes.
+    // Tarjetas + titular: SOLO meses cerrados. El mes en curso (p.ej. día 1) saldría casi en 0
+    // y haría parecer que todo cayó; se ve en el gráfico pero no entra en la comparación.
     const pct = (a: number | null, b: number | null) => a && b != null ? Math.round(((b - a) / a) * 1000) / 10 : null;
-    const n = C.length;
-    this.resumenMulti = this.seriesMulti.map(s => {
-      const ini = n ? s.valor(C[0].snap) : null;
-      const fin = n ? s.valor(C[n - 1].snap) : null;
-      const anterior = n > 1 ? s.valor(C[n - 2].snap) : null;
-      return { nombre: s.nombre, color: PALETA[todas.indexOf(s) % PALETA.length], soles: EJES[s.eje].soles,
-        desde: C[0]?.label || '', hasta: C[n - 1]?.label || '', prev: n > 1 ? C[n - 2].label : '',
-        ini, fin, anterior, delta: pct(ini, fin), deltaMes: pct(anterior, fin) };
-    });
+    const K = C.filter(c => !c.enCurso);
+    const n = K.length;
+    const largo = (c?: MesCalculado) => c ? MESES_LARGO[c.mes - 1] : '';
+    this.mesEnCursoExcluido = C.some(c => c.enCurso) ? largo(C.find(c => c.enCurso)) : '';
+    let res: ResumenSerie[] = this.seriesMulti
+      // fuera las series que valen 0 en todos los meses cerrados (no aportan nada)
+      .filter(s => K.some(c => (s.valor(c.snap) || 0) !== 0))
+      .map(s => {
+        const ini = n ? s.valor(K[0].snap) : null;
+        const fin = n ? s.valor(K[n - 1].snap) : null;
+        const anterior = n > 1 ? s.valor(K[n - 2].snap) : null;
+        return { nombre: s.nombre, color: PALETA[todas.indexOf(s) % PALETA.length], soles: EJES[s.eje].soles,
+          desde: largo(K[0]), hasta: largo(K[n - 1]), prev: n > 1 ? largo(K[n - 2]) : '',
+          ini, fin, anterior, delta: n > 2 ? pct(ini, fin) : null, deltaMes: pct(anterior, fin) };
+      });
+    // Máximo 6 tarjetas: los totales primero y luego las series de más peso en su eje.
+    if (res.length > 6) {
+      const peso = (r: ResumenSerie) => (r.nombre.includes('total') ? 1e15 : 0) + (r.fin || 0);
+      const top = new Set([...res].sort((a, b) => peso(b) - peso(a)).slice(0, 6));
+      this.tarjetasOcultas = res.length - 6;
+      res = res.filter(r => top.has(r));
+    } else this.tarjetasOcultas = 0;
+    this.resumenMulti = res;
     this.titularMulti = n > 1 ? {
-      mes: C[n - 1].label, prev: C[n - 2].label,
-      suben: this.resumenMulti.filter(r => (r.deltaMes ?? 0) > 0),
-      bajan: this.resumenMulti.filter(r => (r.deltaMes ?? 0) < 0),
+      mes: largo(K[n - 1]), prev: largo(K[n - 2]),
+      suben: res.filter(r => (r.deltaMes ?? 0) > 0),
+      bajan: res.filter(r => (r.deltaMes ?? 0) < 0),
     } : null;
     this.armarDibujo();
   }
