@@ -102,3 +102,14 @@
   .fila { grid-template-columns: 1fr 120px; }
   .fila .sis { grid-column: 1 / -1; }
 }
+
+/* Avisos push */
+.push-box { border: 1px solid #E3E9F2; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; background: #F8FAFD; }
+.push-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; color: #10295C; }
+.push-estado { font-size: 12px; font-weight: 700; border-radius: 12px; padding: 2px 10px; background: #FFF6E0; color: #8A5A00; }
+.push-estado.activo { background: #E5F5EE; color: #17845F; }
+.push-estado.bloqueado, .push-estado.no-soportado { background: #FDECEC; color: #B3261E; }
+.suscritos { margin-top: 12px; font-size: 13px; }
+.suscritos table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+.suscritos th, .suscritos td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #EEF1F6; }
+.suscritos th { background: #EEF1F6; font-size: 12px; }

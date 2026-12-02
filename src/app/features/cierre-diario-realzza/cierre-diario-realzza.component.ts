@@ -9,6 +9,7 @@ import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-ov
 import { AuthService } from '../../services/auth.service';
 import { CierreDiario, CierreDiarioService, CRONOGRAMA_REALZZA, ValoresCierre } from '../../services/cierre-diario.service';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
+import { EstadoPush, PushService } from '../../services/push.service';
 
 type Vista = 'registrar' | 'historial' | 'cronograma';
 type CampoNum = keyof ValoresCierre;
@@ -29,6 +30,7 @@ type CampoNum = keyof ValoresCierre;
 export class CierreDiarioRealzzaComponent implements OnInit {
   private srv = inject(CierreDiarioService);
   private auth = inject(AuthService);
+  private push = inject(PushService);
   @ViewChild('tarjeta') tarjeta?: ElementRef<HTMLElement>;
   @ViewChild('tarjetaHist') tarjetaHist?: ElementRef<HTMLElement>;
 
@@ -230,7 +232,11 @@ export class CierreDiarioRealzzaComponent implements OnInit {
     this.fecha = new Date(y, m - 1, d); this.tienda = c.tienda;
     this.seleccionado = null; this.vista = 'registrar'; this.cargarDia();
   }
-  setVista(v: Vista): void { this.vista = v; if (v === 'historial' && !this.historial.length) this.cargarHistorial(); }
+  setVista(v: Vista): void {
+    this.vista = v;
+    if (v === 'historial' && !this.historial.length) this.cargarHistorial();
+    if (v === 'cronograma') this.cargarPush();
+  }
 
   async exportar(): Promise<void> {
     const wb = new Workbook(); const ws = wb.addWorksheet('Cierres');
@@ -253,6 +259,40 @@ export class CierreDiarioRealzzaComponent implements OnInit {
   }
 
   // ───────────── Cronograma ─────────────
+  estadoPush: EstadoPush = 'inactivo';
+  pushOcupado = false;
+  suscritos: any[] = [];
+  get esAdmin(): boolean { return (this.auth.getUsuario() as any)?.rol === 'admin'; }
+  async cargarPush(): Promise<void> {
+    try { this.estadoPush = await this.push.estado(); } catch { /* */ }
+    try { this.suscritos = await lastValueFrom(this.push.suscripciones()); } catch { this.suscritos = []; }
+  }
+  async activarPush(): Promise<void> {
+    this.pushOcupado = true;
+    try {
+      this.estadoPush = await this.push.activar();
+      if (this.estadoPush === 'activo') this.aviso('Avisos activados en este dispositivo.');
+      else if (this.estadoPush === 'bloqueado') this.aviso('Los avisos están bloqueados en este navegador: habilítalos en los permisos del sitio.', 'error');
+      this.suscritos = await lastValueFrom(this.push.suscripciones());
+    } catch { this.aviso('No se pudo activar los avisos.', 'error'); }
+    finally { this.pushOcupado = false; }
+  }
+  async desactivarPush(): Promise<void> {
+    this.pushOcupado = true;
+    try { await this.push.desactivar(); this.estadoPush = await this.push.estado(); this.suscritos = await lastValueFrom(this.push.suscripciones()); }
+    finally { this.pushOcupado = false; }
+  }
+  async probarPush(): Promise<void> {
+    this.pushOcupado = true;
+    try { this.aviso(await this.push.probar()); } catch { this.aviso('No se pudo enviar la prueba.', 'error'); }
+    finally { this.pushOcupado = false; }
+  }
+  dispositivo(ua: string): string {
+    const u = (ua || '').toLowerCase();
+    const so = /iphone|ipad/.test(u) ? 'iPhone' : /android/.test(u) ? 'Android' : /windows/.test(u) ? 'PC Windows' : /mac os/.test(u) ? 'Mac' : 'Otro';
+    const nav = /edg\//.test(u) ? 'Edge' : /chrome|crios/.test(u) ? 'Chrome' : /firefox/.test(u) ? 'Firefox' : /safari/.test(u) ? 'Safari' : '';
+    return nav ? `${so} · ${nav}` : so;
+  }
   verRecordatorio(id: string | null): void { this.srv.abrirCronograma$.next(id); }
   get totalReportes(): number { return this.cronograma.reduce((a, c) => a + c.items.length, 0); }
 }

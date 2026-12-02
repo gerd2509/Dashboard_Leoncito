@@ -150,6 +150,30 @@
       </div>
       <p class="cd-ayuda">A los <b>gerentes y supervisores de Realzza</b> les aparece este cronograma al entrar al sistema, y en cada hora
         salta un aviso grande con lo que deben enviar (con sonido y check de lo enviado). Total: <b>{{ totalReportes }} reportes al día</b>.</p>
+      <div class="push-box">
+        <div class="push-head">📲 <b>Avisos en el celular</b>
+          <span class="push-estado" [ngClass]="estadoPush">{{ estadoPush === 'activo' ? 'Activados en este dispositivo' : estadoPush === 'bloqueado' ? 'Bloqueados en este navegador' : estadoPush === 'ios-instalar' ? 'iPhone: falta agregar a inicio' : estadoPush === 'no-soportado' ? 'Este navegador no los permite' : 'No activados en este dispositivo' }}</span>
+        </div>
+        <p class="cd-ayuda">El servidor manda el aviso a cada hora (9:00, 11:00, 12:00, 3, 5, 7 y 8 p.m., y a las 8:30 p.m. si falta guardar la plantilla de cierre).
+          Suena aunque la pantalla esté bloqueada o la sesión se haya cerrado. En <b>iPhone</b> primero hay que <b>agregar la plataforma a inicio</b> (Compartir → Agregar a inicio) y abrirla desde ese ícono.</p>
+        <div class="acciones">
+          <button mat-flat-button type="button" *ngIf="estadoPush === 'inactivo'" (click)="activarPush()" [disabled]="pushOcupado"><mat-icon>notifications_active</mat-icon> Activar en este dispositivo</button>
+          <button mat-stroked-button type="button" *ngIf="estadoPush === 'activo'" (click)="probarPush()" [disabled]="pushOcupado"><mat-icon>send</mat-icon> Enviar aviso de prueba</button>
+          <button mat-button type="button" *ngIf="estadoPush === 'activo'" (click)="desactivarPush()" [disabled]="pushOcupado">Desactivar</button>
+        </div>
+        <div class="suscritos" *ngIf="esAdmin">
+          <b>Quiénes los tienen activados ({{ suscritos.length }})</b>
+          <table *ngIf="suscritos.length">
+            <tr><th>Usuario</th><th>Rol</th><th>Tiendas</th><th>Dispositivo</th><th>Último aviso</th></tr>
+            <tr *ngFor="let s of suscritos">
+              <td>{{ s.nombre || s.usuario }}</td><td>{{ s.rol }}</td><td>{{ (s.tiendas || []).join(', ') }}</td>
+              <td>{{ dispositivo(s.user_agent) }}</td><td>{{ s.ultimo_envio ? (s.ultimo_envio | date:'dd/MM HH:mm') : '—' }}</td>
+            </tr>
+          </table>
+          <p class="nota" *ngIf="!suscritos.length">Nadie todavía: cada jefatura debe entrar una vez desde su celular y tocar "Activar".</p>
+        </div>
+      </div>
+
       <div class="crono">
         <div class="crono-fila" *ngFor="let c of cronograma" [class.cierre]="c.cierre">
           <div class="crono-hora"><span class="num">{{ c.orden }}</span><b>{{ c.etiqueta }}</b><small>{{ c.items.length }} {{ c.items.length === 1 ? 'reporte' : 'reportes' }}</small></div>

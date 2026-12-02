@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { CierreDiarioService, CorteCronograma, CRONOGRAMA_REALZZA } from '../../services/cierre-diario.service';
 import { canalDeUsuario, esGerenteRealzzaGeneral } from '../canal-usuario';
+import { EstadoPush, PushService } from '../../services/push.service';
 
 interface EstadoDia { visto: boolean; avisados: string[]; hechos: Record<string, number[]>; posponer?: Record<string, number>; }
 type EstadoCorte = 'hecho' | 'actual' | 'atrasado' | 'pendiente';
@@ -46,6 +47,22 @@ type EstadoCorte = 'hecho' | 'actual' | 'atrasado' | 'pendiente';
             <button type="button" class="rc-x" (click)="cerrarPanel()" aria-label="Cerrar">✕</button>
           </header>
 
+          @if (aplica && estadoPush !== 'activo') {
+            <div class="rc-push">
+              <span class="rc-push-ico">📲</span>
+              <div class="rc-push-txt">
+                @switch (estadoPush) {
+                  @case ('ios-instalar') { <b>En iPhone:</b> toca <b>Compartir → Agregar a inicio</b> y abre la plataforma desde ese ícono para activar los avisos. }
+                  @case ('bloqueado') { <b>Los avisos están bloqueados.</b> Habilítalos en los permisos del sitio (candado junto a la dirección) y vuelve a intentar. }
+                  @case ('no-soportado') { Este navegador no permite avisos. Usa Chrome en Android o la app instalada en iPhone. }
+                  @default { <b>Activa los avisos en este celular</b> para que suene a cada hora aunque la pantalla esté bloqueada o la sesión se haya cerrado. }
+                }
+              </div>
+              @if (estadoPush === 'inactivo') { <button type="button" class="rc-link" (click)="activarPush()" [disabled]="pushOcupado">Activar</button> }
+            </div>
+          }
+          @if (pushMsg) { <p class="rc-push-msg">{{ pushMsg }}</p> }
+
           <div class="rc-progreso">
             <span class="rc-prog-bar"><i [style.width.%]="totalItems ? hechosTotales / totalItems * 100 : 0"></i></span>
             <b>{{ hechosTotales }} de {{ totalItems }} reportes enviados</b>
@@ -74,8 +91,11 @@ type EstadoCorte = 'hecho' | 'actual' | 'atrasado' | 'pendiente';
           </ol>
 
           <footer class="rc-pie">
-            @if (puedeNotificar && permisoNotif !== 'granted') {
-              <button type="button" class="rc-sec" (click)="pedirPermiso()">🔔 Activar avisos del navegador</button>
+            @if (estadoPush === 'activo') {
+              <span class="rc-push-ok">✓ Avisos activados en este dispositivo</span>
+              <button type="button" class="rc-sec" (click)="probarPush()" [disabled]="pushOcupado">Probar aviso</button>
+            } @else if (estadoPush === 'inactivo') {
+              <button type="button" class="rc-sec" (click)="activarPush()" [disabled]="pushOcupado">📲 Activar avisos en este celular</button>
             }
             <button type="button" class="rc-ok" (click)="cerrarPanel()">Entendido</button>
           </footer>
@@ -161,6 +181,12 @@ type EstadoCorte = 'hecho' | 'actual' | 'atrasado' | 'pendiente';
     .rc-items.grande input { width: 20px; height: 20px; }
     .rc-obj { margin: 8px 0 0; font-size: 12.5px; color: #9FB3D6; }
     .rc-link { margin-top: 8px; background: #FFD34D; color: #0B1A3A; border: 0; border-radius: 10px; padding: 7px 12px; font-weight: 800; cursor: pointer; }
+    .rc-push { display: flex; gap: 12px; align-items: center; margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+      background: rgba(255, 211, 77, .16); border: 1px solid rgba(255, 211, 77, .5); }
+    .rc-push-ico { font-size: 26px; } .rc-push-txt { flex: 1; font-size: 14px; line-height: 1.4; color: #FFF3C4; }
+    .rc-push .rc-link { margin-top: 0; }
+    .rc-push-msg { margin: 8px 0 0; font-size: 13px; color: #3DDC97; }
+    .rc-push-ok { align-self: center; font-size: 13px; color: #3DDC97; font-weight: 700; margin-right: auto; }
     .rc-pie, .rc-acciones { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 18px; }
     .rc-ok { min-height: 46px; border: 0; border-radius: 14px; background: #FFD34D; color: #0B1A3A; font-size: 16px; font-weight: 800; cursor: pointer; padding: 0 20px; }
     .rc-acciones .rc-ok { flex: 1 1 100%; }
@@ -176,6 +202,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
   @Output() abrirModulo = new EventEmitter<string>();
 
   private auth = inject(AuthService);
+  private push = inject(PushService);
   private srv = inject(CierreDiarioService);
   private zone = inject(NgZone);
   private timer: any = null;
@@ -189,7 +216,12 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
   ahora = new Date();
   estadoDia: EstadoDia = { visto: false, avisados: [], hechos: {} };
   puedeNotificar = typeof window !== 'undefined' && 'Notification' in window;
-  permisoNotif = this.puedeNotificar ? Notification.permission : 'denied';
+  estadoPush: EstadoPush = 'inactivo';
+  pushOcupado = false;
+  pushMsg = '';
+  private alMensajeSW = (e: MessageEvent) => {
+    if (e.data?.tipo === 'aviso-push') this.zone.run(() => this.abrirAviso(e.data.aviso));
+  };
 
   /** Solo jefaturas (gerente / supervisor) de Realzza. */
   get aplica(): boolean {
@@ -209,14 +241,49 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
       const c = id ? this.cortes.find(x => x.id === id) : null;
       if (c) { this.aviso = c; this.sonar(); } else this.panel = true;
     });
+    // Aviso push tocado: con la app cerrada llega en la URL (main.ts lo guarda); con la app
+    // abierta, el service worker manda un mensaje.
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', this.alMensajeSW);
+    const pend = sessionStorage.getItem('aviso_push_pend');
+    if (pend) { sessionStorage.removeItem('aviso_push_pend'); setTimeout(() => this.abrirAviso(pend), 800); }
     if (!this.aplica) return;
+    this.push.refrescar();
+    this.push.estado().then(e => this.estadoPush = e).catch(() => {});
     // Al entrar en el día: cronograma completo (una vez por día)
     setTimeout(() => { if (!this.estadoDia.visto) this.panel = true; this.revisar(); }, 3000);
     this.zone.runOutsideAngular(() => {
       this.timer = setInterval(() => this.zone.run(() => this.revisar()), 30_000);
     });
   }
-  ngOnDestroy(): void { if (this.timer) clearInterval(this.timer); this.sub?.unsubscribe(); }
+  ngOnDestroy(): void {
+    if (this.timer) clearInterval(this.timer); this.sub?.unsubscribe();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.removeEventListener('message', this.alMensajeSW);
+  }
+
+  /** Abre lo que corresponde al aviso tocado: cierre → plantilla; otro corte → su aviso; 'panel' → el día. */
+  private abrirAviso(id: string | null): void {
+    if (!this.auth.getUsuario()) return;
+    if (id === 'h20') { this.irACierre(); return; }
+    this.cargarEstado(); this.ahora = new Date();
+    if (!this.aplica) this.forzado = true;
+    const c = id ? this.cortes.find(x => x.id === id) : null;
+    this.panel = false; this.aviso = null;
+    if (c) this.aviso = c; else this.panel = true;
+  }
+
+  async activarPush(): Promise<void> {
+    this.pushOcupado = true; this.pushMsg = '';
+    try {
+      this.estadoPush = await this.push.activar();
+      if (this.estadoPush === 'activo') this.pushMsg = '¡Listo! Este celular sonará a cada hora del cronograma.';
+    } catch { this.pushMsg = 'No se pudo activar. Revisa tu conexión e intenta otra vez.'; }
+    finally { this.pushOcupado = false; }
+  }
+  async probarPush(): Promise<void> {
+    this.pushOcupado = true;
+    try { this.pushMsg = await this.push.probar(); } catch { this.pushMsg = 'No se pudo enviar la prueba.'; }
+    finally { this.pushOcupado = false; }
+  }
 
   @HostListener('document:visibilitychange')
   alVolver(): void { if (document.visibilityState === 'visible' && this.aplica) this.revisar(); }
@@ -305,15 +372,12 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
     if (this.aplica && !this.estadoDia.visto) { this.estadoDia.visto = true; this.guardar(); }
     this.abrirModulo.emit('cierre-diario-realzza');
   }
-  pedirPermiso(): void {
-    if (!this.puedeNotificar) return;
-    Notification.requestPermission().then(p => this.permisoNotif = p);
-  }
 
   /** Aviso del sistema operativo (si la pestaña está en segundo plano y hay permiso). */
   private notificar(c: CorteCronograma): void {
     try {
-      if (!this.puedeNotificar || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+      // Con push activo el aviso ya lo manda el servidor: no duplicar.
+      if (this.estadoPush === 'activo' || !this.puedeNotificar || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
       const n = new Notification(`⏰ ${c.etiqueta} — ${c.titulo}`, { body: c.items.join(' · '), tag: 'crono-' + c.id });
       n.onclick = () => { window.focus(); n.close(); };
     } catch { /* sin notificaciones */ }

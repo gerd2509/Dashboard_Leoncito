@@ -29,5 +29,15 @@ for (const Widget of [SelectBox, TagBox, Autocomplete]) {
   });
 }
 
+// Aviso push tocado (/?aviso=h12): se guarda para abrirlo apenas haya sesión (si venció,
+// sobrevive al login) y se limpia la URL.
+try {
+  const aviso = new URLSearchParams(location.search).get('aviso');
+  if (aviso) {
+    sessionStorage.setItem('aviso_push_pend', aviso);
+    history.replaceState(null, '', location.pathname);
+  }
+} catch { /* sin storage */ }
+
 bootstrapApplication(AppComponent, appConfig)
   .catch((err) => console.error(err));
