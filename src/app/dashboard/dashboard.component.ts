@@ -66,6 +66,8 @@ import { CargaVentasComponent } from "../features/carga-ventas/carga-ventas.comp
 import { AuthService } from '../services/auth.service';
 import { LionIconComponent } from '../shared/lion-icon/lion-icon.component';
 import { RecordatorioPulsoComponent } from '../shared/recordatorio-pulso/recordatorio-pulso.component';
+import { RecordatorioCronogramaComponent } from '../shared/recordatorio-cronograma/recordatorio-cronograma.component';
+import { CierreDiarioRealzzaComponent } from '../features/cierre-diario-realzza/cierre-diario-realzza.component';
 import { PermissionsService } from '../services/permissions.service';
 import { SedeConfigService } from '../services/sede-config.service';
 import { BrandService, Brand } from '../services/brand.service';
@@ -87,6 +89,8 @@ interface MenuItem {
     CommonModule, MatIconModule,
     LionIconComponent,
     RecordatorioPulsoComponent,
+    RecordatorioCronogramaComponent,
+    CierreDiarioRealzzaComponent,
     AgendamientosComponent,
     GestionContactXHoraComponent,
     CierreGestionComponent,
@@ -252,7 +256,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { label: 'Control Supervisor',  icon: 'event_available',  modulo: 'control-supervisor' },
         { label: 'Gestión Supervisor',  icon: 'fact_check',       modulo: 'gestion-supervisor' },
         { label: 'Actividad Realzza',   icon: 'schedule',         modulo: 'actividad-realzza' },
-        { label: 'Horarios',            icon: 'calendar_month',   modulo: 'horarios' }
+        { label: 'Horarios',            icon: 'calendar_month',   modulo: 'horarios' },
+        { label: 'Plantilla de Cierre', icon: 'assignment_turned_in', modulo: 'cierre-diario-realzza' }
       ]
     },
     {
@@ -506,6 +511,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
   // cierra cualquier submenú que haya quedado abierto.
   selectModuleRaiz(modulo?: string) {
     this.submenuAbierto = null;
+    this.selectModule(modulo);
+  }
+
+  /** Abre un módulo desde fuera del menú (p.ej. el recordatorio del cronograma). */
+  irAModulo(modulo: string): void {
+    const grupo = this.menuItemsVisibles.find(m => m.submenu?.some(s => s.modulo === modulo));
+    if (grupo) this.submenuAbierto = grupo.label;
     this.selectModule(modulo);
   }
 

@@ -94,6 +94,7 @@ export const ALL_MODULES: ModuleConfig[] = [
   { key: 'gestion-supervisor',           label: 'Gestión Supervisor — Realzza',  grupo: 'Supervisión Realzza' },
   { key: 'actividad-realzza',            label: 'Actividad Realzza',            grupo: 'Supervisión Realzza' },
   { key: 'horarios',                     label: 'Horarios — Realzza Chiclayo',  grupo: 'Supervisión Realzza' },
+  { key: 'cierre-diario-realzza',        label: 'Plantilla de Cierre — Realzza', grupo: 'Supervisión Realzza' },
   { key: 'cierre',                       label: 'Cierre Gestión',               grupo: 'Análisis' },
   { key: 'avance-cartera',               label: 'Avance de Cartera',            grupo: 'Análisis' },
   { key: 'tendencia-cartera',            label: 'Tendencia de Cartera',         grupo: 'Análisis' },
@@ -130,7 +131,7 @@ export const REALZZA_MODULES = [
   'concrecion-cartera',
   'registro-supervisor', 'control-supervisor', 'gestion-supervisor', 'actividad-realzza', 'maduracion-leads',
   'registro-kommo', 'gestion-kommo', 'seguimiento-135', 'ventas-linea', 'evolutivo-asesor', 'listado-kommo-realzza', 'embudo-market-place',
-  'registro-asistencia', 'horarios',
+  'registro-asistencia', 'horarios', 'cierre-diario-realzza',
 ];
 
 // Perfil "zona": gerencia que SOLO ve Control Gestión Sede (limitado a su zona).
@@ -166,7 +167,7 @@ const DEFAULT_PERMISSIONS: Record<string, string[]> = {
   'almacenero-zona':    [...ALMACENERO_MODULES],
 };
 
-const STORAGE_KEY = 'gd_permissions_v40';
+const STORAGE_KEY = 'gd_permissions_v41';
 
 @Injectable({ providedIn: 'root' })
 export class PermissionsService {

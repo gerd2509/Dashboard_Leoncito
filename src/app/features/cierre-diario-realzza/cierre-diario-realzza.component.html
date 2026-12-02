@@ -1,0 +1,215 @@
+<app-loading-overlay [visible]="cargando" mensaje="Cargando cierre…" icon="assignment_turned_in"></app-loading-overlay>
+
+<div class="cd-wrap">
+  <div class="cd-tabs">
+    <button type="button" [class.on]="vista === 'registrar'" (click)="setVista('registrar')"><mat-icon>edit_note</mat-icon> Cierre del día</button>
+    <button type="button" [class.on]="vista === 'historial'" (click)="setVista('historial')"><mat-icon>history</mat-icon> Historial</button>
+    <button type="button" [class.on]="vista === 'cronograma'" (click)="setVista('cronograma')"><mat-icon>schedule</mat-icon> Cronograma del día</button>
+  </div>
+
+  <div class="cd-msg" *ngIf="mensaje" [ngClass]="tipoMensaje"><mat-icon>{{ tipoMensaje === 'ok' ? 'check_circle' : 'error' }}</mat-icon> {{ mensaje }}</div>
+
+  <!-- ═════════════ REGISTRAR ═════════════ -->
+  <ng-container *ngIf="vista === 'registrar'">
+    <div class="cd-filtros">
+      <dx-date-box [(value)]="fecha" type="date" label="Fecha del cierre" labelMode="floating" stylingMode="underlined"
+        displayFormat="dd/MM/yyyy" [width]="160" [max]="hoy" (onValueChanged)="cargarDia()"></dx-date-box>
+      <dx-select-box *ngIf="tiendas.length > 1" [items]="tiendas" valueExpr="id" displayExpr="nombre" [(value)]="tienda"
+        label="Tienda" labelMode="floating" stylingMode="underlined" [width]="170" (onValueChanged)="cargarDia()"></dx-select-box>
+      <span class="chip" *ngIf="tiendas.length === 1">🏢 {{ nombreTienda(tienda) }}</span>
+      <span class="estado" *ngIf="guardado"><mat-icon>verified</mat-icon> Guardado por {{ guardado.registrado_por || '—' }}
+        · {{ guardado.actualizado_en | date:'dd/MM HH:mm' }}</span>
+      <span class="estado pend" *ngIf="!guardado"><mat-icon>pending</mat-icon> Aún no se guarda el cierre de este día</span>
+    </div>
+
+    <div class="cd-grid">
+      <!-- Formulario -->
+      <div class="cd-card">
+        <div class="cd-card-head">
+          <mat-icon>assignment</mat-icon> Plantilla de cierre
+          <span class="sp"></span>
+          <button mat-stroked-button type="button" (click)="recalcular()" title="Vuelve a poner los números que calcula el sistema">
+            <mat-icon>auto_fix_high</mat-icon> Usar datos del sistema
+          </button>
+        </div>
+        <p class="cd-ayuda">Los números vienen <b>pre-llenados desde el sistema</b> (Kommo, Market Place y ventas). Revísalos, corrige si hace falta y completa los <b>clientes HOT</b>.</p>
+
+        <div class="grupo">
+          <div class="grupo-tit">🛒 Market Place <span class="total">Total MKP: <b>{{ totalMkp }}</b></span></div>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[0] }"></ng-container>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[1] }"></ng-container>
+        </div>
+        <div class="grupo">
+          <div class="grupo-tit">💬 Kommo e interesados</div>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[2] }"></ng-container>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[3] }"></ng-container>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[4] }"></ng-container>
+          <label class="txt">
+            <span>¿Quiénes son los clientes HOT? <small>(opcional: nombre, producto, cuándo cierra)</small></span>
+            <textarea rows="2" [(ngModel)]="form.clientes_hot_detalle" placeholder="Ej.: Juan Pérez — moto Finiti, viene mañana con la inicial"></textarea>
+          </label>
+        </div>
+        <div class="grupo">
+          <div class="grupo-tit">💰 Ventas <span class="total">Ticket promedio mes: <b>S/ {{ ticket(form) | number:'1.0-0' }}</b></span></div>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[5] }"></ng-container>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[6] }"></ng-container>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[7] }"></ng-container>
+          <ng-container *ngTemplateOutlet="campo; context: { c: campos[8] }"></ng-container>
+        </div>
+        <label class="txt">
+          <span>Observaciones del día <small>(opcional)</small></span>
+          <textarea rows="2" [(ngModel)]="form.observaciones" placeholder="Algo que la gerencia deba saber del día"></textarea>
+        </label>
+
+        <div class="cd-faltan" *ngIf="faltantes.length">Falta: {{ faltantes.join(', ') }}</div>
+        <button mat-flat-button type="button" class="btn-guardar" (click)="guardar()" [disabled]="cargando || faltantes.length > 0">
+          <mat-icon>save</mat-icon> {{ guardado ? 'Actualizar cierre' : 'Guardar cierre del día' }}
+        </button>
+      </div>
+
+      <!-- Vista previa / pantallazo -->
+      <div class="cd-preview">
+        <div class="cd-card-head"><mat-icon>image</mat-icon> Así se verá el pantallazo</div>
+        <div #tarjeta class="tarjeta-wrap">
+          <ng-container *ngTemplateOutlet="tplTarjeta; context: { c: form }"></ng-container>
+        </div>
+        <div class="acciones">
+          <button mat-flat-button type="button" (click)="copiarImagen()" [disabled]="!guardado"><mat-icon>content_copy</mat-icon> Copiar imagen</button>
+          <button mat-stroked-button type="button" (click)="descargarImagen()" [disabled]="!guardado"><mat-icon>download</mat-icon> Descargar</button>
+          <button mat-stroked-button type="button" (click)="copiarTexto(form)" [disabled]="!guardado"><mat-icon>chat</mat-icon> Copiar texto</button>
+        </div>
+        <p class="nota" *ngIf="!guardado">Primero guarda el cierre: así queda registrado el día y luego lo envías.</p>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ═════════════ HISTORIAL ═════════════ -->
+  <ng-container *ngIf="vista === 'historial'">
+    <div class="cd-filtros">
+      <dx-date-box [(value)]="hDesde" type="date" label="Desde" labelMode="floating" stylingMode="underlined" displayFormat="dd/MM/yyyy" [width]="150"></dx-date-box>
+      <dx-date-box [(value)]="hHasta" type="date" label="Hasta" labelMode="floating" stylingMode="underlined" displayFormat="dd/MM/yyyy" [width]="150"></dx-date-box>
+      <dx-select-box *ngIf="tiendas.length > 1" [items]="[{ id: '', nombre: 'Todas' }].concat(tiendas)" valueExpr="id" displayExpr="nombre"
+        [(value)]="hTienda" label="Tienda" labelMode="floating" stylingMode="underlined" [width]="160"></dx-select-box>
+      <button mat-flat-button type="button" (click)="cargarHistorial()"><mat-icon>refresh</mat-icon> Buscar</button>
+      <span class="sp"></span>
+      <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!historial.length"><mat-icon>download</mat-icon> Excel</button>
+    </div>
+    <div class="cd-card">
+      <p class="cd-ayuda">Un registro por día y tienda. Clic en una fila para ver el pantallazo de ese día.</p>
+      <dx-data-grid [dataSource]="historial" [showBorders]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true"
+        [hoverStateEnabled]="true" keyExpr="id" (onRowClick)="verCierre($event)" noDataText="No hay cierres guardados en ese rango">
+        <dxo-paging [pageSize]="31"></dxo-paging>
+        <dxi-column dataField="fecha" caption="Fecha" dataType="string" sortOrder="desc"></dxi-column>
+        <dxi-column dataField="tienda" caption="Tienda" [calculateCellValue]="nombreTiendaCelda"></dxi-column>
+        <dxi-column dataField="mkp_total" caption="Total MKP"></dxi-column>
+        <dxi-column dataField="mkp_presupuesto" caption="MKP pres."></dxi-column>
+        <dxi-column dataField="mkp_organico" caption="MKP org."></dxi-column>
+        <dxi-column dataField="kommos_dia" caption="Kommos"></dxi-column>
+        <dxi-column dataField="interesados_dia" caption="Interesados"></dxi-column>
+        <dxi-column dataField="clientes_hot" caption="HOT"></dxi-column>
+        <dxi-column dataField="ventas_dia" caption="Ventas día"></dxi-column>
+        <dxi-column dataField="monto_dia" caption="Monto día" dataType="number" format="#,##0"></dxi-column>
+        <dxi-column dataField="unidades_mes" caption="Unid. mes"></dxi-column>
+        <dxi-column dataField="ticket_prom_mes" caption="Ticket mes" dataType="number" format="#,##0"></dxi-column>
+        <dxi-column dataField="registrado_por" caption="Registrado por"></dxi-column>
+        <dxo-summary>
+          <dxi-total-item column="mkp_total" summaryType="sum"></dxi-total-item>
+          <dxi-total-item column="mkp_presupuesto" summaryType="sum"></dxi-total-item>
+          <dxi-total-item column="mkp_organico" summaryType="sum"></dxi-total-item>
+          <dxi-total-item column="kommos_dia" summaryType="sum"></dxi-total-item>
+          <dxi-total-item column="interesados_dia" summaryType="sum"></dxi-total-item>
+          <dxi-total-item column="clientes_hot" summaryType="sum"></dxi-total-item>
+          <dxi-total-item column="ventas_dia" summaryType="sum"></dxi-total-item>
+          <dxi-total-item column="monto_dia" summaryType="sum" valueFormat="#,##0"></dxi-total-item>
+        </dxo-summary>
+      </dx-data-grid>
+    </div>
+
+    <div class="cd-modal-fondo" *ngIf="seleccionado" (click)="seleccionado = null">
+      <div class="cd-modal" (click)="$event.stopPropagation()">
+        <div #tarjetaHist class="tarjeta-wrap">
+          <ng-container *ngTemplateOutlet="tplTarjeta; context: { c: seleccionado }"></ng-container>
+        </div>
+        <div class="acciones">
+          <button mat-flat-button type="button" (click)="copiarImagen(true)"><mat-icon>content_copy</mat-icon> Copiar imagen</button>
+          <button mat-stroked-button type="button" (click)="descargarImagen(true)"><mat-icon>download</mat-icon> Descargar</button>
+          <button mat-stroked-button type="button" (click)="copiarTexto(seleccionado)"><mat-icon>chat</mat-icon> Copiar texto</button>
+          <button mat-stroked-button type="button" (click)="editarCierre(seleccionado)"><mat-icon>edit</mat-icon> Editar</button>
+          <button mat-button type="button" (click)="seleccionado = null">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+
+  <!-- ═════════════ CRONOGRAMA ═════════════ -->
+  <ng-container *ngIf="vista === 'cronograma'">
+    <div class="cd-card">
+      <div class="cd-card-head"><mat-icon>schedule</mat-icon> Cronograma diario de reportes de gestión, ventas y cierre
+        <span class="sp"></span>
+        <button mat-stroked-button type="button" (click)="verRecordatorio(null)"><mat-icon>visibility</mat-icon> Ver panel del día</button>
+      </div>
+      <p class="cd-ayuda">A los <b>gerentes y supervisores de Realzza</b> les aparece este cronograma al entrar al sistema, y en cada hora
+        salta un aviso grande con lo que deben enviar (con sonido y check de lo enviado). Total: <b>{{ totalReportes }} reportes al día</b>.</p>
+      <div class="crono">
+        <div class="crono-fila" *ngFor="let c of cronograma" [class.cierre]="c.cierre">
+          <div class="crono-hora"><span class="num">{{ c.orden }}</span><b>{{ c.etiqueta }}</b><small>{{ c.items.length }} {{ c.items.length === 1 ? 'reporte' : 'reportes' }}</small></div>
+          <div class="crono-items">
+            <ul><li *ngFor="let it of c.items">{{ it }}</li></ul>
+          </div>
+          <div class="crono-obj">🎯 {{ c.objetivo }}</div>
+          <button mat-icon-button type="button" (click)="verRecordatorio(c.id)" title="Ver el aviso de esta hora"><mat-icon>notifications_active</mat-icon></button>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</div>
+
+<!-- Campo numérico con "valor del sistema" -->
+<ng-template #campo let-c="c">
+  <label class="fila" [class.manual]="c.manual" [class.vacio]="f[c.k] === null || f[c.k] === undefined">
+    <span class="lbl">{{ c.label }}<small>{{ c.ayuda }}</small></span>
+    <span class="inp">
+      <span class="pre" *ngIf="c.soles">S/</span>
+      <input type="number" min="0" [(ngModel)]="f[c.k]" [placeholder]="c.manual ? 'Ingresa' : '0'">
+    </span>
+    <span class="sis" *ngIf="!c.manual">
+      <ng-container *ngIf="difiere(c.k); else igual">
+        <button type="button" (click)="restaurar(c.k); $event.preventDefault()" title="Volver al valor del sistema">Sistema: {{ c.soles ? 'S/ ' : '' }}{{ sug[c.k] | number:'1.0-0' }} ↺</button>
+      </ng-container>
+      <ng-template #igual><span class="ok">✓ sistema</span></ng-template>
+    </span>
+    <span class="sis" *ngIf="c.manual"><span class="man">manual</span></span>
+  </label>
+</ng-template>
+
+<!-- Tarjeta (pantallazo) -->
+<ng-template #tplTarjeta let-c="c">
+  <div class="tarjeta">
+    <div class="t-cab">
+      <div>
+        <span class="t-marca">REALZZA · PLANTILLA DE CIERRE</span>
+        <h3>{{ nombreTienda(c.tienda) }}</h3>
+        <span class="t-fecha">{{ c.fecha ? fechaLarga(c.fecha) : '' }}</span>
+      </div>
+      <img src="/img/realzza-cub-head.webp" alt="">
+    </div>
+    <div class="t-mkp">
+      <div class="t-big"><span>Número total de MKP</span><b>{{ totalMkpDe(c) }}</b></div>
+      <div class="t-sub"><span>Presupuesto</span><b>{{ c.mkp_presupuesto ?? '—' }}</b></div>
+      <div class="t-sub"><span>Orgánico</span><b>{{ c.mkp_organico ?? '—' }}</b></div>
+    </div>
+    <div class="t-grid">
+      <div class="t-k"><span>Kommos del día</span><b>{{ c.kommos_dia ?? '—' }}</b></div>
+      <div class="t-k"><span>Interesados del día</span><b>{{ c.interesados_dia ?? '—' }}</b></div>
+      <div class="t-k hot"><span>🔥 Clientes HOT</span><b>{{ c.clientes_hot ?? '—' }}</b></div>
+    </div>
+    <div class="t-ventas">
+      <div class="t-k"><span>Cierre del día</span><b>{{ c.ventas_dia ?? '—' }} <small>ventas</small></b><em>S/ {{ (c.monto_dia || 0) | number:'1.0-0' }}</em></div>
+      <div class="t-k"><span>Avance unidades mes</span><b>{{ c.unidades_mes ?? '—' }}</b><em>S/ {{ (c.monto_mes || 0) | number:'1.0-0' }}</em></div>
+      <div class="t-k"><span>Ticket promedio mes</span><b><small>S/</small> {{ ticket(c) | number:'1.0-0' }}</b></div>
+    </div>
+    <div class="t-nota" *ngIf="c.clientes_hot_detalle">🔥 {{ c.clientes_hot_detalle }}</div>
+    <div class="t-nota obs" *ngIf="c.observaciones">📝 {{ c.observaciones }}</div>
+    <div class="t-pie">{{ c.registrado_por || '' }}</div>
+  </div>
+</ng-template>
