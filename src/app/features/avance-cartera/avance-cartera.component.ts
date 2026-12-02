@@ -1057,12 +1057,6 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
       r.segBase++;
       if (this.armarSeguimientoCliente(c, registros).tieneCarta) r.segOk++;
     }
-    const hoy = new Date();
-    const esMesActual = hoy.getMonth() === this.fecha.getMonth() && hoy.getFullYear() === this.fecha.getFullYear();
-    const diasMes = new Date(this.fecha.getFullYear(), this.fecha.getMonth() + 1, 0).getDate();
-    // Si el corte es hoy, es el día actual (como antes); si es un día anterior del mes en
-    // curso, se usa ESE día (no se puede proyectar con más días de los que de verdad pasaron).
-    const diasTrans = esMesActual ? Math.max(1, Math.min(this.fecha.getDate(), hoy.getDate())) : diasMes;
     map.forEach(r => {
       r.avance = r.asignados > 0 ? Math.round((r.gestionados / r.asignados) * 100) : 0;
       r.intensidad = r.gestionados > 0 ? Math.round((r.gestionesTotal / r.gestionados) * 100) / 100 : 0;
@@ -1071,7 +1065,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
       const sk = r.sedeKey || 'sin-sede';
       r.metaKey = metaPrefix + sk;   // se guarda por mes
       r.meta = this.metasCartera[r.metaKey] || (legacyPrefix ? this.metasCartera[legacyPrefix + sk] : 0) || 0;   // respaldo: clave anterior
-      r.proyeccion = Math.round(r.monto / diasTrans * diasMes);
+      r.proyeccion = this.proyectar(r.monto);
       r.avanceMeta = r.meta > 0 ? Math.round((r.monto / r.meta) * 100) : 0;
       r.segPct = r.segBase > 0 ? Math.round((r.segOk / r.segBase) * 100) : 0;
     });
@@ -1274,7 +1268,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
       ticket: nVentas > 0 ? Math.round(monto / nVentas) : 0,
       concrecion: contacto > 0 ? Math.round((nVentas / contacto) * 100) : 0,
       detEntran: [], detSalen: [],
-      ventasEntran: 0, ventasSalen: 0, meta: this.metasCartera[metaKey] || 0, proyeccion: 0, avanceMeta: 0, metaKey,
+      ventasEntran: 0, ventasSalen: 0, meta: this.metasCartera[metaKey] || 0, proyeccion: this.proyectar(Math.round(monto)), avanceMeta: 0, metaKey,
       // Call Center no gestiona con cartas: no aplica el Seguimiento No Contacto → Carta.
       segBase: 0, segOk: 0, segPct: 0,
     };
@@ -1306,6 +1300,24 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     return t;   // cualquier otro valor se muestra tal cual
   }
 
+  /** ¿El mes de la fecha de corte ya terminó? (mes anterior al actual). */
+  private mesCerrado(): boolean {
+    const hoy = new Date();
+    return this.fecha.getFullYear() < hoy.getFullYear()
+      || (this.fecha.getFullYear() === hoy.getFullYear() && this.fecha.getMonth() < hoy.getMonth());
+  }
+
+  /** Proyección a fin de mes. Mes cerrado → igual al monto (ya no hay días por proyectar).
+   *  Mes en curso → monto ÷ días transcurridos × días del mes; si el corte es un día anterior
+   *  a hoy se usa ESE día (no se proyecta con más días de los que de verdad pasaron). */
+  private proyectar(monto: number): number {
+    if (this.mesCerrado()) return monto;
+    const hoy = new Date();
+    const diasMes = new Date(this.fecha.getFullYear(), this.fecha.getMonth() + 1, 0).getDate();
+    const diasTrans = Math.max(1, Math.min(this.fecha.getDate(), hoy.getDate()));
+    return Math.round(monto / diasTrans * diasMes);
+  }
+
   /** Fila "Total general" de un cuadro (se recalcula al vuelo; datos pequeños). */
   tot(s: ResumenSede[]) {
     const asignados = s.reduce((a, r) => a + r.asignados, 0);
@@ -1314,7 +1326,8 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     const nVentas = s.reduce((a, r) => a + r.nVentas, 0);
     const monto = s.reduce((a, r) => a + r.monto, 0);
     const meta = s.reduce((a, r) => a + r.meta, 0);
-    const proyeccion = s.reduce((a, r) => a + r.proyeccion, 0);
+    // Mes cerrado → la proyección ES el monto (mismo número, sin redondeos aparte).
+    const proyeccion = this.mesCerrado() ? monto : s.reduce((a, r) => a + r.proyeccion, 0);
     const pendientes = s.reduce((a, r) => a + r.pendientes, 0);
     const contacto = s.reduce((a, r) => a + r.contacto, 0);
     const ventasEntran = s.reduce((a, r) => a + r.ventasEntran, 0);
