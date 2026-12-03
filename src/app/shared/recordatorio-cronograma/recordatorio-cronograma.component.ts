@@ -249,6 +249,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
     if (!this.aplica) return;
     this.push.refrescar();
     this.push.estado().then(e => this.estadoPush = e).catch(() => {});
+    this.sincronizarMarcas();
     // Al entrar en el día: cronograma completo (una vez por día)
     setTimeout(() => { if (!this.estadoDia.visto) this.panel = true; this.revisar(); }, 3000);
     this.zone.runOutsideAngular(() => {
@@ -354,13 +355,32 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
   get hechosTotales(): number { return this.cortes.reduce((a, c) => a + c.items.filter((_, i) => this.hecho(c, i)).length, 0); }
   marcar(c: CorteCronograma, i: number): void {
     const l = new Set(this.estadoDia.hechos[c.id] || []);
-    l.has(i) ? l.delete(i) : l.add(i);
+    const hecho = !l.has(i);
+    hecho ? l.add(i) : l.delete(i);
     this.estadoDia.hechos[c.id] = [...l];
     this.guardar();
+    this.subirMarcas([{ corte: c.id, item: i, hecho }]);
   }
   todoEnviado(c: CorteCronograma): void {
     this.estadoDia.hechos[c.id] = c.items.map((_, i) => i);
     this.guardar(); this.aviso = null;
+    this.subirMarcas(c.items.map((_, i) => ({ corte: c.id, item: i, hecho: true })));
+  }
+
+  // ───────── respaldo en el servidor (lo ve el administrador en Pulso comercial) ─────────
+  private get fechaHoy(): string {
+    const d = new Date(); const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  private subirMarcas(marcas: { corte: string; item: number; hecho: boolean }[]): void {
+    if (!this.aplica || !marcas.length) return;
+    this.srv.marcasCronograma(this.fechaHoy, marcas).subscribe({ error: () => { /* queda en el navegador; se reintenta al volver a entrar */ } });
+  }
+  /** Al entrar: sube lo que ya estaba marcado hoy en este navegador (por si se marcó sin conexión). */
+  private sincronizarMarcas(): void {
+    const marcas = Object.entries(this.estadoDia.hechos || {})
+      .flatMap(([corte, items]) => (items || []).map(item => ({ corte, item, hecho: true })));
+    this.subirMarcas(marcas);
   }
 
   // ───────── acciones ─────────

@@ -94,6 +94,11 @@ export class CierreDiarioService {
     return this.http.get<CierreDiario[]>(this.url, { params });
   }
 
+  /** Guarda en el servidor los checks del cronograma (los ve el administrador en Pulso). */
+  marcasCronograma(fecha: string, marcas: { corte: string; item: number; hecho: boolean }[]): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${environment.gestionBase}/cronograma/marcas`, { fecha, marcas });
+  }
+
   guardar(c: CierreDiario): Observable<{ success: boolean; id: string }> {
     return this.http.post<{ success: boolean; id: string }>(this.url, c);
   }
