@@ -323,7 +323,7 @@ export class CargaVentasService {
   /** Avance de la sincronización en segundo plano disparada por sincronizarLeadsKommo(). */
   estadoSyncLeadsKommo(): Observable<{
     success: boolean; enProgreso: boolean; inicio: string | null;
-    resultado: { filas: number; insertados: number; actualizados: number; incremental: boolean } | null;
+    resultado: { filas: number; insertados: number; actualizados: number; eliminados?: number; incremental: boolean } | null;
     error: string | null;
     // De la última corrida YA TERMINADA (0 = nunca se sincronizó) — para mostrar
     // "última sincronización: hace X" sin depender de una sincronización en curso.

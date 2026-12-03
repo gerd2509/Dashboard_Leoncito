@@ -386,7 +386,7 @@ export class ListadoKommoRealzzaComponent implements OnInit, OnDestroy {
           this.error = st.error;
         } else if (st.resultado) {
           const r = st.resultado;
-          this.mensajeSync = `Listo: ${r.filas} leads de Kommo (${r.insertados} nuevos, ${r.actualizados} actualizados) en ${this.segundosDesdeInicio()}s.`;
+          this.mensajeSync = `Listo: ${r.filas} leads de Kommo (${r.insertados} nuevos, ${r.actualizados} actualizados${r.eliminados ? ', ' + r.eliminados + ' quitados por embudos eliminados en Kommo' : ''}) en ${this.segundosDesdeInicio()}s.`;
         }
         // Recién AHORA, con la sincronización realmente terminada, se recarga el
         // listado — así lo que se ve en pantalla queda al día con lo que Kommo
