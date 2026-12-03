@@ -1,4 +1,4 @@
-<app-loading-overlay [visible]="cargando" mensaje="Armando el embudo de Market Place…" icon="filter_alt"></app-loading-overlay>
+<app-loading-overlay [full]="true" [visible]="cargando" mensaje="Armando el embudo de Market Place…" icon="filter_alt"></app-loading-overlay>
 
 <div class="mp-wrap">
 
@@ -78,6 +78,56 @@
       </div>
     </div>
   </ng-template>
+
+  <!-- Calidad de datos: DNI / celular -->
+  <div class="mp-card" *ngIf="data.length">
+    <div class="mp-card-head"><mat-icon>badge</mat-icon> Datos del cliente: DNI y celular
+      <span class="hint">El cruce con ventas es por DNI: los registros sin DNI no pueden marcar venta. Clic para ver el detalle.</span></div>
+    <div class="dt-kpis">
+      <button type="button" class="dt-kpi ok" [class.activo]="datoActivo('ambos')" (click)="filtrarDato('ambos')">
+        <span class="n">{{ datosTotal.ambos | number }}</span><span class="l">Con DNI y celular</span>
+        <span class="s">{{ pct(datosTotal.ambos, datosTotal.total) }} del total</span></button>
+      <button type="button" class="dt-kpi warn" [class.activo]="datoActivo('sinDni')" (click)="filtrarDato('sinDni')">
+        <span class="n">{{ datosTotal.sinDni | number }}</span><span class="l">Sin DNI (solo celular)</span>
+        <span class="s">{{ pct(datosTotal.sinDni, datosTotal.total) }} del total</span></button>
+      <button type="button" class="dt-kpi warn2" [class.activo]="datoActivo('sinCel')" (click)="filtrarDato('sinCel')">
+        <span class="n">{{ datosTotal.sinCel | number }}</span><span class="l">Sin celular (solo DNI)</span>
+        <span class="s">{{ pct(datosTotal.sinCel, datosTotal.total) }} del total</span></button>
+      <button type="button" class="dt-kpi bad" [class.activo]="datoActivo('ninguno')" (click)="filtrarDato('ninguno')">
+        <span class="n">{{ datosTotal.ninguno | number }}</span><span class="l">Sin DNI ni celular</span>
+        <span class="s">{{ pct(datosTotal.ninguno, datosTotal.total) }} del total</span></button>
+    </div>
+    <div class="tabla-scroll" *ngIf="datosPorAsesor.length > 1 || !asesor">
+      <table class="mp-tabla">
+        <thead>
+          <tr>
+            <th class="izq">Asesor</th><th>Registros MP</th>
+            <th class="d-ok">Con DNI y celular</th><th class="d-warn">Sin DNI</th>
+            <th class="d-warn2">Sin celular</th><th class="d-bad">Sin ninguno</th><th>% completos</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let f of datosPorAsesor" (click)="filtrarAsesor(f.clave)" [class.sel]="filtro.asesor === f.clave && !filtro.dato">
+            <td class="izq">{{ f.clave }}</td>
+            <td class="num"><b>{{ f.total }}</b></td>
+            <td class="num" [class.sel-cel]="datoActivo('ambos', f.clave)" (click)="filtrarDato('ambos', f.clave, $event)">{{ f.ambos || '·' }}</td>
+            <td class="num d-warn" [class.hay]="f.sinDni" [class.sel-cel]="datoActivo('sinDni', f.clave)" (click)="filtrarDato('sinDni', f.clave, $event)">{{ f.sinDni || '·' }}</td>
+            <td class="num d-warn2" [class.hay]="f.sinCel" [class.sel-cel]="datoActivo('sinCel', f.clave)" (click)="filtrarDato('sinCel', f.clave, $event)">{{ f.sinCel || '·' }}</td>
+            <td class="num d-bad" [class.hay]="f.ninguno" [class.sel-cel]="datoActivo('ninguno', f.clave)" (click)="filtrarDato('ninguno', f.clave, $event)">{{ f.ninguno || '·' }}</td>
+            <td class="pct" [class.bajo]="f.total && f.ambos / f.total < .7">{{ pct(f.ambos, f.total) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td class="izq">Total</td><td class="num">{{ datosTotal.total }}</td>
+            <td class="num">{{ datosTotal.ambos }}</td><td class="num">{{ datosTotal.sinDni }}</td>
+            <td class="num">{{ datosTotal.sinCel }}</td><td class="num">{{ datosTotal.ninguno }}</td>
+            <td class="pct">{{ pct(datosTotal.ambos, datosTotal.total) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
 
   <!-- Por día -->
   <div class="mp-card" *ngIf="data.length">
@@ -189,7 +239,8 @@
       <dxi-column dataField="hora" caption="Hora" [width]="60"></dxi-column>
       <dxi-column dataField="sede" caption="Tienda"></dxi-column>
       <dxi-column dataField="asesor" caption="Asesor"></dxi-column>
-      <dxi-column dataField="dni" caption="DNI"></dxi-column>
+      <dxi-column dataField="dni" caption="DNI" [calculateCellValue]="dniTexto"></dxi-column>
+      <dxi-column dataField="celular_gestionado" caption="Celular" [calculateCellValue]="celTexto"></dxi-column>
       <dxi-column dataField="nombre_cliente" caption="Cliente"></dxi-column>
       <dxi-column dataField="tipo_cliente" caption="Tipo cliente"></dxi-column>
       <dxi-column dataField="estado_gestion" caption="Estado"></dxi-column>

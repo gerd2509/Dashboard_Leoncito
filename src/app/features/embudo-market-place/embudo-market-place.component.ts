@@ -11,6 +11,11 @@ import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 
 type Rama = 'SI' | 'NO' | 'SD';   // con presupuesto / sin presupuesto / sin dato (registros antiguos)
 type Etapa = 'total' | 'rama' | 'int' | 'venta';
+/** Calidad del dato de contacto del registro: DNI y/o celular. */
+type Dato = 'ambos' | 'sinDni' | 'sinCel' | 'ninguno';
+
+/** Conteo de calidad de datos (total o por asesor). */
+interface FilaDatos { clave: string; total: number; ambos: number; sinDni: number; sinCel: number; ninguno: number; }
 
 /** Fila de resumen (por día o por asesor). */
 interface FilaResumen {
@@ -25,11 +30,14 @@ interface FilaResumen {
 interface PasoEmbudo { etapa: Etapa; nombre: string; valor: number; pctAnterior: number | null; pctTotal: number; }
 
 /** Filtro activo sobre el detalle (clic en un día, asesor o etapa del embudo). */
-interface FiltroDetalle { dia?: string; asesor?: string; rama?: Rama; etapa?: Etapa; }
+interface FiltroDetalle { dia?: string; asesor?: string; rama?: Rama; etapa?: Etapa; dato?: Dato; }
 
 const esSi = (v: any) => { const s = (v ?? '').toString().trim().toUpperCase(); return s === 'SI' || s === 'SÍ'; };
 const esNo = (v: any) => (v ?? '').toString().trim().toUpperCase() === 'NO';
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+/** Vacío o puros ceros (00000000) = el cliente no dio el dato. */
+const tieneValor = (v: any) => /[1-9]/.test((v ?? '').toString());
+const DATO_TXT: Record<Dato, string> = { ambos: 'Con DNI y celular', sinDni: 'Sin DNI (solo celular)', sinCel: 'Sin celular (solo DNI)', ninguno: 'Sin DNI ni celular' };
 
 /**
  * Embudo Market Place — Realzza: todos los registros KOMMO marcados MARKET PLACE = SI
@@ -82,6 +90,11 @@ export class EmbudoMarketPlaceComponent implements OnInit {
   filtro: FiltroDetalle = {};
   detalle: RegistroEmbudoMP[] = [];
 
+  // Calidad de datos (DNI / celular)
+  datosTotal: FilaDatos = this.datosVacio('Total');
+  datosPorAsesor: FilaDatos[] = [];
+  readonly DATO_TXT = DATO_TXT;
+
   ngOnInit(): void {
     this.tiendasOpciones = this.calcularTiendas();
     this.tienda = this.tiendasOpciones[0]?.id ?? '';
@@ -127,6 +140,11 @@ export class EmbudoMarketPlaceComponent implements OnInit {
   rama(r: RegistroEmbudoMP): Rama { return esSi(r.mk_presupuesto) ? 'SI' : esNo(r.mk_presupuesto) ? 'NO' : 'SD'; }
   esInteresado(r: RegistroEmbudoMP): boolean { return (r.resultado_gestion || '').toUpperCase().trim() === 'INTERESADO'; }
   tieneVenta(r: RegistroEmbudoMP): boolean { return !!r.codigo_cv; }
+  dato(r: RegistroEmbudoMP): Dato {
+    const d = tieneValor(r.dni), c = tieneValor(r.celular_gestionado);
+    return d && c ? 'ambos' : c ? 'sinDni' : d ? 'sinCel' : 'ninguno';
+  }
+  private datosVacio(clave: string): FilaDatos { return { clave, total: 0, ambos: 0, sinDni: 0, sinCel: 0, ninguno: 0 }; }
 
   private get base(): RegistroEmbudoMP[] {
     return this.asesor ? this.data.filter(r => r.asesor === this.asesor) : this.data;
@@ -185,6 +203,19 @@ export class EmbudoMarketPlaceComponent implements OnInit {
     this.porDia = this.resumir(r => r.fecha, k => this.etiquetaDia(k)).sort((a, b) => a.clave.localeCompare(b.clave));
     this.maxDia = Math.max(1, ...this.porDia.map(f => f.total));
     this.porAsesor = this.resumir(r => r.asesor, k => k).sort((a, b) => b.total - a.total);
+
+    // Calidad de datos: total y por asesor (los que más registros incompletos tienen, arriba).
+    const dt = this.datosVacio('Total');
+    const dm = new Map<string, FilaDatos>();
+    for (const r of B) {
+      const k = r.asesor || '(sin asesor)';
+      if (!dm.has(k)) dm.set(k, this.datosVacio(k));
+      const x = this.dato(r);
+      for (const f of [dt, dm.get(k)!]) { f.total++; f[x]++; }
+    }
+    this.datosTotal = dt;
+    this.datosPorAsesor = [...dm.values()].sort((a, b) =>
+      (b.total - b.ambos) - (a.total - a.ambos) || b.total - a.total);
     this.aplicarFiltro();
   }
 
@@ -207,6 +238,14 @@ export class EmbudoMarketPlaceComponent implements OnInit {
     this.filtro = etapa === 'total' ? {} : { rama, etapa };
     this.aplicarFiltro();
   }
+  /** Filtra el detalle por calidad del dato (opcionalmente de un asesor). */
+  filtrarDato(dato: Dato, asesor?: string, ev?: MouseEvent): void {
+    ev?.stopPropagation();
+    const mismo = this.filtro.dato === dato && this.filtro.asesor === asesor && !this.filtro.etapa;
+    this.filtro = mismo ? {} : (asesor ? { asesor, dato } : { dato });
+    this.aplicarFiltro();
+  }
+  datoActivo(dato: Dato, asesor?: string): boolean { return this.filtro.dato === dato && this.filtro.asesor === asesor; }
   verTodasLasVentas(): void { this.filtro = { etapa: 'venta' }; this.aplicarFiltro(); }
   limpiarFiltro(): void { this.filtro = {}; this.aplicarFiltro(); }
 
@@ -215,6 +254,7 @@ export class EmbudoMarketPlaceComponent implements OnInit {
     this.detalle = this.base.filter(r => {
       if (F.dia && r.fecha !== F.dia) return false;
       if (F.asesor && r.asesor !== F.asesor) return false;
+      if (F.dato && this.dato(r) !== F.dato) return false;
       if (F.etapa === 'venta' && !F.rama) return this.tieneVenta(r);
       if (F.rama && F.etapa && F.etapa !== 'total') {
         if (this.rama(r) !== F.rama) return false;
@@ -229,6 +269,7 @@ export class EmbudoMarketPlaceComponent implements OnInit {
     const F = this.filtro; const partes: string[] = [];
     if (F.dia) partes.push(this.etiquetaDia(F.dia));
     if (F.asesor) partes.push(F.asesor);
+    if (F.dato) partes.push(DATO_TXT[F.dato]);
     if (F.rama) partes.push(F.rama === 'SI' ? 'Con presupuesto' : F.rama === 'NO' ? 'Sin presupuesto' : 'Sin dato');
     if (F.etapa === 'int') partes.push('Interesados');
     if (F.etapa === 'venta') partes.push(F.rama ? 'Cerrados en venta' : 'Con venta');
@@ -249,6 +290,8 @@ export class EmbudoMarketPlaceComponent implements OnInit {
   // ───────────────────────── grilla ─────────────────────────
   presupuestoTexto = (r: RegistroEmbudoMP) => this.rama(r) === 'SI' ? 'SI' : this.rama(r) === 'NO' ? 'NO' : 'Sin dato';
   ventaTexto = (r: RegistroEmbudoMP) => r.codigo_cv ? 'SI' : 'NO';
+  dniTexto = (r: RegistroEmbudoMP) => tieneValor(r.dni) ? r.dni : 'SIN DNI';
+  celTexto = (r: RegistroEmbudoMP) => tieneValor(r.celular_gestionado) ? r.celular_gestionado : 'SIN CELULAR';
 
   onCellPrepared(e: any): void {
     if (e.rowType !== 'data') return;
@@ -258,6 +301,8 @@ export class EmbudoMarketPlaceComponent implements OnInit {
     }
     if (e.column.caption === 'Venta' && e.data.codigo_cv) e.cellElement.classList.add('c-venta');
     if (e.column.dataField === 'resultado_gestion' && this.esInteresado(e.data)) e.cellElement.classList.add('c-int');
+    if (e.column.dataField === 'dni' && !tieneValor(e.data.dni)) e.cellElement.classList.add('c-falta');
+    if (e.column.dataField === 'celular_gestionado' && !tieneValor(e.data.celular_gestionado)) e.cellElement.classList.add('c-falta');
   }
 
   // ───────────────────────── Excel ─────────────────────────
@@ -291,6 +336,17 @@ export class EmbudoMarketPlaceComponent implements OnInit {
     this.porAsesor.forEach(f => ws2.addRow(f));
     ws2.addRow({ ...this.totales, etiqueta: 'TOTAL' }).font = { bold: true };
     cab(ws2);
+    const wsD = wb.addWorksheet('Datos DNI-celular');
+    wsD.columns = [
+      { header: 'Asesor', key: 'clave', width: 34 }, { header: 'Registros MP', key: 'total', width: 13 },
+      { header: 'Con DNI y celular', key: 'ambos', width: 16 }, { header: 'Sin DNI (solo celular)', key: 'sinDni', width: 20 },
+      { header: 'Sin celular (solo DNI)', key: 'sinCel', width: 20 }, { header: 'Sin DNI ni celular', key: 'ninguno', width: 18 },
+      { header: '% completos', key: 'pctOk', width: 12 },
+    ] as any;
+    const pctOk = (f: FilaDatos) => f.total ? Math.round(f.ambos / f.total * 1000) / 10 : 0;
+    this.datosPorAsesor.forEach(f => wsD.addRow({ ...f, pctOk: pctOk(f) }));
+    wsD.addRow({ ...this.datosTotal, clave: 'TOTAL', pctOk: pctOk(this.datosTotal) }).font = { bold: true };
+    cab(wsD);
     const ws3 = wb.addWorksheet('Detalle');
     ws3.columns = [
       { header: 'Fecha', key: 'fecha', width: 12 }, { header: 'Hora', key: 'hora', width: 8 },
@@ -304,7 +360,8 @@ export class EmbudoMarketPlaceComponent implements OnInit {
       { header: 'Monto venta', key: 'monto_venta', width: 13, style: { numFmt: '#,##0.00' } },
       { header: 'Productos venta', key: 'productos_venta', width: 40 }, { header: 'Vendedor', key: 'vendedor_venta', width: 30 },
     ] as any;
-    this.detalle.forEach(r => ws3.addRow({ ...r, presupuesto: this.presupuestoTexto(r), venta: this.ventaTexto(r) }));
+    this.detalle.forEach(r => ws3.addRow({ ...r, dni: this.dniTexto(r), celular_gestionado: this.celTexto(r),
+      presupuesto: this.presupuestoTexto(r), venta: this.ventaTexto(r) }));
     cab(ws3);
     const buf = await wb.xlsx.writeBuffer();
     FileSaver.saveAs(new Blob([buf]), `Embudo_MarketPlace_${this.iso(this.desde)}_${this.iso(this.hasta)}.xlsx`);
