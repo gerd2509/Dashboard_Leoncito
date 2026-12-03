@@ -28,11 +28,12 @@
         <div class="cd-card-head">
           <mat-icon>assignment</mat-icon> Plantilla de cierre
           <span class="sp"></span>
-          <button mat-stroked-button type="button" (click)="recalcular()" title="Vuelve a poner los números que calcula el sistema">
-            <mat-icon>auto_fix_high</mat-icon> Usar datos del sistema
+          <button mat-stroked-button type="button" (click)="actualizarSistema()" title="Vuelve a traer los números del sistema (por si entraron registros o ventas nuevas)">
+            <mat-icon>sync</mat-icon> Actualizar datos del sistema
           </button>
         </div>
-        <p class="cd-ayuda">Los números vienen <b>pre-llenados desde el sistema</b> (Kommo, Market Place y ventas). Revísalos, corrige si hace falta y completa los <b>clientes HOT</b>.</p>
+        <p class="cd-ayuda">Los números con 🔒 vienen <b>directo del sistema</b> (Kommo, Market Place y ventas) y <b>no se pueden editar</b>.
+          Tú completas los <b>clientes HOT</b> y, si quieres, quiénes son y las observaciones.</p>
 
         <div class="grupo">
           <div class="grupo-tit">🛒 Market Place <span class="total">Total MKP: <b>{{ totalMkp }}</b></span></div>
@@ -190,19 +191,19 @@
 
 <!-- Campo numérico con "valor del sistema" -->
 <ng-template #campo let-c="c">
-  <label class="fila" [class.manual]="c.manual" [class.vacio]="f[c.k] === null || f[c.k] === undefined">
+  <label class="fila" [class.manual]="c.manual" [class.sistema]="!c.manual" [class.vacio]="c.manual && (f[c.k] === null || f[c.k] === undefined)">
     <span class="lbl">{{ c.label }}<small>{{ c.ayuda }}</small></span>
-    <span class="inp">
+    <span class="inp" *ngIf="c.manual">
+      <input type="number" min="0" [(ngModel)]="f[c.k]" placeholder="Ingresa">
+    </span>
+    <span class="inp fijo" *ngIf="!c.manual" title="Dato del sistema: no se puede editar">
       <span class="pre" *ngIf="c.soles">S/</span>
-      <input type="number" min="0" [(ngModel)]="f[c.k]" [placeholder]="c.manual ? 'Ingresa' : '0'">
+      <span class="val">{{ (f[c.k] ?? 0) | number:'1.0-0' }}</span>
     </span>
-    <span class="sis" *ngIf="!c.manual">
-      <ng-container *ngIf="difiere(c.k); else igual">
-        <button type="button" (click)="restaurar(c.k); $event.preventDefault()" title="Volver al valor del sistema">Sistema: {{ c.soles ? 'S/ ' : '' }}{{ sug[c.k] | number:'1.0-0' }} ↺</button>
-      </ng-container>
-      <ng-template #igual><span class="ok">✓ sistema</span></ng-template>
+    <span class="sis">
+      <span class="ok" *ngIf="!c.manual">🔒 del sistema</span>
+      <span class="man" *ngIf="c.manual">✍️ lo llenas tú</span>
     </span>
-    <span class="sis" *ngIf="c.manual"><span class="man">manual</span></span>
   </label>
 </ng-template>
 

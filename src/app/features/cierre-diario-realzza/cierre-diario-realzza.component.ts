@@ -122,23 +122,35 @@ export class CierreDiarioRealzzaComponent implements OnInit {
       ]);
       this.sugerido = sug || {};
       this.guardado = guardados?.[0] || null;
+      // Los datos del SISTEMA siempre se toman del cálculo actual (no se editan);
+      // de lo guardado solo se conservan los campos manuales (HOT, detalle, observaciones).
       this.form = this.guardado
-        ? { ...this.vacio(), ...this.guardado }
-        : { ...this.vacio(), ...this.sugerido, fecha: f, tienda: this.tienda, clientes_hot: null };
+        ? { ...this.vacio(), ...this.guardado, ...this.soloSistema(this.sugerido) }
+        : { ...this.vacio(), ...this.soloSistema(this.sugerido), fecha: f, tienda: this.tienda, clientes_hot: null };
       this.form.fecha = f; this.form.tienda = this.tienda;
     } catch (e: any) {
       this.aviso(e?.error?.message || 'No se pudo cargar el cierre del día.', 'error');
     } finally { this.cargando = false; }
   }
 
-  /** Vuelve a poner los valores del sistema (menos los manuales). */
-  recalcular(): void {
-    for (const c of this.campos) if (!c.manual) (this.form as any)[c.k] = (this.sugerido as any)[c.k] ?? null;
+  /** Solo los campos que calcula el sistema (todo lo que no es manual). */
+  private soloSistema(v: Partial<ValoresCierre>): Partial<ValoresCierre> {
+    const o: any = {};
+    for (const c of this.campos) if (!c.manual) o[c.k] = (v as any)?.[c.k] ?? 0;
+    return o;
   }
-  restaurar(k: CampoNum): void { (this.form as any)[k] = (this.sugerido as any)[k] ?? null; }
-  difiere(k: CampoNum): boolean {
-    const s = (this.sugerido as any)[k]; const v = (this.form as any)[k];
-    return s !== undefined && s !== null && v !== null && v !== undefined && Number(s) !== Number(v);
+  esSistema(k: CampoNum): boolean { return !this.campos.find(c => c.k === k)?.manual; }
+
+  /** Vuelve a traer del sistema los números del día (no toca los campos manuales). */
+  async actualizarSistema(): Promise<void> {
+    if (!this.fecha) return;
+    this.cargando = true;
+    try {
+      this.sugerido = (await lastValueFrom(this.srv.sugerido(this.iso(this.fecha), this.tienda))) || {};
+      Object.assign(this.form, this.soloSistema(this.sugerido));
+      this.aviso('Datos del sistema actualizados.');
+    } catch { this.aviso('No se pudo actualizar los datos del sistema.', 'error'); }
+    finally { this.cargando = false; }
   }
 
   get totalMkp(): number { return (Number(this.form.mkp_presupuesto) || 0) + (Number(this.form.mkp_organico) || 0); }
