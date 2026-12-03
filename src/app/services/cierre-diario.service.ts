@@ -35,6 +35,8 @@ export interface CorteCronograma {
   id: string;
   hora: string;             // 'HH:MM' (24 h) en que salta el recordatorio
   etiqueta: string;         // texto de la hora tal cual en el cronograma
+  horaLima?: string;        // si Lima tiene otra hora para este corte
+  etiquetaLima?: string;
   titulo: string;
   items: string[];
   objetivo: string;
@@ -44,10 +46,11 @@ export interface CorteCronograma {
 /** Cronograma diario de reportes de gestión, ventas y cierre (por horas) — Realzza. */
 export const CRONOGRAMA_REALZZA: CorteCronograma[] = [
   { orden: 1, id: 'apertura', hora: '09:00', etiqueta: 'Apertura de tienda', titulo: 'Apertura de tienda',
-    items: ['Gestión de Kommo (cantidad de chats/leads pendientes por responder)'],
+    items: ['Foto de apertura de tienda', 'Enviar CAP de tienda', 'Reunión con el equipo / Inventario',
+      'Gestión de Kommo (cantidad de chats/leads pendientes por responder)'],
     objetivo: 'Medir la carga inicial de mensajes sin responder al abrir el turno.' },
-  { orden: 2, id: 'h11', hora: '11:00', etiqueta: '11:00 a. m.', titulo: 'Video de exhibición',
-    items: ['Video de exhibición de la tienda respectiva'],
+  { orden: 2, id: 'h11', hora: '11:00', etiqueta: '11:00 a. m.', horaLima: '11:30', etiquetaLima: '11:30 a. m.', titulo: 'Video de exhibición',
+    items: ['Video de exhibición de la tienda respectiva (Chiclayo y Piura 11:00 a. m. · Lima 11:30 a. m.)'],
     objetivo: 'Verificar orden, limpieza, presentación de productos/motos y exhibición activa en tienda.' },
   { orden: 3, id: 'h12', hora: '12:00', etiqueta: '12:00 p. m.', titulo: 'Primer corte operativo',
     items: ['Gestión de Kommo', 'Avance de registro de llamadas', 'Avance de registro de Marketplace',
@@ -66,7 +69,8 @@ export const CRONOGRAMA_REALZZA: CorteCronograma[] = [
       'Avance de registro de Kommo', 'Avance de ventas respectivo'],
     objetivo: 'Último corte operativo de gestión de canales, registros y avance de ventas.' },
   { orden: 7, id: 'h20', hora: '20:00', etiqueta: '8:00 p. m. (Cierre del día)', titulo: 'Plantilla de cierre', cierre: true,
-    items: ['Envío obligatorio de la PLANTILLA DE CIERRE: N° total de MKP (presupuesto + orgánico), N° de Kommos del día, N° de interesados, clientes HOT, cierre del día, avance de unidades del mes y ticket promedio del mes'],
+    items: ['Foto de salida de cierre de tienda', 'Cierre de las ventas del día',
+      'Plantilla de Cierre completa (MKP total/presup./orgánico, Kommos, interesados, clientes HOT, cierre del día, avance de unidades y ticket promedio)'],
     objetivo: 'Consolidado diario oficial de resultados de prospección, leads calientes y ventas del mes.' },
 ];
 

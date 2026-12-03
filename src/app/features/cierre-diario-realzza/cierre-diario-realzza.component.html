@@ -176,7 +176,7 @@
 
       <div class="crono">
         <div class="crono-fila" *ngFor="let c of cronograma" [class.cierre]="c.cierre">
-          <div class="crono-hora"><span class="num">{{ c.orden }}</span><b>{{ c.etiqueta }}</b><small>{{ c.items.length }} {{ c.items.length === 1 ? 'reporte' : 'reportes' }}</small></div>
+          <div class="crono-hora"><span class="num">{{ c.orden }}</span><b>{{ c.etiqueta }}</b><small *ngIf="c.etiquetaLima" class="lima">Lima: {{ c.etiquetaLima }}</small><small>{{ c.items.length }} {{ c.items.length === 1 ? 'reporte' : 'reportes' }}</small></div>
           <div class="crono-items">
             <ul><li *ngFor="let it of c.items">{{ it }}</li></ul>
           </div>

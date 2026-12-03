@@ -113,3 +113,4 @@
 .suscritos table { width: 100%; border-collapse: collapse; margin-top: 6px; }
 .suscritos th, .suscritos td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #EEF1F6; }
 .suscritos th { background: #EEF1F6; font-size: 12px; }
+.crono-hora small.lima { color: #8A5A00; font-weight: 700; }

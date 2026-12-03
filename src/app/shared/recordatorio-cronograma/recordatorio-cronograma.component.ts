@@ -73,7 +73,7 @@ type EstadoCorte = 'hecho' | 'actual' | 'atrasado' | 'pendiente';
               <li class="rc-corte" [ngClass]="estado(c)">
                 <div class="rc-hora">
                   <span class="rc-punto">{{ estado(c) === 'hecho' ? '✓' : c.orden }}</span>
-                  <b>{{ c.etiqueta }}</b>
+                  <b>{{ etiquetaDe(c) }}</b>
                   <span class="rc-chip">{{ textoEstado(c) }}</span>
                 </div>
                 <div class="rc-cuerpo">
@@ -109,7 +109,7 @@ type EstadoCorte = 'hecho' | 'actual' | 'atrasado' | 'pendiente';
         <section class="rc-card" role="alertdialog" aria-modal="true" aria-labelledby="rc-av-tit">
           <header class="rc-cab">
             <div>
-              <span class="rc-de">⏰ Es hora de enviar · {{ c.etiqueta }}</span>
+              <span class="rc-de">⏰ Es hora de enviar · {{ etiquetaDe(c) }}</span>
               <h2 id="rc-av-tit">{{ c.titulo }}</h2>
             </div>
           </header>
@@ -312,8 +312,8 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
     if (this.aviso || this.panel) return;
     const m = this.minAhora;
     // El corte vigente = el último cuya hora ya pasó (y no han pasado más de 60 min).
-    const vigente = [...this.cortes].reverse().find(c => this.min(c.hora) <= m);
-    if (!vigente || m - this.min(vigente.hora) > 60) return;
+    const vigente = [...this.cortes].reverse().find(c => this.min(this.horaDe(c)) <= m);
+    if (!vigente || m - this.min(this.horaDe(vigente)) > 60) return;
     if (this.completo(vigente)) return;
     const pos = this.estadoDia.posponer?.[vigente.id];
     if (this.estadoDia.avisados.includes(vigente.id) && !(pos && Date.now() >= pos)) return;
@@ -329,14 +329,22 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
     if (this.completo(c)) return 'hecho';
     const m = this.minAhora; const i = this.cortes.indexOf(c);
     const sig = this.cortes[i + 1];
-    if (m >= this.min(c.hora) && (!sig || m < this.min(sig.hora))) return 'actual';
-    if (m >= this.min(c.hora)) return 'atrasado';
+    if (m >= this.min(this.horaDe(c)) && (!sig || m < this.min(this.horaDe(sig)))) return 'actual';
+    if (m >= this.min(this.horaDe(c))) return 'atrasado';
     return 'pendiente';
   }
   textoEstado(c: CorteCronograma): string {
     return { hecho: 'Enviado', actual: 'Ahora', atrasado: 'Pendiente', pendiente: 'Más tarde' }[this.estado(c)];
   }
-  get proximo(): CorteCronograma | undefined { return this.cortes.find(c => this.min(c.hora) > this.minAhora); }
+  get proximo(): CorteCronograma | undefined { return this.cortes.find(c => this.min(this.horaDe(c)) > this.minAhora); }
+
+  /** ¿Las tiendas del usuario son SOLO Lima? (ahí algunos cortes tienen otra hora). */
+  private get soloLima(): boolean {
+    const sedes = this.auth.sedesUsuario().map(x => (x || '').toString().toLowerCase()).filter(x => x.includes('realzza'));
+    return sedes.length > 0 && sedes.every(x => x.includes('lima'));
+  }
+  horaDe(c: CorteCronograma): string { return this.soloLima && c.horaLima ? c.horaLima : c.hora; }
+  etiquetaDe(c: CorteCronograma): string { return this.soloLima && c.etiquetaLima ? c.etiquetaLima : c.etiqueta; }
   get pendientesAtrasados(): number { return this.cortes.filter(c => ['actual', 'atrasado'].includes(this.estado(c))).length; }
   get fechaLarga(): string { return this.ahora.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' }); }
 
@@ -378,7 +386,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
     try {
       // Con push activo el aviso ya lo manda el servidor: no duplicar.
       if (this.estadoPush === 'activo' || !this.puedeNotificar || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
-      const n = new Notification(`⏰ ${c.etiqueta} — ${c.titulo}`, { body: c.items.join(' · '), tag: 'crono-' + c.id });
+      const n = new Notification(`⏰ ${this.etiquetaDe(c)} — ${c.titulo}`, { body: c.items.join(' · '), tag: 'crono-' + c.id });
       n.onclick = () => { window.focus(); n.close(); };
     } catch { /* sin notificaciones */ }
   }
