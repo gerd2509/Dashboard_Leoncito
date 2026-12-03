@@ -12,9 +12,10 @@ import { TIENDAS_REALZZA, esGestorTiendaRealzza, tiendaFijaRealzza } from '../..
 
 /** Una gestión (Realzza o KOMMO) que el supervisor puede seleccionar para controlar. */
 interface GestionRapida {
-  key: string;           // clave única para el grid: dni|asesor
+  key: string;           // clave única para el grid: dni|asesor (sin DNI: cel:<celular>|asesor)
   asesor: string;
   dni: string;
+  dniVer: string;        // lo que se muestra en la grilla ('SIN DNI' si el lead no dio DNI)
   celular: string;
   tipoBase: string;      // Realzza: 'TIPO DE BASE' de la fila · KOMMO: fijo 'KOMMO'
   estadoAsesor: string;  // estado que registró el asesor (referencia)
@@ -159,7 +160,11 @@ export class RegistroSupervisorComponent implements OnInit {
     const asesor = (g['ASESOR REALZZA'] || '').toString().trim();
     if (!asesor) return null;
     const dni = this.soloDig(esKommoFuente ? g['DNI CLIENTE REALZZA'] : g['DNI CLIENTE']);
-    if (!dni) return null;
+    const celular = this.soloDig(esKommoFuente ? g['CELULAR GESTIONADO REALZZA'] : g['CELULAR GESTIONADO']);
+    // Gestión Realzza exige DNI. En Kommo / Market Place el lead muchas veces NO da DNI
+    // (se registra 00000000): esas se identifican por el celular (o el nombre).
+    const cliente = esKommoFuente ? (g['NOMBRE CLIENTE'] || '').toString().trim() : '';
+    if (!dni && (!esKommoFuente || (!celular && !cliente))) return null;
     let fuente: GestionRapida['fuente'] = 'REALZZA';
     if (esKommoFuente) {
       const esMarketPlace = ['SI', 'SÍ'].includes((g['MARKET PLACE R'] || '').toString().trim().toUpperCase());
@@ -170,14 +175,15 @@ export class RegistroSupervisorComponent implements OnInit {
       fuente = this.mpSubtipo === 'MARKET PLACE GESTION' ? 'MARKET PLACE' : 'KOMMO';
     }
     return {
-      key: `${dni}|${this.norm(asesor)}`,
+      key: `${this.identidad(dni, celular, cliente)}|${this.norm(asesor)}`,
       asesor,
       dni,
-      celular: this.soloDig(esKommoFuente ? g['CELULAR GESTIONADO REALZZA'] : g['CELULAR GESTIONADO']),
+      dniVer: dni || 'SIN DNI',
+      celular,
       tipoBase: esKommoFuente ? fuente : ((g['TIPO DE BASE'] || '').toString().trim()),
       estadoAsesor: ((esKommoFuente ? g['ESTADO DE GESTIÓN REALZZA'] : g['ESTADO DE GESTIÓN']) || '').toString().trim(),
       hora: this.horaDe(g['Marca temporal']),
-      cliente: esKommoFuente ? (g['NOMBRE CLIENTE'] || '').toString().trim() : '',
+      cliente,
       fuente,
       controlada: false,
     };
@@ -192,14 +198,14 @@ export class RegistroSupervisorComponent implements OnInit {
 
   private armarLista(ges: any[], ctrl: any[], esKommo: boolean): void {
     const controladas = new Set(
-      (ctrl || []).map(c => `${this.soloDig(c.dni_cliente)}|${this.norm(c.asesor)}`)
+      (ctrl || []).map(c => `${this.identidad(this.soloDig(c.dni_cliente), this.soloDig(c.celular), c.cliente)}|${this.norm(c.asesor)}`)
     );
     const vistos = new Set<string>();
     const rows: GestionRapida[] = [];
     (ges || []).forEach(g => {
       const r = this.normalizarGestion(g, esKommo);
       if (!r) return;
-      const clave = `${r.dni}|${this.norm(r.asesor)}`;
+      const clave = r.key;
       if (vistos.has(clave)) return;       // 1 control por cliente+asesor/día
       vistos.add(clave);
       r.controlada = controladas.has(clave);
@@ -251,6 +257,12 @@ export class RegistroSupervisorComponent implements OnInit {
     this.seleccionar(pend[Math.floor(Math.random() * pend.length)]);
   }
 
+  /** Identifica al cliente: DNI; si no dio DNI, el celular; si tampoco, el nombre. */
+  private identidad(dni: string, celular: string, cliente: any): string {
+    if (dni) return dni;
+    if (celular) return `cel:${celular}`;
+    return `cli:${this.norm(cliente)}`;
+  }
   private soloDig(v: any): string { return (v ?? '').toString().replace(/\D/g, '').replace(/^0+/, ''); }
   private norm(v: any): string { return (v ?? '').toString().trim().toUpperCase(); }
   private horaDe(marca: any): string {
@@ -455,7 +467,7 @@ export class RegistroSupervisorComponent implements OnInit {
       // Marca la gestión recién controlada y salta a la siguiente pendiente.
       if (this.seleccion) {
         const sel = this.seleccion;
-        const row = this.gestionesRapidas.find(r => r.dni === sel.dni && this.norm(r.asesor) === this.norm(sel.asesor));
+        const row = this.gestionesRapidas.find(r => r.key === sel.key);
         if (row) row.controlada = true;
       }
       this.aplicarFiltro();

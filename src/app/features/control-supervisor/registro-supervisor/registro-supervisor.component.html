@@ -73,7 +73,7 @@
         <dxo-paging [enabled]="false"></dxo-paging>
         <dxo-search-panel [visible]="true" [width]="220" placeholder="Buscar DNI / asesor…"></dxo-search-panel>
         <dxi-column dataField="asesor" caption="Asesor" [width]="180"></dxi-column>
-        <dxi-column dataField="dni" caption="DNI" [width]="100"></dxi-column>
+        <dxi-column dataField="dniVer" caption="DNI" [width]="100"></dxi-column>
         <dxi-column dataField="celular" caption="Celular" [width]="100"></dxi-column>
         <dxi-column dataField="cliente" caption="Cliente" [width]="160" [visible]="tipo === 'MARKET_PLACE'"></dxi-column>
         <dxi-column dataField="tipoBase" caption="Tipo base" [width]="110"></dxi-column>
@@ -91,7 +91,7 @@
           <mat-icon>person</mat-icon>
           <div>
             <b>{{ seleccion.asesor }}</b>
-            <span>DNI {{ seleccion.dni }}<ng-container *ngIf="seleccion.celular"> · Cel {{ seleccion.celular }}</ng-container> · {{ seleccion.tipoBase }}</span>
+            <span>DNI {{ seleccion.dniVer }}<ng-container *ngIf="seleccion.celular"> · Cel {{ seleccion.celular }}</ng-container> · {{ seleccion.tipoBase }}</span>
           </div>
         </div>
         <!-- Gestión Realzza: ¿contestó? -->
