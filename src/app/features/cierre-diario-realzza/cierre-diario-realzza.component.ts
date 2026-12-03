@@ -66,14 +66,15 @@ export class CierreDiarioRealzzaComponent implements OnInit {
   seleccionado: CierreDiario | null = null;
 
   /** Campos editables con su etiqueta (el orden es el de la plantilla). */
-  readonly campos: { k: CampoNum; label: string; ayuda: string; soles?: boolean; manual?: boolean }[] = [
+  // manual = lo llena la jefatura; prellenado = editable pero arranca con el valor del sistema.
+  readonly campos: { k: CampoNum; label: string; ayuda: string; soles?: boolean; manual?: boolean; prellenado?: boolean }[] = [
     { k: 'mkp_presupuesto', label: 'MKP con presupuesto', ayuda: 'Registros Market Place con presupuesto del día' },
     { k: 'mkp_organico', label: 'MKP orgánico', ayuda: 'Registros Market Place sin presupuesto del día' },
     { k: 'kommos_dia', label: 'N° de Kommos del día', ayuda: 'Gestiones Kommo (sin Market Place) del día' },
     { k: 'interesados_dia', label: 'N° de interesados del día', ayuda: 'Kommo + Market Place con resultado INTERESADO' },
     { k: 'clientes_hot', label: 'Clientes HOT del día', ayuda: 'Lo llena la jefatura: clientes listos para cerrar', manual: true },
-    { k: 'ventas_dia', label: 'Cierre del día (ventas)', ayuda: 'Ventas válidas del día en la tienda' },
-    { k: 'monto_dia', label: 'Cierre del día (S/)', ayuda: 'Monto vendido en el día', soles: true },
+    { k: 'ventas_dia', label: 'Cierre del día (ventas)', ayuda: 'Viene del sistema; corrígelo si hace falta', manual: true, prellenado: true },
+    { k: 'monto_dia', label: 'Cierre del día (S/)', ayuda: 'Viene del sistema; corrígelo si hace falta', soles: true, manual: true, prellenado: true },
     { k: 'unidades_mes', label: 'Avance de unidades del mes', ayuda: 'Ventas válidas del 1 del mes a la fecha' },
     { k: 'monto_mes', label: 'Monto del mes (S/)', ayuda: 'Monto vendido del 1 del mes a la fecha', soles: true },
   ];
@@ -126,7 +127,7 @@ export class CierreDiarioRealzzaComponent implements OnInit {
       // de lo guardado solo se conservan los campos manuales (HOT, detalle, observaciones).
       this.form = this.guardado
         ? { ...this.vacio(), ...this.guardado, ...this.soloSistema(this.sugerido) }
-        : { ...this.vacio(), ...this.soloSistema(this.sugerido), fecha: f, tienda: this.tienda, clientes_hot: null };
+        : { ...this.vacio(), ...this.soloSistema(this.sugerido), ...this.prellenados(this.sugerido), fecha: f, tienda: this.tienda, clientes_hot: null };
       this.form.fecha = f; this.form.tienda = this.tienda;
     } catch (e: any) {
       this.aviso(e?.error?.message || 'No se pudo cargar el cierre del día.', 'error');
@@ -138,6 +139,17 @@ export class CierreDiarioRealzzaComponent implements OnInit {
     const o: any = {};
     for (const c of this.campos) if (!c.manual) o[c.k] = (v as any)?.[c.k] ?? 0;
     return o;
+  }
+  /** Valores iniciales (del sistema) de los campos editables pre-llenados. */
+  private prellenados(v: Partial<ValoresCierre>): Partial<ValoresCierre> {
+    const o: any = {};
+    for (const c of this.campos) if (c.prellenado) o[c.k] = (v as any)?.[c.k] ?? 0;
+    return o;
+  }
+  /** ¿El valor editado es distinto al que calcula el sistema? */
+  difiereDelSistema(k: CampoNum): boolean {
+    const s = (this.sugerido as any)?.[k]; const v = (this.form as any)[k];
+    return s != null && v != null && (v as any) !== '' && Number(s) !== Number(v);
   }
   esSistema(k: CampoNum): boolean { return !this.campos.find(c => c.k === k)?.manual; }
 

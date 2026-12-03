@@ -33,7 +33,7 @@
           </button>
         </div>
         <p class="cd-ayuda">Los números con 🔒 vienen <b>directo del sistema</b> (Kommo, Market Place y ventas) y <b>no se pueden editar</b>.
-          Tú completas los <b>clientes HOT</b> y, si quieres, quiénes son y las observaciones.</p>
+          Tú completas los <b>clientes HOT</b> y puedes corregir el <b>cierre del día</b> (ventas y S/), que viene pre-llenado; además, quiénes son los HOT y las observaciones.</p>
 
         <div class="grupo">
           <div class="grupo-tit">🛒 Market Place <span class="total">Total MKP: <b>{{ totalMkp }}</b></span></div>
@@ -194,6 +194,7 @@
   <label class="fila" [class.manual]="c.manual" [class.sistema]="!c.manual" [class.vacio]="c.manual && (f[c.k] === null || f[c.k] === undefined)">
     <span class="lbl">{{ c.label }}<small>{{ c.ayuda }}</small></span>
     <span class="inp" *ngIf="c.manual">
+      <span class="pre" *ngIf="c.soles">S/</span>
       <input type="number" min="0" [(ngModel)]="f[c.k]" placeholder="Ingresa">
     </span>
     <span class="inp fijo" *ngIf="!c.manual" title="Dato del sistema: no se puede editar">
@@ -202,7 +203,8 @@
     </span>
     <span class="sis">
       <span class="ok" *ngIf="!c.manual">🔒 del sistema</span>
-      <span class="man" *ngIf="c.manual">✍️ lo llenas tú</span>
+      <span class="man" *ngIf="c.manual && !c.prellenado">✍️ lo llenas tú</span>
+      <span class="man" *ngIf="c.prellenado">✏️ editable<br><small class="sis-val" [class.cambio]="difiereDelSistema(c.k)">sistema: {{ c.soles ? 'S/ ' : '' }}{{ (sug[c.k] ?? 0) | number:'1.0-0' }}</small></span>
     </span>
   </label>
 </ng-template>

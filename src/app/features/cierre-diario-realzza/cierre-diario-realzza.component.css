@@ -118,3 +118,5 @@
 /* Datos del sistema: solo lectura */
 .fila .inp.fijo { background: #EEF1F6; border-color: #E3E9F2; border-style: dashed; justify-content: flex-end; cursor: not-allowed; min-height: 40px; }
 .fila .inp.fijo .val { font-size: 18px; font-weight: 800; color: #47536B; padding: 7px 0; }
+.fila .sis .sis-val { color: #7A8597; font-weight: 600; }
+.fila .sis .sis-val.cambio { color: #B3261E; }
