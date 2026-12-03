@@ -167,8 +167,11 @@ export class RegistroKommoComponent implements OnInit {
   // (para no mostrar el form todo rojo al abrirlo vacío).
   intento = false;
   get invAsesor(): boolean { return !this.f.asesor; }
-  get invDni(): boolean { return !/^\d{8}$/.test(this.f.dni_cliente || ''); }
-  get invCelular(): boolean { return !!this.f.celular_gestionado && !/^\d{9}$/.test(this.f.celular_gestionado); }
+  // DNI o celular: basta con uno de los dos (en Kommo / Market Place el cliente muchas
+  // veces no da DNI). Si se llena, debe tener el formato correcto.
+  get sinIdentificacion(): boolean { return !this.f.dni_cliente && !this.f.celular_gestionado; }
+  get invDni(): boolean { return this.sinIdentificacion || (!!this.f.dni_cliente && !/^\d{8}$/.test(this.f.dni_cliente)); }
+  get invCelular(): boolean { return this.sinIdentificacion || (!!this.f.celular_gestionado && !/^\d{9}$/.test(this.f.celular_gestionado)); }
   get invEstado(): boolean { return !this.f.estado_gestion; }
   get invResultado(): boolean { return this.esContacto && !this.f.resultado_gestion; }
   get invNoContacto(): boolean { return this.esNoContacto && !this.f.motivo_no_contacto; }
@@ -176,8 +179,11 @@ export class RegistroKommoComponent implements OnInit {
   private get errores(): string[] {
     const e: string[] = [];
     if (this.invAsesor) e.push('Selecciona el asesor.');
-    if (this.invDni) e.push('El DNI debe tener 8 dígitos.');
-    if (this.invCelular) e.push('El celular debe tener 9 dígitos.');
+    if (this.sinIdentificacion) e.push('Ingresa el DNI o el celular del cliente (al menos uno).');
+    else {
+      if (this.invDni) e.push('El DNI debe tener 8 dígitos.');
+      if (this.invCelular) e.push('El celular debe tener 9 dígitos.');
+    }
     if (this.invEstado) e.push('Selecciona el estado de gestión.');
     if (this.invResultado) e.push('Selecciona el resultado de gestión.');
     if (this.invNoContacto) e.push('Indica el motivo de no contacto.');

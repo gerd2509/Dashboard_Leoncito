@@ -56,3 +56,5 @@
   .rk-grid { grid-template-columns: 1fr; }
   .rk-field.rk-2, .rk-field.rk-3 { grid-column: span 1; }
 }
+
+.rk-opc { font-weight: 500; color: #7A8597; font-size: 11px; }

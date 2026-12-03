@@ -28,6 +28,9 @@ import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading
   styleUrl: './gestion-kommo.component.css',
 })
 export class GestionKommoComponent implements OnInit {
+  /** Vacío o puros ceros (00000000) = el cliente no dio el dato. */
+  readonly txtDni = (c: any) => (/[1-9]/.test(String(c.value ?? '')) ? c.valueText : 'SIN DNI');
+  readonly txtCel = (c: any) => (/[1-9]/.test(String(c.value ?? '')) ? c.valueText : 'SIN CELULAR');
   private auth = inject(AuthService);
   private srv = inject(GestionKommoService);
   private excelService = inject(ExcelExportService);

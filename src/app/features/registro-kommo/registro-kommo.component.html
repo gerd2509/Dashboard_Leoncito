@@ -38,16 +38,16 @@
         </div>
 
         <div class="rk-field">
-          <label>DNI cliente *</label>
+          <label>DNI cliente <small class="rk-opc">(DNI o celular, al menos uno)</small></label>
           <dx-text-box [(value)]="f.dni_cliente" (onValueChanged)="soloNumeros('dni_cliente', 8)" mode="tel"
             [maxLength]="8" [isValid]="!(intento && invDni)"
-            validationError="El DNI debe tener 8 dígitos" stylingMode="outlined"></dx-text-box>
+            validationError="DNI de 8 dígitos (o ingresa el celular)" stylingMode="outlined"></dx-text-box>
         </div>
         <div class="rk-field">
-          <label>Celular gestionado</label>
+          <label>Celular gestionado <small class="rk-opc">(DNI o celular)</small></label>
           <dx-text-box [(value)]="f.celular_gestionado" (onValueChanged)="soloNumeros('celular_gestionado', 9)" mode="tel"
             [maxLength]="9" [isValid]="!(intento && invCelular)"
-            validationError="El celular debe tener 9 dígitos" stylingMode="outlined"></dx-text-box>
+            validationError="Celular de 9 dígitos (o ingresa el DNI)" stylingMode="outlined"></dx-text-box>
         </div>
         <div class="rk-field rk-2">
           <label>Nombre cliente</label>

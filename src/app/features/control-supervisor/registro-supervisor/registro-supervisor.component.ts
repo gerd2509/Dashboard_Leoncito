@@ -17,6 +17,7 @@ interface GestionRapida {
   dni: string;
   dniVer: string;        // lo que se muestra en la grilla ('SIN DNI' si el lead no dio DNI)
   celular: string;
+  celVer: string;        // 'SIN CELULAR' si no hay celular
   tipoBase: string;      // Realzza: 'TIPO DE BASE' de la fila · KOMMO: fijo 'KOMMO'
   estadoAsesor: string;  // estado que registró el asesor (referencia)
   hora: string;          // HH:mm de la gestión
@@ -161,10 +162,11 @@ export class RegistroSupervisorComponent implements OnInit {
     if (!asesor) return null;
     const dni = this.soloDig(esKommoFuente ? g['DNI CLIENTE REALZZA'] : g['DNI CLIENTE']);
     const celular = this.soloDig(esKommoFuente ? g['CELULAR GESTIONADO REALZZA'] : g['CELULAR GESTIONADO']);
-    // Gestión Realzza exige DNI. En Kommo / Market Place el lead muchas veces NO da DNI
-    // (se registra 00000000): esas se identifican por el celular (o el nombre).
+    // Gestión Realzza exige DNI. En Kommo / Market Place el cliente puede venir con DNI,
+    // con celular o con ambos (sin DNI se identifica por el celular). Las de Kommo sin
+    // ninguno de los dos igual se listan, pero no se pueden controlar (guardar bloqueado).
+    if (!esKommoFuente && !dni) return null;
     const cliente = esKommoFuente ? (g['NOMBRE CLIENTE'] || '').toString().trim() : '';
-    if (!dni && (!esKommoFuente || (!celular && !cliente))) return null;
     let fuente: GestionRapida['fuente'] = 'REALZZA';
     if (esKommoFuente) {
       const esMarketPlace = ['SI', 'SÍ'].includes((g['MARKET PLACE R'] || '').toString().trim().toUpperCase());
@@ -175,11 +177,12 @@ export class RegistroSupervisorComponent implements OnInit {
       fuente = this.mpSubtipo === 'MARKET PLACE GESTION' ? 'MARKET PLACE' : 'KOMMO';
     }
     return {
-      key: `${this.identidad(dni, celular, cliente)}|${this.norm(asesor)}`,
+      key: `${this.identidad(dni, celular, cliente || this.horaDe(g['Marca temporal']))}|${this.norm(asesor)}`,
       asesor,
       dni,
       dniVer: dni || 'SIN DNI',
       celular,
+      celVer: celular || 'SIN CELULAR',
       tipoBase: esKommoFuente ? fuente : ((g['TIPO DE BASE'] || '').toString().trim()),
       estadoAsesor: ((esKommoFuente ? g['ESTADO DE GESTIÓN REALZZA'] : g['ESTADO DE GESTIÓN']) || '').toString().trim(),
       hora: this.horaDe(g['Marca temporal']),
@@ -359,6 +362,7 @@ export class RegistroSupervisorComponent implements OnInit {
     // Modo selección rápida: basta con elegir una gestión + el control correspondiente.
     if (this.usandoRapido) {
       if (!this.seleccion) e.push('Selecciona una gestión de la lista.');
+      else if (!this.seleccion.dni && !this.seleccion.celular) e.push('Esta gestión no tiene DNI ni celular: no se puede controlar.');
       if (this.tipo === 'GESTION') {
         if (!this.g.estado_gestion) e.push('Marca si contestó (Contacto / No contacto).');
       } else {
