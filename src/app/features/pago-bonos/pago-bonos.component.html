@@ -49,7 +49,7 @@
               <th class="pb-th-asesor">ASESOR</th>
               <th>VENTA</th>
               <th class="pb-th-otrasede" *ngIf="sec.canal !== 'CALL'">VENTA OTRA SEDE</th>
-              <th>VENTA NETA</th>
+              <th [title]="sec.canal === 'CALL' ? '' : 'Venta propia + venta en otra sede: es la base de la comisión del asesor'">{{ sec.canal === 'CALL' ? 'VENTA NETA' : 'VENTA COMISIONABLE' }}</th>
               <th>BONO COMISIÓN</th>
               <th class="pb-th-manuales">OTROS BONOS</th>
               <th>TOTAL A PAGAR</th>
@@ -94,10 +94,10 @@
           </tbody>
           <tfoot>
             <tr class="pb-fila-total">
-              <td class="pb-td-asesor">TOTAL</td>
-              <td class="pb-num">S/ {{ sec.totalVentaPropia | number }}</td>
-              <td class="pb-td-otrasede" *ngIf="sec.canal !== 'CALL'">S/ {{ sec.totalOtrasSedes | number }}</td>
-              <td class="pb-num">S/ {{ sec.totalNeto | number }}</td>
+              <td class="pb-td-asesor">{{ sec.cierreTienda !== undefined ? 'CIERRE TIENDA' : 'TOTAL' }}</td>
+              <td class="pb-num" [title]="sec.cierreTienda !== undefined ? 'Todo lo vendido en esta tienda (igual que Ventas Realzza)' : ''">S/ {{ (sec.cierreTienda ?? sec.totalVentaPropia) | number }}</td>
+              <td class="pb-td-otrasede" *ngIf="sec.canal !== 'CALL'" title="Solo afecta la comisión de cada asesor, no el cierre de la tienda"><small>solo comisión</small></td>
+              <td class="pb-num" [title]="sec.cierreTienda !== undefined ? 'Suma de la venta comisionable de los asesores de esta tienda' : ''">S/ {{ sec.totalNeto | number }}</td>
               <td class="pb-num pb-bono-calc">S/ {{ sec.totalCalculado | number }}</td>
               <td class="pb-td-manuales-total">S/ {{ sec.totalManual | number }}</td>
               <td class="pb-num pb-total-fila">S/ {{ sec.totalPagar | number }}</td>

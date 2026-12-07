@@ -44,6 +44,10 @@ interface SeccionBono {
   filas: FilaBono[];
   totalVentaPropia: number;
   totalOtrasSedes: number;
+  /** Realzza: CIERRE de la tienda = todo lo vendido físicamente en ella (neto de NC del
+   *  mes), igual que Ventas Realzza. Lo de "otra sede" solo afecta la comisión del
+   *  asesor, no el total de la tienda. */
+  cierreTienda?: number;
   totalNeto: number;
   totalProyeccion: number;
   totalCalculado: number;
@@ -318,7 +322,8 @@ export class PagoBonosComponent implements OnInit {
    *
    *  Primera pasada: neto (bruto − NC) por (vendedor, tienda FÍSICA donde se hizo la
    *  venta) — sin resolver todavía a qué tienda pertenece cada quien.
-   *  Segunda pasada: las 6 asesoras de Call Center se agrupan en una fila "CALL
+   *  Segunda pasada: las asesoras de Call Center (las 6 hasta oct-2026; desde nov-2026
+   *  solo Patricia) se agrupan en una fila "CALL
    *  CENTER" por tienda física (no tienen tienda "dueña" en el CAP de Realzza — su
    *  bono real ya sale de la sección CALL). El resto usa su tienda del CAP (o, si no
    *  está, la tienda donde más vendió) como tienda "dueña"; lo vendido en otra tienda
@@ -353,11 +358,23 @@ export class PagoBonosComponent implements OnInit {
       if (esReductora(r.estado_venta) && +r.mes_af === mes && +r.anio_af === anio) sumar(asesor, tiendaFisica, -monto);
     }
 
+    // Cierre por tienda FÍSICA (tal cual Ventas Realzza): no depende de a qué tienda
+    // "pertenece" cada asesor.
+    const cierrePorTienda: Record<TiendaRealzza, number> = { REALZZA: 0, 'REALZZA PIURA': 0, 'REALZZA LIMA': 0 };
+    netoPorVendedorTienda.forEach(m => m.forEach((monto, t) => { cierrePorTienda[t] += monto; }));
+
     const porTienda: Record<TiendaRealzza, Map<string, FilaBono>> = { REALZZA: new Map(), 'REALZZA PIURA': new Map(), 'REALZZA LIMA': new Map() };
     const callCenterPorTienda: Record<TiendaRealzza, number> = { REALZZA: 0, 'REALZZA PIURA': 0, 'REALZZA LIMA': 0 };
 
+    // Mismo corte que Ventas Campo: hasta oct-2026 las 6 asesoras de Call Center se
+    // agrupan en "CALL CENTER"; desde nov-2026 SOLO Patricia (las demás —Dexy, Karen,
+    // Judy Esmeralda…— ya son Realzza y salen con su propio nombre y su bono Realzza).
+    const antesDelCorteCall = anio < 2026 || (anio === 2026 && mes < 11);
+    const esFilaCallCenter = (v: string) =>
+      v === 'MORETO DELGADO PATRICIA ESTEFANY' || (antesDelCorteCall && ASESORES_CALL_CENTER_CARTERA.has(v));
+
     netoPorVendedorTienda.forEach((porTiendaFisica, vendedor) => {
-      if (ASESORES_CALL_CENTER_CARTERA.has(vendedor)) {
+      if (esFilaCallCenter(vendedor)) {
         porTiendaFisica.forEach((monto, tienda) => { callCenterPorTienda[tienda] += monto; });
         return;
       }
@@ -413,7 +430,9 @@ export class PagoBonosComponent implements OnInit {
       if (primerSupervisor) primerSupervisor.esPrimerSupervisor = true;
       const primerLogistico = filas.find(f => f.esLogistico);
       if (primerLogistico) primerLogistico.esPrimerLogistico = true;
-      return this.totalizarSeccion({ canal: tienda, ...this.infoTienda[tienda], filas, totalVentaPropia: 0, totalOtrasSedes: 0, totalNeto: 0, totalProyeccion: 0, totalCalculado: 0, totalManual: 0, totalPagar: 0 });
+      const sec = this.totalizarSeccion({ canal: tienda, ...this.infoTienda[tienda], filas, totalVentaPropia: 0, totalOtrasSedes: 0, totalNeto: 0, totalProyeccion: 0, totalCalculado: 0, totalManual: 0, totalPagar: 0 });
+      sec.cierreTienda = Math.round(cierrePorTienda[tienda]);
+      return sec;
     });
   }
 
