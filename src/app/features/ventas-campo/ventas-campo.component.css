@@ -384,3 +384,12 @@
   cursor: pointer; user-select: none; font-weight: 700; font-size: 14px; color: #DC2626;
 }
 .nc-toggle-bar:hover { background: #FEE2E2; }
+
+/* Cuadre tabla de bonos ↔ KPI Monto real */
+.bonos-cuadre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin-top: 8px; padding: 8px 12px;
+  background: #F4F6FA; border: 1px solid #E3E9F2; border-radius: 8px; font-size: 13px; color: #3B4558; }
+.bonos-cuadre b { color: #1F2738; }
+.bonos-cuadre .igual { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.bonos-cuadre mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.bonos-cuadre mat-icon.ok { color: #2E7D32; }
+.bonos-cuadre mat-icon.bad { color: #B3261E; }

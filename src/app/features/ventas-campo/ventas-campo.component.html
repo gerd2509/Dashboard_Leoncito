@@ -117,14 +117,24 @@
         <dxi-column dataField="BONO" caption="BONO" alignment="center"
             dataType="number" [format]="'S/ #,##0'" [width]="110" />
         <dxo-summary>
-            <dxi-total-item alignment="left" column="ASESOR" displayFormat="TOTAL"></dxi-total-item>
-            <dxi-total-item column="VENTAS" summaryType="sum" displayFormat="S/ {0}" [valueFormat]="'#,##0'"></dxi-total-item>
-            <dxi-total-item column="NC" summaryType="sum" displayFormat="S/ {0}" [valueFormat]="'#,##0'"></dxi-total-item>
-            <dxi-total-item column="OTRASTIENDAS" summaryType="sum" displayFormat="S/ {0}" [valueFormat]="'#,##0'"></dxi-total-item>
-            <dxi-total-item column="NETO" summaryType="sum" displayFormat="S/ {0}" [valueFormat]="'#,##0'"></dxi-total-item>
-            <dxi-total-item column="BONO" summaryType="sum" displayFormat="S/ {0}" [valueFormat]="'#,##0'"></dxi-total-item>
+            <dxi-total-item alignment="left" column="ASESOR" displayFormat="TOTAL ASESORES"></dxi-total-item>
+            <dxi-total-item column="VENTAS" summaryType="count" [customizeText]="totalBonoTexto('ventas')"></dxi-total-item>
+            <dxi-total-item column="NC" summaryType="count" [customizeText]="totalBonoTexto('nc')"></dxi-total-item>
+            <dxi-total-item column="OTRASTIENDAS" summaryType="count" [customizeText]="totalBonoTexto('otras')"></dxi-total-item>
+            <dxi-total-item column="NETO" summaryType="count" [customizeText]="totalBonoTexto('neto')"></dxi-total-item>
+            <dxi-total-item column="BONO" summaryType="count" [customizeText]="totalBonoTexto('bono')"></dxi-total-item>
         </dxo-summary>
     </dx-data-grid>
+    <!-- Cuadre con el KPI "Monto real ventas" (cierre de la tienda) -->
+    <div class="bonos-cuadre">
+        <span>Neto asesores <b>S/ {{ bonosTot.neto | number:'1.0-0' }}</b></span>
+        <span *ngIf="bonosTot.otras">− Ventas en otras tiendas (solo comisión) <b>S/ {{ bonosTot.otras | number:'1.0-0' }}</b></span>
+        <span *ngIf="bonosSinDeriv">+ Sin derivación (no comisiona) <b>S/ {{ bonosSinDeriv | number:'1.0-0' }}</b></span>
+        <span class="igual">= Cierre de la tienda <b>S/ {{ bonosCierre.neto | number:'1.0-0' }}</b>
+            <mat-icon *ngIf="bonosCierre.neto === montoRealVentas" class="ok" title="Cuadra con el KPI Monto real ventas">check_circle</mat-icon>
+            <mat-icon *ngIf="bonosCierre.neto !== montoRealVentas" class="bad" title="No cuadra con el KPI">error</mat-icon>
+        </span>
+    </div>
 </div>
 
 <!-- ===== NOTAS DE CRÉDITO ===== -->

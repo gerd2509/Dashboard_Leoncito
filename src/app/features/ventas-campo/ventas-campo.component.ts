@@ -12,6 +12,7 @@ import { TIENDAS_REALZZA, esGestorTiendaRealzza, esSedeRealzza, tiendaDeSedeReal
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { AsesoresPorTienda, NOMBRE_CORTO_PIURA } from '../../shared/asesores-por-tienda';
 import { ASESORES_CALL_CENTER_CARTERA } from '../../shared/asesores';
+import { VentaBonoRz, ventaBonoDesdeFila, calcularBonosRealzza, bonoRealzza, proyeccionRealzza, esOrfanaRz } from '../../shared/bonos-realzza';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
@@ -217,6 +218,14 @@ export class VentasCampoComponent implements OnInit {
 
   // Bonos por vendedor
   tablaBonosAsesor: any[] = [];
+  /** Ventas/NC normalizadas para la FÓRMULA ÚNICA de bonos (shared/bonos-realzza.ts),
+   *  la misma que usa Pago de Bonos. Todas las tiendas (para el cruce entre tiendas). */
+  private ventasBono: VentaBonoRz[] = [];
+  /** Cuadre de la tabla de bonos con el KPI (totales exactos, no suma de filas redondeadas). */
+  bonosTot = { ventas: 0, nc: 0, otras: 0, neto: 0, bono: 0 };
+  bonosCierre = { ventas: 0, nc: 0, neto: 0 };
+  bonosSinDeriv = 0;
+  totalBonoTexto = (k: 'ventas' | 'nc' | 'otras' | 'neto' | 'bono') => () => 'S/ ' + Math.round(this.bonosTot[k]).toLocaleString('es-PE');
 
   // Realzza Chiclayo.
   readonly tablaBonos = [
@@ -502,6 +511,7 @@ export class VentasCampoComponent implements OnInit {
     this.dataNotasCredito = [];
     this.dataGlobalGo = [];
     this.crucesRzRaw = [];
+    this.ventasBono = (vrows || []).map(ventaBonoDesdeFila).filter((x): x is VentaBonoRz => !!x);
 
     for (const r of vrows) {
       const sede = (r.sede || '').toString().trim().toUpperCase();
@@ -677,9 +687,22 @@ export class VentasCampoComponent implements OnInit {
       this.dataGlobalGo = [];
       this.crucesRzRaw = [];
 
+      this.ventasBono = [];
       jsonData.forEach((row: any) => {
         const sede = (row['Sede'] || '').toString().trim().toUpperCase();
         if (!esSedeRealzza(sede)) return;
+        {
+          const bruto = this.parseNumber(row['MontoConsolidado']);
+          const af = this.parseNumber(row['AñoAF']) && this.parseNumber(row['MesAF'])
+            ? new Date(this.parseNumber(row['AñoAF']), this.parseNumber(row['MesAF']) - 1, this.parseNumber(row['DiaAF']) || 1) : null;
+          const tb = (row['TipoBase'] || '').toString().trim().toUpperCase();
+          if (bruto) this.ventasBono.push({
+            vendedor: (row['Vendedor'] || 'SIN VENDEDOR').toString().trim().toUpperCase(), tipoBase: tb,
+            tienda: tiendaDeSedeRealzza(sede), monto: Math.abs(bruto), esVenta: bruto > 0,
+            esNC: this.esVentaReductora((row['EstadoVenta'] || '').toString()), fechaCv: this.getFechaJS(row['FECHAVENTA']),
+            fechaAf: af, orfana: esOrfanaRz(false, false, false, tb),
+          });
+        }
         const estadoVenta = (row['EstadoVenta'] || '').toString().trim().toUpperCase();
         const entidad = (row['Entidad'] || '').toString().trim().toUpperCase();
         const monto = this.parseNumber(row['MontoConsolidado']);
@@ -1953,90 +1976,51 @@ export class VentasCampoComponent implements OnInit {
 
   // ─── BONOS ───────────────────────────────────────────────────────────────────
 
-  calcularBonoVentasCampo(proyeccion: number): number {
-    // Piura y Lima tienen su propia escala (umbral mínimo 12.000, misma entre ellas);
-    // Chiclayo usa la suya (umbral 10.000).
-    const esTiendaNueva = this.tiendaVentas === 'REALZZA PIURA' || this.tiendaVentas === 'REALZZA LIMA';
-    const tabla = this.tiendaVentas === 'REALZZA PIURA' ? this.tablaBonosPiura
-      : this.tiendaVentas === 'REALZZA LIMA' ? this.tablaBonosLima : this.tablaBonos;
-    const minimo = esTiendaNueva ? 12000 : 10000;
-    if (!proyeccion || proyeccion < minimo) return 0;
-    for (const item of tabla) {
-      if (proyeccion >= item.monto) return item.bono;
-    }
-    return 0;
-  }
+  /** Escala de bono Realzza: la ÚNICA, en shared/bonos-realzza.ts (misma que Pago de Bonos). */
+  calcularBonoVentasCampo(proyeccion: number): number { return bonoRealzza(this.tiendaVentas, proyeccion); }
 
+  /**
+   * Tabla "Proyección de bonos por vendedor": usa la FÓRMULA ÚNICA (shared/bonos-realzza.ts),
+   * la misma de Pago de Bonos → los dos módulos dan exactamente lo mismo. Los totales se
+   * calculan exactos (no sumando filas redondeadas) y cuadran con el KPI "Monto real ventas":
+   *   cierre tienda = neto asesores − ventas en otras tiendas + ventas sin derivación.
+   */
   generarResumenBonosAsesor(): void {
     const hoy = new Date();
-    const diaHoy = hoy.getDate();
-    const diasMesActual = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
-    const diasTranscurridos = Math.max(1, diaHoy - 1);
-
-    const fechaFin = new Date(this.formVentas.value.fechaFin);
     const fechaInicio = new Date(this.formVentas.value.fechaInicio);
+    const fechaFin = new Date(this.formVentas.value.fechaFin);
+    const asesorObj = this.asesores.find(a => a.value === this.formVentas.value.Asesores);
+    const nombreFiltro = asesorObj && asesorObj.viewValue !== 'SELECCIONE ASESOR' ? asesorObj.viewValue.toUpperCase() : '';
+    const base = nombreFiltro ? this.ventasBono.filter(v => v.vendedor.includes(nombreFiltro)) : this.ventasBono;
+    const tienda = (this.tiendaVentas || 'REALZZA') as any;
+    const res = calcularBonosRealzza(base, tienda, fechaInicio, fechaFin, (v, f) => this.tiendas.tiendaDeVendedor(v, f));
+
     const esPasado = fechaFin.getFullYear() < hoy.getFullYear() ||
-                     (fechaFin.getFullYear() === hoy.getFullYear() && fechaFin.getMonth() < hoy.getMonth());
-    const diasMesSeleccionado = new Date(fechaFin.getFullYear(), fechaFin.getMonth() + 1, 0).getDate();
-    const seleccionaMesCompleto =
-      fechaInicio.getDate() === 1 &&
-      fechaFin.getDate() === diasMesSeleccionado &&
-      fechaInicio.getMonth() === fechaFin.getMonth() &&
-      fechaInicio.getFullYear() === fechaFin.getFullYear();
+      (fechaFin.getFullYear() === hoy.getFullYear() && fechaFin.getMonth() < hoy.getMonth());
+    const diasMesSel = new Date(fechaFin.getFullYear(), fechaFin.getMonth() + 1, 0).getDate();
+    const mesCompleto = fechaInicio.getDate() === 1 && fechaFin.getDate() === diasMesSel
+      && fechaInicio.getMonth() === fechaFin.getMonth() && fechaInicio.getFullYear() === fechaFin.getFullYear();
+    const diasTranscurridos = Math.max(1, hoy.getDate() - 1);
 
-    const mapVentas = new Map<string, { ventas: number; ops: number }>();
-    this.filtroVentasAvance.forEach(v => {
-      const nombre = this.resolverNombreVendedor(v.Vendedor, v.TipoBase, v.FECHAVENTA);
-      const cur = mapVentas.get(nombre) || { ventas: 0, ops: 0 };
-      mapVentas.set(nombre, { ventas: cur.ventas + (v.MontoConsolidado || 0), ops: cur.ops + 1 });
-    });
-
-    // filtroVentasAvance ya incluye toda venta del mes (congelada); la NC/incautación resta
-    // aparte en su propio mes de afectación — mismo criterio que Reporte Global.
-    const mapNCTodas = this.agruparNCTodas(nc => this.resolverNombreVendedor(nc.Vendedor, nc.TipoBase, nc.FECHAVENTA), true);
-
-    // Unión con quienes SOLO tienen NC arrastrada (0 ventas en el rango) o solo vendieron
-    // en otra tienda Realzza (0 ventas propias de ESTA tienda) — igual que
-    // generarResumenPorVendedor(); si no, esos vendedores (y su NC/venta cruzada)
-    // desaparecían de la tabla entera y el TOTAL no cuadraba con "Avance de Ventas por Vendedor".
-    const nombres = new Set<string>([...mapVentas.keys(), ...mapNCTodas.keys(), ...this.otrasTiendasPorAsesor.keys()]);
-    this.tablaBonosAsesor = Array.from(nombres).map(nombre => {
-      const data = mapVentas.get(nombre) || { ventas: 0, ops: 0 };
-      const ventas = Math.round(data.ventas);
-      const montoNC = Math.round(mapNCTodas.get(nombre) || 0);
-      // Ventas que este vendedor hizo en OTRA tienda Realzza (Piura/Lima vistas desde
-      // Chiclayo, o viceversa): no suman al monto global de ESTA tienda (dataVentas/
-      // filtroVentas las excluye por etiqueta), pero sí al NETO de su propia fila para
-      // el cálculo de su bono — ver acumularOtraTienda().
-      const ventasOtrasTiendas = Math.round(this.otrasTiendasPorAsesor.get(nombre)?.monto || 0);
-      const montoNeto = ventas - montoNC + ventasOtrasTiendas;   // sin recortar en 0: debe cuadrar con las demás tablas
-      const ticket = data.ops > 0 ? Math.round(data.ventas / data.ops) : 0;
-      // Proyección/bono SÍ se acotan en 0 (no tiene sentido proyectar o bonificar en
-      // negativo), pero eso no debe ocultar el NETO real de la fila/el total.
-      const netoParaProyeccion = Math.max(0, montoNeto);
-      let ticketDiario = 0;
-      let proyeccion = 0;
-
-      if (esPasado || seleccionaMesCompleto) {
-        ticketDiario = diasMesSeleccionado > 0 ? netoParaProyeccion / diasMesSeleccionado : 0;
-        proyeccion = netoParaProyeccion;
-      } else {
-        ticketDiario = diasTranscurridos > 0 ? netoParaProyeccion / diasTranscurridos : 0;
-        proyeccion = Math.round(ticketDiario * diasMesActual);
-      }
-
+    this.tablaBonosAsesor = res.filas.map(f => {
+      const proyeccion = proyeccionRealzza(f.neto, fechaInicio, fechaFin, hoy);
+      const netoPos = Math.max(0, f.neto);
       return {
-        ASESOR: nombre,
-        VENTAS: ventas,
-        NC: montoNC,
-        OTRASTIENDAS: ventasOtrasTiendas,
-        NETO: montoNeto,
-        TICKET: ticket,
-        TICKETDIARIO: ticketDiario,
+        ASESOR: f.clave === 'CALL' || f.clave === 'BRILLA' ? f.clave
+          : (this.nombresCortos[f.clave] || NOMBRE_CORTO_PIURA[f.clave] || f.clave),
+        VENTAS: f.ventas,
+        NC: f.nc,
+        OTRASTIENDAS: f.otras,
+        NETO: f.neto,
+        TICKET: f.ops > 0 ? Math.round(f.ventas / f.ops) : 0,
+        TICKETDIARIO: (esPasado || mesCompleto) ? netoPos / diasMesSel : netoPos / diasTranscurridos,
         PROYECCION: proyeccion,
-        BONO: this.calcularBonoVentasCampo(proyeccion)
+        BONO: bonoRealzza(tienda, proyeccion),
       };
-    }).sort((a, b) => b.NETO - a.NETO);
+    });
+    this.bonosTot = { ...res.totales, bono: this.tablaBonosAsesor.reduce((s, r) => s + r.BONO, 0) };
+    this.bonosCierre = res.cierre;
+    this.bonosSinDeriv = res.sinDerivacion;
   }
 
   onCellPreparedBonos(e: any) {

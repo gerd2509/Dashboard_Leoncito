@@ -12,9 +12,9 @@ import { CargaVentasService } from '../../services/carga-ventas.service';
 import { BonosManualesService, BonoManual } from '../../services/bonos-manuales.service';
 import { AuthService } from '../../services/auth.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
-import { ASESORES_CALL, ASESORES_CALL_CENTER_CARTERA } from '../../shared/asesores';
+import { ASESORES_CALL } from '../../shared/asesores';
+import { VentaBonoRz, ventaBonoDesdeFila, calcularBonosRealzza, bonoRealzza, proyeccionRealzza } from '../../shared/bonos-realzza';
 import { AsesoresPorTienda } from '../../shared/asesores-por-tienda';
-import { esSedeRealzza, tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 
 type TiendaRealzza = 'REALZZA' | 'REALZZA PIURA' | 'REALZZA LIMA';
 type Canal = 'CALL' | TiendaRealzza;
@@ -117,39 +117,10 @@ export class PagoBonosComponent implements OnInit {
     { monto:  40000, bono:  300 }, { monto:  35000, bono:  200 }, { monto:  30000, bono:  150 },
     { monto:  25000, bono:  100 }, { monto:  20000, bono:   75 }, { monto:  15000, bono:   50 },
   ];
-  private readonly tablaBonosChiclayo = [
-    { monto: 150000, bono: 2500 }, { monto: 145000, bono: 2400 }, { monto: 140000, bono: 2300 },
-    { monto: 135000, bono: 2200 }, { monto: 130000, bono: 2100 }, { monto: 125000, bono: 2000 },
-    { monto: 120000, bono: 1900 }, { monto: 115000, bono: 1800 }, { monto: 110000, bono: 1700 },
-    { monto: 105000, bono: 1600 }, { monto: 100000, bono: 1500 }, { monto:  95000, bono: 1400 },
-    { monto:  90000, bono: 1300 }, { monto:  85000, bono: 1200 }, { monto:  80000, bono: 1000 },
-    { monto:  75000, bono:  800 }, { monto:  70000, bono:  650 }, { monto:  65000, bono:  600 },
-    { monto:  60000, bono:  550 }, { monto:  55000, bono:  500 }, { monto:  50000, bono:  450 },
-    { monto:  45000, bono:  400 }, { monto:  40000, bono:  350 }, { monto:  35000, bono:  300 },
-    { monto:  30000, bono:  250 }, { monto:  25000, bono:  200 }, { monto:  20000, bono:  150 },
-    { monto:  15000, bono:  100 }, { monto:  10000, bono:   50 },
-  ];
-  private readonly tablaBonosPiuraLima = [
-    { monto: 126000, bono: 1500 }, { monto: 120000, bono: 1400 }, { monto: 114000, bono: 1300 },
-    { monto: 108000, bono: 1200 }, { monto: 102000, bono: 1100 }, { monto:  96000, bono: 1000 },
-    { monto:  90000, bono:  900 }, { monto:  84000, bono:  700 }, { monto:  78000, bono:  600 },
-    { monto:  72000, bono:  550 }, { monto:  66000, bono:  500 }, { monto:  60000, bono:  450 },
-    { monto:  54000, bono:  400 }, { monto:  48000, bono:  350 }, { monto:  42000, bono:  300 },
-    { monto:  36000, bono:  250 }, { monto:  30000, bono:  200 }, { monto:  24000, bono:  150 },
-    { monto:  18000, bono:  100 }, { monto:  12000, bono:   50 },
-  ];
 
   private calcularBonoCall(proyeccion: number): number {
     if (!proyeccion || proyeccion < 15000) return 0;
     for (const item of this.tablaBonosCall) if (proyeccion >= item.monto) return item.bono;
-    return 0;
-  }
-  private calcularBonoRealzza(tienda: TiendaRealzza, proyeccion: number): number {
-    const esTiendaNueva = tienda === 'REALZZA PIURA' || tienda === 'REALZZA LIMA';
-    const tabla = esTiendaNueva ? this.tablaBonosPiuraLima : this.tablaBonosChiclayo;
-    const minimo = esTiendaNueva ? 12000 : 10000;
-    if (!proyeccion || proyeccion < minimo) return 0;
-    for (const item of tabla) if (proyeccion >= item.monto) return item.bono;
     return 0;
   }
 
@@ -318,121 +289,46 @@ export class PagoBonosComponent implements OnInit {
     REALZZA: ['RIOJAS VENTURA ANDERSON JEFRY'],
   };
 
-  /** REALZZA (×3 tiendas a la vez — hace falta ver TODAS juntas para el crédito
-   *  cruzado): venta cuenta en su mes de VENTA a valor pleno (incl. estados NC, para
-   *  no borrarla de su mes); la NC resta en su propio mes de AFECTACIÓN.
+  /** REALZZA: usa la FÓRMULA ÚNICA (shared/bonos-realzza.ts), la MISMA de la tabla
+   *  "Proyección de bonos por vendedor" de Ventas Realzza → los dos módulos dan siempre lo
+   *  mismo (venta congelada en su mes, NC en su mes de afectación —también arrastradas y de
+   *  otra tienda—, sin derivación fuera del asesor, fila CALL/BRILLA). Se calcula como en
+   *  Ventas Realzza con el rango del mes (mes en curso: del 1 a hoy → proyecta).
    *
-   *  Primera pasada: neto (bruto − NC) por (vendedor, tienda FÍSICA donde se hizo la
-   *  venta) — sin resolver todavía a qué tienda pertenece cada quien.
-   *  Segunda pasada: las asesoras de Call Center (las 6 hasta oct-2026; desde nov-2026
-   *  solo Patricia) se agrupan en una fila "CALL
-   *  CENTER" por tienda física (no tienen tienda "dueña" en el CAP de Realzza — su
-   *  bono real ya sale de la sección CALL). El resto usa su tienda del CAP (o, si no
-   *  está, la tienda donde más vendió) como tienda "dueña"; lo vendido en otra tienda
-   *  Realzza se guarda aparte (columna "Venta otra sede") pero SÍ suma al neto que se
-   *  usa para proyectar/calcular su bono — mismo crédito cruzado de Ventas Campo.
-   *
-   *  `supervisores`: nombres de los SUPERVISORES del CAP de cada tienda (no tienen
-   *  venta propia — no son "vendedor" en el CAP, son el campo `supervisor` de sus
-   *  vendedores) — se agregan como fila en 0 si no tuvieron venta este mes, para
-   *  poder asignarles un bono manual (p. ej. "Bono Global Supervisor"). */
+   *  `supervisores`: SUPERVISORES del CAP de cada tienda (sin venta propia) — fila en 0
+   *  para poder asignarles un bono manual (p. ej. "Bono Global Supervisor"). */
   private armarSeccionesRealzza(rows: any[], anio: number, mes: number, tiendas: AsesoresPorTienda,
                                  supervisores: Record<TiendaRealzza, Set<string>>): SeccionBono[] {
-    const esReductora = (estado: string) => {
-      const e = (estado || '').toString().trim().toUpperCase();
-      return e === 'NOTA DE CRÉDITO' || e === 'NOTA DE CREDITO' || e.includes('INCAUTAC');
-    };
-    const netoPorVendedorTienda = new Map<string, Map<TiendaRealzza, number>>();
-    const sumar = (vendedor: string, tienda: TiendaRealzza, delta: number) => {
-      let m = netoPorVendedorTienda.get(vendedor);
-      if (!m) { m = new Map(); netoPorVendedorTienda.set(vendedor, m); }
-      m.set(tienda, (m.get(tienda) || 0) + delta);
-    };
-    // Venta "sin derivación" (ago-2026+): suma al cierre de la TIENDA pero NO al
-    // comisionable del asesor — mismo criterio que Ventas Realzza (esVentaOrfana). Las
-    // marcadas extranjero o con atribución manual, y las de tipo base CALL, sí cuentan.
-    const esOrfana = (r: any) => !!r.sin_derivacion && !r.extranjero && !r.asesor_manual
-      && (r.tipo_base || '').toString().trim().toUpperCase() !== 'CALL';
-    // Cierre por tienda FÍSICA (tal cual Ventas Realzza): todo lo vendido en la tienda,
-    // con o sin derivación, sin importar a qué tienda "pertenece" cada asesor.
-    const cierrePorTienda: Record<TiendaRealzza, number> = { REALZZA: 0, 'REALZZA PIURA': 0, 'REALZZA LIMA': 0 };
-    for (const r of rows) {
-      const sede = (r.sede || '').toString().trim();
-      if (!esSedeRealzza(sede)) continue;
-      const tiendaFisica = tiendaDeSedeRealzza(sede);
-      const asesor = (r.vendedor || '').toString().trim().toUpperCase();
-      const monto = Number(r.monto_consolidado) || 0;
-      if (monto <= 0) continue;
-      const enMes = +r.mes_cv === mes && +r.anio_cv === anio;
-      // La NC/incautación resta en su mes de AFECTACIÓN (sin AF registrado → el de la venta).
-      // Si la venta fue de un mes anterior (ya pagado), resta ahora del comisionable,
-      // sea refacturación o no, y sea de la tienda que sea.
-      const afAnio = +r.anio_af || +r.anio_cv, afMes = +r.mes_af || +r.mes_cv;
-      const ncEnMes = esReductora(r.estado_venta) && afMes === mes && afAnio === anio;
-      if (enMes) cierrePorTienda[tiendaFisica] += monto;
-      if (ncEnMes) cierrePorTienda[tiendaFisica] -= monto;
-      if (!asesor || esOrfana(r)) continue;
-      if (enMes) sumar(asesor, tiendaFisica, monto);
-      if (ncEnMes) sumar(asesor, tiendaFisica, -monto);
-    }
-
-    const porTienda: Record<TiendaRealzza, Map<string, FilaBono>> = { REALZZA: new Map(), 'REALZZA PIURA': new Map(), 'REALZZA LIMA': new Map() };
-    const callCenterPorTienda: Record<TiendaRealzza, number> = { REALZZA: 0, 'REALZZA PIURA': 0, 'REALZZA LIMA': 0 };
-
-    // Mismo corte que Ventas Campo: hasta oct-2026 las 6 asesoras de Call Center se
-    // agrupan en "CALL CENTER"; desde nov-2026 SOLO Patricia (las demás —Dexy, Karen,
-    // Judy Esmeralda…— ya son Realzza y salen con su propio nombre y su bono Realzza).
-    const antesDelCorteCall = anio < 2026 || (anio === 2026 && mes < 11);
-    const esFilaCallCenter = (v: string) =>
-      v === 'MORETO DELGADO PATRICIA ESTEFANY' || (antesDelCorteCall && ASESORES_CALL_CENTER_CARTERA.has(v));
-
-    netoPorVendedorTienda.forEach((porTiendaFisica, vendedor) => {
-      if (esFilaCallCenter(vendedor)) {
-        porTiendaFisica.forEach((monto, tienda) => { callCenterPorTienda[tienda] += monto; });
-        return;
-      }
-      // Tienda "dueña" (CAP); si no está en el CAP de ninguna tienda Realzza, se usa
-      // como respaldo la tienda donde tiene el mayor monto (no hay otra forma de saberlo).
-      let fallback: TiendaRealzza = 'REALZZA';
-      let max = -Infinity;
-      porTiendaFisica.forEach((monto, tienda) => { if (monto > max) { max = monto; fallback = tienda; } });
-      const home = tiendas.tiendaDeVendedor(vendedor, fallback) as TiendaRealzza;
-
-      let ventaPropia = 0;
-      const otrasSedes: { tienda: string; monto: number }[] = [];
-      porTiendaFisica.forEach((monto, tienda) => {
-        if (tienda === home) ventaPropia += monto;
-        else otrasSedes.push({ tienda: this.infoTienda[tienda].titulo, monto });
-      });
-      if (ventaPropia === 0 && !otrasSedes.length) return;
-
-      const neto = ventaPropia + otrasSedes.reduce((s, o) => s + o.monto, 0);
-      const proyeccion = this.proyectar(neto, anio, mes);
-      const fila = this.armarFila(home, vendedor, vendedor, ventaPropia, otrasSedes, anio, mes, this.calcularBonoRealzza(home, proyeccion));
-      porTienda[home].set(vendedor, fila);
-    });
+    const ventas = (rows || []).map(ventaBonoDesdeFila).filter((x): x is VentaBonoRz => !!x);
+    const desde = new Date(anio, mes - 1, 1);
+    const finMes = new Date(anio, mes, 0);
+    const hoy = new Date();
+    const hasta = this.esMesEnCurso ? hoy : finMes;
+    const tiendaDe = (v: string, f: string) => tiendas.tiendaDeVendedor(v, f);
 
     return (['REALZZA', 'REALZZA PIURA', 'REALZZA LIMA'] as TiendaRealzza[]).map(tienda => {
-      const filas = Array.from(porTienda[tienda].values());
-      const netoCallCenter = callCenterPorTienda[tienda];
-      if (netoCallCenter !== 0) {
-        const proyeccion = this.proyectar(netoCallCenter, anio, mes);
-        filas.push(this.armarFila(tienda, 'CALL CENTER', 'CALL CENTER', netoCallCenter, [], anio, mes, this.calcularBonoRealzza(tienda, proyeccion)));
-      }
-      // Supervisores del CAP de esta tienda que no tuvieron venta este mes (no están
-      // ya en `filas`): se agregan en 0 para poder asignarles un bono manual.
+      const res = calcularBonosRealzza(ventas, tienda, desde, hasta, tiendaDe);
+      const vendedores = new Set<string>();
+      const filas: FilaBono[] = res.filas.map(f => {
+        const nombre = f.clave === 'CALL' ? 'CALL CENTER' : f.clave;
+        vendedores.add(nombre);
+        const proyeccion = proyeccionRealzza(f.neto, desde, hasta, hoy);
+        const fila = this.armarFila(tienda, nombre, nombre, f.ventas - f.nc,
+          f.otrasDetalle.map(o => ({ tienda: this.infoTienda[o.tienda].titulo, monto: o.monto })),
+          anio, mes, bonoRealzza(tienda, proyeccion));
+        fila.proyeccion = proyeccion;
+        return fila;
+      });
+      // Supervisores del CAP de esta tienda que no tuvieron venta este mes: fila en 0.
       for (const nombre of supervisores[tienda]) {
-        if (porTienda[tienda].has(nombre)) continue;
+        if (vendedores.has(nombre)) continue;
         filas.push(this.armarFila(tienda, nombre, nombre, 0, [], anio, mes, 0, true));
       }
-      // Personal de LOGÍSTICA (no está en el CAP de ninguna sede — se agrega a mano):
-      // mismo trato que un supervisor, fila en 0, bono 100% manual.
+      // Personal de LOGÍSTICA (no está en el CAP): fila en 0, bono 100% manual.
       for (const nombre of (this.LOGISTICA_POR_TIENDA[tienda] || [])) {
-        if (porTienda[tienda].has(nombre)) continue;
+        if (vendedores.has(nombre)) continue;
         filas.push(this.armarFila(tienda, nombre, nombre, 0, [], anio, mes, 0, false, true));
       }
-      // Vendedores (por venta, de mayor a menor) primero; SUPERVISORES al final;
-      // LOGÍSTICA al final de todo — cada grupo separado con su propio encabezado.
       filas.sort((a, b) => {
         const grupo = (f: FilaBono) => f.esLogistico ? 2 : f.esSupervisor ? 1 : 0;
         const ga = grupo(a), gb = grupo(b);
@@ -444,7 +340,10 @@ export class PagoBonosComponent implements OnInit {
       const primerLogistico = filas.find(f => f.esLogistico);
       if (primerLogistico) primerLogistico.esPrimerLogistico = true;
       const sec = this.totalizarSeccion({ canal: tienda, ...this.infoTienda[tienda], filas, totalVentaPropia: 0, totalOtrasSedes: 0, totalNeto: 0, totalProyeccion: 0, totalCalculado: 0, totalManual: 0, totalPagar: 0 });
-      sec.cierreTienda = Math.round(cierrePorTienda[tienda]);
+      // Totales exactos de la fórmula única (no suma de filas redondeadas).
+      sec.totalNeto = res.totales.neto;
+      sec.totalOtrasSedes = res.totales.otras;
+      sec.cierreTienda = res.cierre.neto;
       return sec;
     });
   }
