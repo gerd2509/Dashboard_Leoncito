@@ -187,6 +187,8 @@ export class PagoBonosComponent implements OnInit {
       const [manuales, ventasCall, ventasRealzza, , supervisores] = await Promise.all([
         lastValueFrom(this.bonosSrv.listar(this.form.value.anio, this.form.value.mes).pipe(catchError(() => of([] as BonoManual[])))),
         lastValueFrom(this.ventasSrv.obtenerVentasCanal('call', { anio }).pipe(catchError(() => of([] as any[])))),
+        // El endpoint trae las ventas del año Y las NC afectadas en el año (anio_af), así
+        // una NC de enero sobre una venta de diciembre también resta en su mes.
         lastValueFrom(this.ventasSrv.obtenerVentasRealzzaModulo(anio).pipe(catchError(() => of([] as any[])))),
         tiendas.cargar(),
         this.cargarSupervisoresRealzza(),
@@ -346,22 +348,33 @@ export class PagoBonosComponent implements OnInit {
       if (!m) { m = new Map(); netoPorVendedorTienda.set(vendedor, m); }
       m.set(tienda, (m.get(tienda) || 0) + delta);
     };
+    // Venta "sin derivación" (ago-2026+): suma al cierre de la TIENDA pero NO al
+    // comisionable del asesor — mismo criterio que Ventas Realzza (esVentaOrfana). Las
+    // marcadas extranjero o con atribución manual, y las de tipo base CALL, sí cuentan.
+    const esOrfana = (r: any) => !!r.sin_derivacion && !r.extranjero && !r.asesor_manual
+      && (r.tipo_base || '').toString().trim().toUpperCase() !== 'CALL';
+    // Cierre por tienda FÍSICA (tal cual Ventas Realzza): todo lo vendido en la tienda,
+    // con o sin derivación, sin importar a qué tienda "pertenece" cada asesor.
+    const cierrePorTienda: Record<TiendaRealzza, number> = { REALZZA: 0, 'REALZZA PIURA': 0, 'REALZZA LIMA': 0 };
     for (const r of rows) {
       const sede = (r.sede || '').toString().trim();
       if (!esSedeRealzza(sede)) continue;
       const tiendaFisica = tiendaDeSedeRealzza(sede);
       const asesor = (r.vendedor || '').toString().trim().toUpperCase();
-      if (!asesor) continue;
       const monto = Number(r.monto_consolidado) || 0;
       if (monto <= 0) continue;
-      if (+r.mes_cv === mes && +r.anio_cv === anio) sumar(asesor, tiendaFisica, monto);
-      if (esReductora(r.estado_venta) && +r.mes_af === mes && +r.anio_af === anio) sumar(asesor, tiendaFisica, -monto);
+      const enMes = +r.mes_cv === mes && +r.anio_cv === anio;
+      // La NC/incautación resta en su mes de AFECTACIÓN (sin AF registrado → el de la venta).
+      // Si la venta fue de un mes anterior (ya pagado), resta ahora del comisionable,
+      // sea refacturación o no, y sea de la tienda que sea.
+      const afAnio = +r.anio_af || +r.anio_cv, afMes = +r.mes_af || +r.mes_cv;
+      const ncEnMes = esReductora(r.estado_venta) && afMes === mes && afAnio === anio;
+      if (enMes) cierrePorTienda[tiendaFisica] += monto;
+      if (ncEnMes) cierrePorTienda[tiendaFisica] -= monto;
+      if (!asesor || esOrfana(r)) continue;
+      if (enMes) sumar(asesor, tiendaFisica, monto);
+      if (ncEnMes) sumar(asesor, tiendaFisica, -monto);
     }
-
-    // Cierre por tienda FÍSICA (tal cual Ventas Realzza): no depende de a qué tienda
-    // "pertenece" cada asesor.
-    const cierrePorTienda: Record<TiendaRealzza, number> = { REALZZA: 0, 'REALZZA PIURA': 0, 'REALZZA LIMA': 0 };
-    netoPorVendedorTienda.forEach(m => m.forEach((monto, t) => { cierrePorTienda[t] += monto; }));
 
     const porTienda: Record<TiendaRealzza, Map<string, FilaBono>> = { REALZZA: new Map(), 'REALZZA PIURA': new Map(), 'REALZZA LIMA': new Map() };
     const callCenterPorTienda: Record<TiendaRealzza, number> = { REALZZA: 0, 'REALZZA PIURA': 0, 'REALZZA LIMA': 0 };
