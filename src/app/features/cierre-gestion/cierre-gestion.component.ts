@@ -29,6 +29,24 @@ interface BloqueTienda {
   tieneMetaChiclayo: boolean;
 }
 
+// Reporte de cumplimiento de objetivos (solo admin) — tiendas Realzza.
+type AmbitoRz = 'llamadas' | 'agenda' | 'kommo' | 'market';
+interface MetasRz { llamadas: number; agenda: number; kommo: number; market: number; }
+interface CeldaObjetivo { real: number; meta: number; pct: number; diasOk: number; cumple: boolean; }
+interface FilaObjetivo {
+  nombre: string; completo: string;
+  dias: number;          // días laborables del período
+  descansos: number;     // días de descanso (Chiclayo, según Horarios)
+  celdas: Record<AmbitoRz, CeldaObjetivo>;
+  cumplidos: number;     // ámbitos cumplidos (0-4)
+}
+interface TiendaObjetivo {
+  key: string; nombre: string; nota: string;
+  filas: FilaObjetivo[];
+  cumplieron: Record<AmbitoRz, number>;
+  todos: number;         // asesores que cumplieron los 4 ámbitos
+}
+
 @Component({
   selector: 'app-cierre-gestion',
   imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
@@ -575,6 +593,148 @@ export class CierreGestionComponent implements OnInit {
   private readonly META_RZ_MARKET = 5;
   private readonly META_RZ_AGENDA = 5;
 
+  // ══════════ REPORTE DE OBJETIVOS (solo admin) ══════════
+  // Quién cumplió su meta diaria en cada ámbito (Llamadas, Agendamientos, KOMMO, Market
+  // Place) en las 3 tiendas Realzza. Usa EXACTAMENTE los mismos conteos que las tablas del
+  // cierre (se recalculan día por día con `fechaOverride`).
+  //  · Chiclayo: días laborables según Horarios (descansos domingo/semana y cambios).
+  //  · Piura / Lima (sin Horarios): lunes a sábado + domingos en que registró gestión.
+  // Modo Día = la fecha seleccionada · Modo Mes = del 1 al día seleccionado (si es hoy, el
+  // día en curso no entra al acumulado — se ve en modo Día).
+  private fechaOverride: { dia: number; mes: number; anio: number } | null = null;
+  get esAdmin(): boolean { return this.auth.getUsuario()?.rol === 'admin'; }
+  reporteVisible = false;
+  reporteModo: 'dia' | 'mes' = 'dia';
+  reportePeriodo = '';
+  reporte: TiendaObjetivo[] = [];
+  readonly ambitosRz: { k: AmbitoRz; t: string }[] = [
+    { k: 'llamadas', t: 'Llamadas' }, { k: 'agenda', t: 'Agendamientos' },
+    { k: 'kommo', t: 'KOMMO' }, { k: 'market', t: 'Market Place' },
+  ];
+  reporteMetas: Record<string, MetasRz> = {
+    'REALZZA': { llamadas: 50, agenda: 5, kommo: 5, market: 5 },
+    'REALZZA PIURA': { llamadas: 50, agenda: 5, kommo: 5, market: 5 },
+    'REALZZA LIMA': { llamadas: 50, agenda: 5, kommo: 5, market: 5 },
+  };
+
+  abrirReporte(): void {
+    this.reporteVisible = true;
+    this.generarReporte();
+  }
+
+  setReporteModo(m: 'dia' | 'mes'): void {
+    this.reporteModo = m;
+    this.generarReporte();
+  }
+
+  generarReporte(): void {
+    const f: Date = this.formCierreGestion?.value?.fechaGestion;
+    if (!f) { this.reporte = []; return; }
+    const anio = f.getFullYear(), mes = f.getMonth() + 1, diaSel = f.getDate();
+    const hoy = new Date();
+    const esHoy = hoy.getFullYear() === anio && hoy.getMonth() + 1 === mes && hoy.getDate() === diaSel;
+    let dias: number[];
+    if (this.reporteModo === 'dia') dias = [diaSel];
+    else {
+      const hasta = esHoy && diaSel > 1 ? diaSel - 1 : diaSel;
+      dias = Array.from({ length: hasta }, (_, i) => i + 1);
+    }
+    const ddmm = (d: number) => `${String(d).padStart(2, '0')}/${String(mes).padStart(2, '0')}/${anio}`;
+    this.reportePeriodo = dias.length === 1 ? ddmm(dias[0]) : `${ddmm(dias[0])} al ${ddmm(dias[dias.length - 1])}`
+      + (this.reporteModo === 'mes' && esHoy && diaSel > 1 ? ' (hoy en curso no suma; míralo en modo Día)' : '');
+
+    const defs = [
+      { key: 'REALZZA', nombre: 'REALZZA CHICLAYO', asesores: this.asesoresRealzzaChiclayoContactables, horario: true,
+        nota: 'Días laborables según Horarios (descansos y cambios).' },
+      { key: 'REALZZA PIURA', nombre: 'REALZZA PIURA', asesores: this.asesoresDeTienda('REALZZA PIURA'), horario: false,
+        nota: 'Sin Horarios: lunes a sábado + domingos con gestión.' },
+      { key: 'REALZZA LIMA', nombre: 'REALZZA LIMA', asesores: this.asesoresDeTienda('REALZZA LIMA'), horario: false,
+        nota: 'Sin Horarios: lunes a sábado + domingos con gestión.' },
+    ];
+    const ambs = this.ambitosRz.map(a => a.k);
+    const C = 'ASESOR REALZZA', E = 'ESTADO DE GESTIÓN REALZZA', MP = 'MARKET PLACE R';
+
+    try {
+      this.reporte = defs.map(d => {
+        const metas = this.reporteMetas[d.key];
+        const acc = d.asesores.map(() => ({
+          dias: 0, descansos: 0,
+          real: { llamadas: 0, agenda: 0, kommo: 0, market: 0 } as Record<AmbitoRz, number>,
+          diasOk: { llamadas: 0, agenda: 0, kommo: 0, market: 0 } as Record<AmbitoRz, number>,
+        }));
+        for (const dia of dias) {
+          this.fechaOverride = { dia, mes, anio };
+          const contact = this.procesarContactabilidad(this.dataRealzza, d.asesores, C, true);
+          const kommo = this.procesarContactabilidadKOMMO(this.dataKOMMO, d.asesores, C, E, MP, false);
+          const market = this.procesarContactabilidadKOMMO(this.dataKOMMO, d.asesores, C, E, MP, true);
+          const agenda = this.procesarAgendamientos(this.dataRealzza, this.dataKOMMO, d.asesores, C, MP, d.nombre).data;
+          const fecha = new Date(anio, mes - 1, dia);
+          d.asesores.forEach((a, i) => {
+            const v: Record<AmbitoRz, number> = {
+              llamadas: contact[i]?.['TOTAL'] || 0, agenda: agenda[i]?.['AGENDAMIENTO'] || 0,
+              kommo: kommo[i]?.['TOTAL'] || 0, market: market[i]?.['TOTAL'] || 0,
+            };
+            const conGestion = ambs.some(k => v[k] > 0);
+            const laborable = d.horario
+              ? estadoDiaAsesor(a.viewValue, fecha, this.horariosReglas, this.horariosCambios) === 'trabaja'
+              : (fecha.getDay() !== 0 || conGestion);
+            const x = acc[i];
+            ambs.forEach(k => x.real[k] += v[k]);   // lo gestionado siempre suma
+            if (!laborable) { if (d.horario) x.descansos++; return; }
+            x.dias++;
+            ambs.forEach(k => { if (metas[k] > 0 && v[k] >= metas[k]) x.diasOk[k]++; });
+          });
+        }
+        const filas: FilaObjetivo[] = d.asesores.map((a, i) => {
+          const x = acc[i];
+          const celdas = {} as Record<AmbitoRz, CeldaObjetivo>;
+          ambs.forEach(k => {
+            const meta = metas[k] * x.dias;
+            celdas[k] = { real: x.real[k], meta, pct: meta > 0 ? x.real[k] / meta : 0, diasOk: x.diasOk[k], cumple: meta > 0 && x.real[k] >= meta };
+          });
+          return {
+            nombre: this.nombreCorto(a), completo: a.viewValue, dias: x.dias, descansos: x.descansos,
+            celdas, cumplidos: ambs.filter(k => celdas[k].cumple).length,
+          };
+        }).sort((p, q) => (q.dias > 0 ? 1 : 0) - (p.dias > 0 ? 1 : 0) || q.cumplidos - p.cumplidos || p.nombre.localeCompare(q.nombre));
+        const cumplieron = {} as Record<AmbitoRz, number>;
+        ambs.forEach(k => cumplieron[k] = filas.filter(r => r.celdas[k].cumple).length);
+        return { key: d.key, nombre: d.nombre, nota: d.nota, filas, cumplieron, todos: filas.filter(r => r.cumplidos === 4).length };
+      });
+    } finally {
+      this.fechaOverride = null;
+    }
+  }
+
+  claseObjetivo(c: CeldaObjetivo): string {
+    if (c.meta <= 0) return 'obj-na';
+    return c.cumple ? 'obj-ok' : c.pct >= 0.7 ? 'obj-medio' : 'obj-bajo';
+  }
+
+  conteoActivos(t: TiendaObjetivo): number { return t.filas.filter(r => r.dias > 0).length; }
+
+  exportarReporte(): void {
+    const wb = XLSX.utils.book_new();
+    this.reporte.forEach(t => {
+      const rows = t.filas.map(r => {
+        const o: any = { 'ASESOR': r.completo, 'DÍAS LABORABLES': r.dias };
+        if (t.key === 'REALZZA') o['DESCANSOS'] = r.descansos;
+        this.ambitosRz.forEach(a => {
+          const c = r.celdas[a.k];
+          o[`${a.t.toUpperCase()} REAL`] = c.real;
+          o[`${a.t.toUpperCase()} META`] = c.meta;
+          o[`${a.t.toUpperCase()} %`] = Math.round(c.pct * 100);
+          o[`${a.t.toUpperCase()} DÍAS OK`] = c.diasOk;
+          o[`${a.t.toUpperCase()} CUMPLIÓ`] = c.meta > 0 ? (c.cumple ? 'SI' : 'NO') : '—';
+        });
+        o['ÁMBITOS CUMPLIDOS'] = `${r.cumplidos}/4`;
+        return o;
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), t.nombre.replace('REALZZA ', 'RZ ').slice(0, 31));
+    });
+    XLSX.writeFile(wb, `objetivos_realzza_${this.reportePeriodo.slice(0, 10).replace(/\//g, '-')}.xlsx`);
+  }
+
   /** Agrega META_PCT (TOTAL de la fila ÷ meta diaria) a cada fila, para pintarla en semáforo. */
   private conMetaPct(filas: any[], meta: number): any[] {
     return filas.map(f => ({ ...f, 'META_PCT': meta > 0 ? (f['TOTAL'] || 0) / meta : 0 }));
@@ -916,6 +1076,7 @@ export class CierreGestionComponent implements OnInit {
   }
 
   private obtenerFechaSeleccionada(): { dia: number; mes: number; anio: number } | null {
+    if (this.fechaOverride) return this.fechaOverride;
     const fecha: Date = this.formCierreGestion.value.fechaGestion;
     if (!fecha) return null;
     return { dia: fecha.getDate(), mes: fecha.getMonth() + 1, anio: fecha.getFullYear() };

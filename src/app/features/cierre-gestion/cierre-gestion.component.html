@@ -16,7 +16,96 @@
         <mat-icon>search</mat-icon>
         Actualizar
     </button>
+
+    <button *ngIf="esAdmin" class="cg-btn-reporte" mat-stroked-button type="button" (click)="abrirReporte()">
+        <mat-icon>emoji_events</mat-icon>
+        Reporte de objetivos
+    </button>
 </form>
+
+<!-- REPORTE DE OBJETIVOS (solo admin): quién cumplió su meta por ámbito en las tiendas Realzza -->
+<dx-popup *ngIf="esAdmin" [(visible)]="reporteVisible" [showTitle]="true" title="Reporte de objetivos · Realzza"
+    [width]="'min(1180px, 96vw)'" [height]="'90vh'" [dragEnabled]="false" [hideOnOutsideClick]="true" [showCloseButton]="true">
+    <div *dxTemplate="let data of 'content'">
+        <div class="obj-scroll">
+            <div class="obj-barra">
+                <div class="obj-modo">
+                    <button type="button" [class.activo]="reporteModo === 'dia'" (click)="setReporteModo('dia')">Día seleccionado</button>
+                    <button type="button" [class.activo]="reporteModo === 'mes'" (click)="setReporteModo('mes')">Mes acumulado</button>
+                </div>
+                <span class="obj-periodo"><mat-icon>event</mat-icon> {{ reportePeriodo }}</span>
+                <button mat-stroked-button type="button" class="obj-export" (click)="exportarReporte()">
+                    <mat-icon>download</mat-icon> Excel
+                </button>
+            </div>
+            <p class="obj-ayuda">
+                Meta diaria por asesor × días laborables. En verde cumplió, en naranja ≥ 70 %, en rojo < 70 %.
+                <span *ngIf="reporteModo === 'mes'">"días ok" = días en que llegó a la meta diaria.</span>
+                Los conteos son los mismos de las tablas del cierre.
+            </p>
+
+            <div class="obj-tienda" *ngFor="let t of reporte">
+                <div class="obj-tienda-head">
+                    <h3>🏢 {{ t.nombre }}</h3>
+                    <span class="obj-nota">{{ t.nota }}</span>
+                </div>
+
+                <div class="obj-metas">
+                    <span>Meta diaria:</span>
+                    <label *ngFor="let a of ambitosRz">{{ a.t }}
+                        <input type="number" min="0" [(ngModel)]="reporteMetas[t.key][a.k]" (change)="generarReporte()">
+                    </label>
+                </div>
+
+                <div class="obj-resumen">
+                    <div class="obj-chip" *ngFor="let a of ambitosRz">
+                        <b>{{ t.cumplieron[a.k] }}/{{ conteoActivos(t) }}</b> cumplieron {{ a.t }}
+                    </div>
+                    <div class="obj-chip obj-chip-total"><b>{{ t.todos }}/{{ conteoActivos(t) }}</b> cumplieron los 4</div>
+                </div>
+
+                <div class="obj-tabla-wrap">
+                    <table class="obj-tabla">
+                        <thead>
+                            <tr>
+                                <th class="izq">Asesor</th>
+                                <th>Días lab.</th>
+                                <th *ngFor="let a of ambitosRz">{{ a.t }}</th>
+                                <th>Cumplió</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let r of t.filas" [class.obj-sin-dias]="r.dias === 0">
+                                <td class="izq" [title]="r.completo">{{ r.nombre }}</td>
+                                <td>
+                                    {{ r.dias }}
+                                    <small *ngIf="r.descansos > 0" class="obj-desc">+{{ r.descansos }} desc.</small>
+                                </td>
+                                <ng-container *ngIf="r.dias > 0; else descanso">
+                                    <td *ngFor="let a of ambitosRz" [class]="claseObjetivo(r.celdas[a.k])">
+                                        <div class="obj-val">{{ r.celdas[a.k].real }} / {{ r.celdas[a.k].meta }}</div>
+                                        <div class="obj-pct">{{ (r.celdas[a.k].pct * 100) | number:'1.0-0' }}%
+                                            <span *ngIf="reporteModo === 'mes'"> · {{ r.celdas[a.k].diasOk }}/{{ r.dias }} días ok</span>
+                                        </div>
+                                    </td>
+                                    <td class="obj-total" [class.obj-total-ok]="r.cumplidos === 4">
+                                        {{ r.cumplidos === 4 ? '🏆' : '' }} {{ r.cumplidos }}/4
+                                    </td>
+                                </ng-container>
+                                <ng-template #descanso>
+                                    <td [attr.colspan]="ambitosRz.length + 1" class="obj-descanso">
+                                        {{ t.key === 'REALZZA' ? 'Descanso según Horarios' : 'Sin días laborables' }}
+                                    </td>
+                                </ng-template>
+                            </tr>
+                            <tr *ngIf="!t.filas.length"><td [attr.colspan]="ambitosRz.length + 3" class="obj-descanso">Sin asesores activos en el CAP.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</dx-popup>
 
 <div class="grid-container">
     <div class="contenedorPrincipal mt-3">
