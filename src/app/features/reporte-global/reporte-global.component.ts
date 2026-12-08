@@ -91,6 +91,9 @@ export class ReporteGlobalComponent implements OnInit {
   // "Día 1 hasta hoy" en cada mes elegido (clamp al último día si el mes es más corto),
   // para comparar compañía completa (y por sede, incl. Piura/Lima) entre varios periodos.
   readonly diaCorte = new Date().getDate();
+  /** true = TODOS los meses elegidos se cortan al mismo día (del 1 al día de hoy), para
+   *  comparar "a la misma fecha"; false = meses anteriores completos + el actual a hoy. */
+  mismoCorte = false;
   comparativoAbierto = false;
   toggleComparativoAbierto(): void { this.comparativoAbierto = !this.comparativoAbierto; }
   periodosDisponibles: { key: string; anio: number; mes: number; label: string }[] = [];
@@ -429,10 +432,11 @@ export class ReporteGlobalComponent implements OnInit {
     this.cargandoComparativo = true;
     try {
       const resultados = await Promise.all(elegidos.map(async p => {
-        // Mes en curso: hasta hoy. Meses anteriores: el mes completo (sin tope de día).
+        // Mes en curso: hasta hoy. Meses anteriores: el mes completo, o —con "mismo corte"—
+        // también del 1 al día de hoy (si el mes es más corto, hasta su último día).
         const hoy = new Date();
         const esMesActual = p.anio === hoy.getFullYear() && p.mes === hoy.getMonth() + 1;
-        const dia = esMesActual ? Math.min(this.diaCorte, this.ultimoDiaDe(p.anio, p.mes)) : undefined;
+        const dia = (esMesActual || this.mismoCorte) ? Math.min(this.diaCorte, this.ultimoDiaDe(p.anio, p.mes)) : undefined;
         const [rows, motos, margen] = await Promise.all([
           lastValueFrom(this.ventas.obtenerReporteGlobal(p.anio, p.mes, dia)),
           lastValueFrom(this.ventas.obtenerReporteGlobalMotos(p.anio, p.mes, dia)),
@@ -479,7 +483,11 @@ export class ReporteGlobalComponent implements OnInit {
   private construirComparativo(resultados: { periodo: { key: string; label: string; anio: number; mes: number }; dia?: number; rows: any[]; motos: any[]; margen: any[] }[]): void {
     this.comparativoPeriodoInfo.clear();
     const norm = (e: string | null) => (e || '').toString().trim().toUpperCase();
-    const cols: ColPivot[] = resultados.map(r => ({ key: r.periodo.key, label: r.periodo.label }));
+    const hoy = new Date();
+    const cols: ColPivot[] = resultados.map(r => {
+      const esActual = r.periodo.anio === hoy.getFullYear() && r.periodo.mes === hoy.getMonth() + 1;
+      return { key: r.periodo.key, label: r.dia && !esActual ? `${r.periodo.label} (1 al ${r.dia})` : r.periodo.label };
+    });
     this.comparativoCols = cols;
 
     const kpiDefs: { key: string; label: string; moneda: boolean }[] = [
