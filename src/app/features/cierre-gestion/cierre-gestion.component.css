@@ -508,3 +508,11 @@
 .obj-descanso { color: #90a4ae; font-style: italic; }
 .obj-sin-dias td { background: #fafafa; }
 .obj-scroll { height: 100%; overflow-y: auto; padding-right: 4px; }
+.obj-vistas { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.obj-vistas button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cfd8dc; background: #fff; border-radius: 8px; padding: 7px 14px; cursor: pointer; font-weight: 600; color: #455a64; }
+.obj-vistas button.activo { background: #0d47a1; border-color: #0d47a1; color: #fff; }
+.obj-vistas mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.obj-click { cursor: pointer; text-decoration: underline dotted; }
+.obj-click:hover { background: #e3f2fd; }
+.obj-fila-total td { font-weight: 700; background: #f5f7f9; }
+.obj-cargando { font-size: 12px; color: #1565c0; margin-bottom: 8px; }

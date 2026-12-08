@@ -32,20 +32,38 @@ interface BloqueTienda {
 // Reporte de cumplimiento de objetivos (solo admin) — tiendas Realzza.
 type AmbitoRz = 'llamadas' | 'agenda' | 'kommo' | 'market';
 interface MetasRz { llamadas: number; agenda: number; kommo: number; market: number; }
-interface CeldaObjetivo { real: number; meta: number; pct: number; diasOk: number; cumple: boolean; }
+interface CeldaObjetivo { real: number; meta: number; pct: number; diasOk: number; cumple: boolean; aplica: boolean; }
 interface FilaObjetivo {
   nombre: string; completo: string;
   dias: number;          // días laborables del período
   descansos: number;     // días de descanso (Chiclayo, según Horarios)
   celdas: Record<AmbitoRz, CeldaObjetivo>;
-  cumplidos: number;     // ámbitos cumplidos (0-4)
+  cumplidos: number;     // ámbitos cumplidos
+  aplicables: number;    // ámbitos que le aplican (Ernesto no maneja KOMMO → 3)
 }
 interface TiendaObjetivo {
   key: string; nombre: string; nota: string;
   filas: FilaObjetivo[];
   cumplieron: Record<AmbitoRz, number>;
-  todos: number;         // asesores que cumplieron los 4 ámbitos
+  todos: number;         // asesores que cumplieron TODOS sus ámbitos
 }
+
+// Atención de agendamientos: cada agendamiento (motivo "CONSULTARÁ - AGENDAR...") se cruza
+// con las gestiones POSTERIORES del mismo cliente (DNI o celular), en gestión Realzza y KOMMO.
+type EstadoAgenda = 'ATENDIDO' | 'ATENDIDO TARDE' | 'REAGENDADO' | 'NO ATENDIDO' | 'PROGRAMADO';
+interface AgendaDetalle {
+  tienda: string; asesor: string; asesorCorto: string; origen: string;
+  cliente: string; dni: string; celular: string;
+  fechaAgendado: string; fechaProgramada: string;
+  estado: EstadoAgenda;
+  atencionFecha: string; atencionAsesor: string; atencionResultado: string;
+}
+interface AgendaFilaAsesor {
+  asesor: string; corto: string;
+  agendados: number; atendidos: number; tarde: number; reagendados: number; noAtendidos: number; programados: number;
+  pct: number;           // (atendidos + tarde + reagendados) / (agendados - programados)
+}
+interface AgendaTienda { key: string; nombre: string; filas: AgendaFilaAsesor[]; total: AgendaFilaAsesor; }
 
 @Component({
   selector: 'app-cierre-gestion',
@@ -617,14 +635,241 @@ export class CierreGestionComponent implements OnInit {
     'REALZZA LIMA': { llamadas: 50, agenda: 5, kommo: 5, market: 5 },
   };
 
+  reporteVista: 'objetivos' | 'agenda' = 'objetivos';
+
   abrirReporte(): void {
     this.reporteVisible = true;
     this.generarReporte();
+    if (this.reporteVista === 'agenda') this.generarAtencion();
   }
 
   setReporteModo(m: 'dia' | 'mes'): void {
     this.reporteModo = m;
     this.generarReporte();
+    if (this.reporteVista === 'agenda') this.generarAtencion();
+  }
+
+  setReporteVista(v: 'objetivos' | 'agenda'): void {
+    this.reporteVista = v;
+    if (v === 'agenda') this.generarAtencion();
+  }
+
+  // ══════════ ATENCIÓN DE AGENDAMIENTOS ══════════
+  // Por cada agendamiento creado en el período (gestión Realzza + KOMMO + Market Place de
+  // los asesores de cada tienda) busca la PRIMERA gestión posterior del mismo cliente (por
+  // DNI o celular, de cualquier asesor y en cualquiera de las 2 fuentes):
+  //  · ATENDIDO        → hubo gestión hasta el día programado.
+  //  · ATENDIDO TARDE  → hubo gestión, pero después del día programado.
+  //  · REAGENDADO      → la siguiente gestión volvió a agendar (sí lo llamó).
+  //  · NO ATENDIDO     → ya pasó el día programado y nadie volvió a gestionarlo.
+  //  · PROGRAMADO      → aún no llega (o es hoy) el día programado y no se ha gestionado.
+  // Una gestión cuenta como seguimiento solo si es de otro día o ≥ 60 min después (para no
+  // tomar como "atención" el registro de otro teléfono del mismo cliente en la misma llamada).
+  // En meses pasados se traen además las gestiones hasta 31 días después del fin de mes.
+  atencionCargando = false;
+  atencion: AgendaTienda[] = [];
+  atencionDetalle: AgendaDetalle[] = [];
+  atencionFiltro: { asesor?: string; estado?: string } = {};
+  private atencionExtra: { clave: string; realzza: any[]; kommo: any[] } | null = null;
+
+  get atencionDetalleFiltrado(): AgendaDetalle[] {
+    const f = this.atencionFiltro;
+    return this.atencionDetalle.filter(d => (!f.asesor || d.asesor === f.asesor) && (!f.estado || d.estado === f.estado));
+  }
+
+  filtrarAtencion(asesor?: string, estado?: string): void {
+    this.atencionFiltro = { asesor, estado };
+  }
+
+  textoFiltroAtencion(): string {
+    const f = this.atencionFiltro;
+    if (!f.asesor && !f.estado) return 'Todos los agendamientos';
+    const corto = f.asesor ? (this.atencionDetalle.find(d => d.asesor === f.asesor)?.asesorCorto || f.asesor) : '';
+    return [corto, f.estado].filter(Boolean).join(' · ');
+  }
+
+  async generarAtencion(): Promise<void> {
+    const f: Date = this.formCierreGestion?.value?.fechaGestion;
+    if (!f) { this.atencion = []; this.atencionDetalle = []; return; }
+    const anio = f.getFullYear(), mes = f.getMonth() + 1, diaSel = f.getDate();
+    const hoy = new Date();
+    const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+    const esMesActual = hoy.getFullYear() === anio && hoy.getMonth() + 1 === mes;
+
+    // Seguimientos: el mes cargado + (si el mes ya pasó) hasta 31 días después.
+    let realzza = this.dataRealzza, kommo = this.dataKOMMO;
+    if (!esMesActual) {
+      const clave = `${anio}-${mes}`;
+      if (this.atencionExtra?.clave !== clave) {
+        this.atencionCargando = true;
+        try {
+          const desde = new Date(anio, mes, 1);
+          const finExtra = new Date(anio, mes, 31);
+          const hasta = finExtra > hoy ? hoy : finExtra;
+          const [r, k] = desde <= hasta ? await Promise.all([
+            lastValueFrom(this.service.getSheetDataCampoRango({ desde, hasta })).catch(() => [] as any[]),
+            lastValueFrom(this.service.getSheetKOMMORango({ desde, hasta })).catch(() => [] as any[]),
+          ]) : [[] as any[], [] as any[]];
+          this.atencionExtra = { clave, realzza: r || [], kommo: k || [] };
+        } finally { this.atencionCargando = false; }
+      }
+      realzza = [...realzza, ...this.atencionExtra!.realzza];
+      kommo = [...kommo, ...this.atencionExtra!.kommo];
+    }
+
+    const AGENDAR = 'CONSULTARÁ - AGENDAR PARA RESPUESTA (INTERNO)';
+    const dig = (v: any) => (v ?? '').toString().replace(/\D/g, '');
+    const cel9 = (v: any) => { const d = dig(v); return d.length >= 9 && /[1-9]/.test(d) ? d.slice(-9) : ''; };
+    const dniOk = (v: any) => { const d = dig(v); return /[1-9]/.test(d) && d.length >= 6 ? d : ''; };
+    const ddmm = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const parse = (s: string): Date | null => {
+      if (!s || !s.includes('/')) return null;
+      const [fe, ho] = s.trim().split(' ');
+      const [d, m, a] = fe.split('/').map(Number);
+      const [h, mi, se] = (ho || '0:0:0').split(':').map(Number);
+      const dt = new Date(a, (m || 1) - 1, d || 1, h || 0, mi || 0, se || 0);
+      return isNaN(dt.getTime()) ? null : dt;
+    };
+
+    // Normaliza las 2 fuentes a un registro común.
+    type Reg = { ts: Date; asesor: string; dni: string; cel: string; estado: string; resultado: string;
+                 motivo: string; programada: Date | null; origen: string; cliente: string };
+    const regs: Reg[] = [];
+    realzza.forEach(r => {
+      const ts = parse(r['Marca temporal']); if (!ts) return;
+      regs.push({ ts, asesor: (r['ASESOR REALZZA'] || '').toUpperCase().trim(), dni: dniOk(r['DNI CLIENTE']), cel: cel9(r['CELULAR GESTIONADO']),
+        estado: (r['ESTADO DE GESTIÓN'] || '').toUpperCase().trim(), resultado: (r['RESULTADO DE GESTIÓN'] || '').toUpperCase().trim(),
+        motivo: (r['MOTIVO INTERÉS'] || '').toUpperCase().trim(), programada: parse(r['FECHA DE INTERÉS AGENDAMIENTO'] || ''),
+        origen: 'GESTIÓN', cliente: '' });
+    });
+    kommo.forEach(r => {
+      const ts = parse(r['Marca temporal']); if (!ts) return;
+      const asesor = (r['ASESOR REALZZA'] || r['ASESOR CONTACT'] || '').toUpperCase().trim();
+      regs.push({ ts, asesor, dni: dniOk(r['DNI CLIENTE REALZZA'] || r['DNI CLIENTE']), cel: cel9(r['CELULAR GESTIONADO REALZZA'] || r['CELULAR GESTIONADO']),
+        estado: (r['ESTADO DE GESTIÓN REALZZA'] || r['ESTADO DE GESTIÓN'] || '').toUpperCase().trim(),
+        resultado: (r['RESULTADO DE GESTIÓN'] || '').toUpperCase().trim(),
+        motivo: (r['MOTIVO INTERÉS'] || '').toUpperCase().trim(), programada: parse(r['FECHA DE INTERÉS AGENDAMIENTO'] || ''),
+        origen: this.esMarketPlace(r, 'MARKET PLACE R') || this.esMarketPlace(r, 'MARKET PLACE L') ? 'MARKET PLACE' : 'KOMMO',
+        cliente: (r['NOMBRE CLIENTE'] || '').toString().trim() });
+    });
+    // Índice por cliente (DNI y celular).
+    const idx = new Map<string, Reg[]>();
+    const add = (k: string, r: Reg) => { if (!idx.has(k)) idx.set(k, []); idx.get(k)!.push(r); };
+    regs.forEach(r => { if (r.dni) add('d:' + r.dni, r); if (r.cel) add('c:' + r.cel, r); });
+
+    // Período de creación del agendamiento.
+    const desdeP = new Date(anio, mes - 1, this.reporteModo === 'dia' ? diaSel : 1);
+    const hastaP = new Date(anio, mes - 1, diaSel, 23, 59, 59);
+
+    const defs = [
+      { key: 'REALZZA', nombre: 'REALZZA CHICLAYO', asesores: this.asesoresRealzzaChiclayoContactables },
+      { key: 'REALZZA PIURA', nombre: 'REALZZA PIURA', asesores: this.asesoresDeTienda('REALZZA PIURA') },
+      { key: 'REALZZA LIMA', nombre: 'REALZZA LIMA', asesores: this.asesoresDeTienda('REALZZA LIMA') },
+    ];
+    const detalle: AgendaDetalle[] = [];
+    const vacia = (asesor: string, corto: string): AgendaFilaAsesor =>
+      ({ asesor, corto, agendados: 0, atendidos: 0, tarde: 0, reagendados: 0, noAtendidos: 0, programados: 0, pct: 0 });
+    const cerrar = (x: AgendaFilaAsesor) => {
+      const base = x.agendados - x.programados;
+      x.pct = base > 0 ? (x.atendidos + x.tarde + x.reagendados) / base : 0;
+    };
+    const soloDia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+    this.atencion = defs.map(d => {
+      const filas = d.asesores.map(a => {
+        const nom = a.viewValue.toUpperCase().trim();
+        const fila = vacia(nom, this.nombreCorto(a));
+        const vistos = new Set<string>();
+        regs.filter(r => r.asesor === nom && r.motivo === AGENDAR && r.ts >= desdeP && r.ts <= hastaP)
+          .sort((p, q) => p.ts.getTime() - q.ts.getTime())
+          .forEach(ag => {
+            // Un mismo cliente agendado 2 veces el mismo día (p. ej. 2 teléfonos) = 1 agendamiento.
+            const idCli = ag.dni || ag.cel || `${ag.ts.getTime()}`;
+            const k = `${idCli}|${ag.ts.toDateString()}`;
+            if (vistos.has(k)) return;
+            vistos.add(k);
+
+            const cand = new Set<Reg>([...(ag.dni ? idx.get('d:' + ag.dni) || [] : []), ...(ag.cel ? idx.get('c:' + ag.cel) || [] : [])]);
+            const minimo = ag.ts.getTime() + 60 * 60 * 1000;
+            const siguiente = [...cand]
+              .filter(r => r !== ag && r.ts > ag.ts && (r.ts.getTime() >= minimo || r.ts.toDateString() !== ag.ts.toDateString()))
+              .sort((p, q) => p.ts.getTime() - q.ts.getTime())[0];
+            const prog = ag.programada ? soloDia(ag.programada) : null;
+            const limite = prog || soloDia(ag.ts);
+
+            let estado: EstadoAgenda;
+            if (siguiente) {
+              estado = siguiente.motivo === AGENDAR ? 'REAGENDADO' : soloDia(siguiente.ts) <= limite ? 'ATENDIDO' : 'ATENDIDO TARDE';
+            } else {
+              estado = limite >= hoy0 ? 'PROGRAMADO' : 'NO ATENDIDO';
+            }
+            fila.agendados++;
+            if (estado === 'ATENDIDO') fila.atendidos++;
+            else if (estado === 'ATENDIDO TARDE') fila.tarde++;
+            else if (estado === 'REAGENDADO') fila.reagendados++;
+            else if (estado === 'NO ATENDIDO') fila.noAtendidos++;
+            else fila.programados++;
+
+            detalle.push({
+              tienda: d.nombre, asesor: nom, asesorCorto: fila.corto, origen: ag.origen,
+              cliente: ag.cliente, dni: ag.dni || 'SIN DNI', celular: ag.cel || 'SIN CELULAR',
+              fechaAgendado: `${ddmm(ag.ts)} ${hhmm(ag.ts)}`, fechaProgramada: prog ? ddmm(prog) : '—',
+              estado,
+              atencionFecha: siguiente ? `${ddmm(siguiente.ts)} ${hhmm(siguiente.ts)}` : '',
+              atencionAsesor: siguiente ? nombreCortoCompartido(siguiente.asesor) : '',
+              atencionResultado: siguiente ? [siguiente.estado, siguiente.resultado].filter(Boolean).join(' · ') : '',
+            });
+          });
+        cerrar(fila);
+        return fila;
+      }).filter(x => x.agendados > 0)
+        .sort((p, q) => q.agendados - p.agendados);
+      const total = vacia('', 'TOTAL');
+      filas.forEach(x => {
+        total.agendados += x.agendados; total.atendidos += x.atendidos; total.tarde += x.tarde;
+        total.reagendados += x.reagendados; total.noAtendidos += x.noAtendidos; total.programados += x.programados;
+      });
+      cerrar(total);
+      return { key: d.key, nombre: d.nombre, filas, total };
+    });
+    this.atencionDetalle = detalle;
+    this.atencionFiltro = {};
+  }
+
+  filasAtencion(t: AgendaTienda): AgendaFilaAsesor[] {
+    return t.filas.length ? [...t.filas, t.total] : [];
+  }
+
+  claseAtencion(x: AgendaFilaAsesor): string {
+    if (x.agendados - x.programados <= 0) return 'obj-na';
+    return x.pct >= 0.9 ? 'obj-ok' : x.pct >= 0.7 ? 'obj-medio' : 'obj-bajo';
+  }
+
+  onCellAtencion(e: any): void {
+    if (e.rowType !== 'data' || e.column?.dataField !== 'estado') return;
+    const c: Record<string, string> = {
+      'ATENDIDO': '#c8e6c9', 'ATENDIDO TARDE': '#e6ee9c', 'REAGENDADO': '#fff9c4', 'NO ATENDIDO': '#ffcdd2', 'PROGRAMADO': '#e3f2fd',
+    };
+    if (c[e.value]) e.cellElement.style.setProperty('background-color', c[e.value], 'important');
+    e.cellElement.style.fontWeight = '700';
+  }
+
+  exportarAtencion(): void {
+    const wb = XLSX.utils.book_new();
+    const resumen: any[] = [];
+    this.atencion.forEach(t => this.filasAtencion(t).forEach(x => resumen.push({
+      'TIENDA': t.nombre, 'ASESOR': x === t.total ? 'TOTAL' : x.asesor, 'AGENDADOS': x.agendados,
+      'ATENDIDOS': x.atendidos, 'ATENDIDOS TARDE': x.tarde, 'REAGENDADOS': x.reagendados,
+      'NO ATENDIDOS': x.noAtendidos, 'PROGRAMADOS': x.programados, '% CON SEGUIMIENTO': Math.round(x.pct * 100),
+    })));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumen), 'Resumen');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(this.atencionDetalle.map(d => ({
+      'TIENDA': d.tienda, 'ASESOR': d.asesor, 'ORIGEN': d.origen, 'CLIENTE': d.cliente, 'DNI': d.dni, 'CELULAR': d.celular,
+      'AGENDADO': d.fechaAgendado, 'DÍA PROGRAMADO': d.fechaProgramada, 'ESTADO': d.estado,
+      'SIGUIENTE GESTIÓN': d.atencionFecha, 'POR': d.atencionAsesor, 'RESULTADO': d.atencionResultado,
+    }))), 'Detalle');
+    XLSX.writeFile(wb, `atencion_agendamientos_${this.reportePeriodo.slice(0, 10).replace(/\//g, '-')}.xlsx`);
   }
 
   generarReporte(): void {
@@ -689,25 +934,42 @@ export class CierreGestionComponent implements OnInit {
           const x = acc[i];
           const celdas = {} as Record<AmbitoRz, CeldaObjetivo>;
           ambs.forEach(k => {
-            const meta = metas[k] * x.dias;
-            celdas[k] = { real: x.real[k], meta, pct: meta > 0 ? x.real[k] / meta : 0, diasOk: x.diasOk[k], cumple: meta > 0 && x.real[k] >= meta };
+            const aplica = this.ambitoAplica(a.viewValue, k);
+            const meta = aplica ? metas[k] * x.dias : 0;
+            celdas[k] = { real: x.real[k], meta, pct: meta > 0 ? x.real[k] / meta : 0, diasOk: aplica ? x.diasOk[k] : 0, cumple: meta > 0 && x.real[k] >= meta, aplica };
           });
           return {
             nombre: this.nombreCorto(a), completo: a.viewValue, dias: x.dias, descansos: x.descansos,
             celdas, cumplidos: ambs.filter(k => celdas[k].cumple).length,
+            aplicables: ambs.filter(k => celdas[k].aplica).length,
           };
-        }).sort((p, q) => (q.dias > 0 ? 1 : 0) - (p.dias > 0 ? 1 : 0) || q.cumplidos - p.cumplidos || p.nombre.localeCompare(q.nombre));
+        }).sort((p, q) => (q.dias > 0 ? 1 : 0) - (p.dias > 0 ? 1 : 0)
+          || (q.cumplidos / (q.aplicables || 1)) - (p.cumplidos / (p.aplicables || 1)) || p.nombre.localeCompare(q.nombre));
         const cumplieron = {} as Record<AmbitoRz, number>;
         ambs.forEach(k => cumplieron[k] = filas.filter(r => r.celdas[k].cumple).length);
-        return { key: d.key, nombre: d.nombre, nota: d.nota, filas, cumplieron, todos: filas.filter(r => r.cumplidos === 4).length };
+        return { key: d.key, nombre: d.nombre, nota: d.nota, filas, cumplieron,
+          todos: filas.filter(r => r.dias > 0 && r.cumplidos === r.aplicables).length };
       });
     } finally {
       this.fechaOverride = null;
     }
   }
 
+  // Ámbitos que NO aplican a un asesor (no maneja esa herramienta) — no tienen meta ni
+  // cuentan para "cumplió todos". Ernesto (Chiclayo) no maneja KOMMO.
+  private readonly AMBITOS_NO_APLICA: Record<string, AmbitoRz[]> = {
+    'MONTALVO LUYO ERNESTO ADOLFO': ['kommo'],
+  };
+  private ambitoAplica(asesor: string, k: AmbitoRz): boolean {
+    return !(this.AMBITOS_NO_APLICA[asesor.toUpperCase().trim()] || []).includes(k);
+  }
+  /** Asesores con días laborables a los que aplica el ámbito (denominador de los chips). */
+  aplicanA(t: TiendaObjetivo, k: AmbitoRz): number {
+    return t.filas.filter(r => r.dias > 0 && r.celdas[k].aplica).length;
+  }
+
   claseObjetivo(c: CeldaObjetivo): string {
-    if (c.meta <= 0) return 'obj-na';
+    if (!c.aplica || c.meta <= 0) return 'obj-na';
     return c.cumple ? 'obj-ok' : c.pct >= 0.7 ? 'obj-medio' : 'obj-bajo';
   }
 
@@ -725,9 +987,9 @@ export class CierreGestionComponent implements OnInit {
           o[`${a.t.toUpperCase()} META`] = c.meta;
           o[`${a.t.toUpperCase()} %`] = Math.round(c.pct * 100);
           o[`${a.t.toUpperCase()} DÍAS OK`] = c.diasOk;
-          o[`${a.t.toUpperCase()} CUMPLIÓ`] = c.meta > 0 ? (c.cumple ? 'SI' : 'NO') : '—';
+          o[`${a.t.toUpperCase()} CUMPLIÓ`] = !c.aplica ? 'NO APLICA' : c.meta > 0 ? (c.cumple ? 'SI' : 'NO') : '—';
         });
-        o['ÁMBITOS CUMPLIDOS'] = `${r.cumplidos}/4`;
+        o['ÁMBITOS CUMPLIDOS'] = `${r.cumplidos}/${r.aplicables}`;
         return o;
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), t.nombre.replace('REALZZA ', 'RZ ').slice(0, 31));

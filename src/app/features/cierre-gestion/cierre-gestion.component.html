@@ -28,16 +28,25 @@
     [width]="'min(1180px, 96vw)'" [height]="'90vh'" [dragEnabled]="false" [hideOnOutsideClick]="true" [showCloseButton]="true">
     <div *dxTemplate="let data of 'content'">
         <div class="obj-scroll">
+            <div class="obj-vistas">
+                <button type="button" [class.activo]="reporteVista === 'objetivos'" (click)="setReporteVista('objetivos')">
+                    <mat-icon>emoji_events</mat-icon> Cumplimiento de objetivos
+                </button>
+                <button type="button" [class.activo]="reporteVista === 'agenda'" (click)="setReporteVista('agenda')">
+                    <mat-icon>event_available</mat-icon> Atención de agendamientos
+                </button>
+            </div>
             <div class="obj-barra">
                 <div class="obj-modo">
                     <button type="button" [class.activo]="reporteModo === 'dia'" (click)="setReporteModo('dia')">Día seleccionado</button>
                     <button type="button" [class.activo]="reporteModo === 'mes'" (click)="setReporteModo('mes')">Mes acumulado</button>
                 </div>
                 <span class="obj-periodo"><mat-icon>event</mat-icon> {{ reportePeriodo }}</span>
-                <button mat-stroked-button type="button" class="obj-export" (click)="exportarReporte()">
+                <button mat-stroked-button type="button" class="obj-export" (click)="reporteVista === 'objetivos' ? exportarReporte() : exportarAtencion()">
                     <mat-icon>download</mat-icon> Excel
                 </button>
             </div>
+            <ng-container *ngIf="reporteVista === 'objetivos'">
             <p class="obj-ayuda">
                 Meta diaria por asesor × días laborables. En verde cumplió, en naranja ≥ 70 %, en rojo < 70 %.
                 <span *ngIf="reporteModo === 'mes'">"días ok" = días en que llegó a la meta diaria.</span>
@@ -59,9 +68,9 @@
 
                 <div class="obj-resumen">
                     <div class="obj-chip" *ngFor="let a of ambitosRz">
-                        <b>{{ t.cumplieron[a.k] }}/{{ conteoActivos(t) }}</b> cumplieron {{ a.t }}
+                        <b>{{ t.cumplieron[a.k] }}/{{ aplicanA(t, a.k) }}</b> cumplieron {{ a.t }}
                     </div>
-                    <div class="obj-chip obj-chip-total"><b>{{ t.todos }}/{{ conteoActivos(t) }}</b> cumplieron los 4</div>
+                    <div class="obj-chip obj-chip-total"><b>{{ t.todos }}/{{ conteoActivos(t) }}</b> cumplieron todos sus ámbitos</div>
                 </div>
 
                 <div class="obj-tabla-wrap">
@@ -83,13 +92,16 @@
                                 </td>
                                 <ng-container *ngIf="r.dias > 0; else descanso">
                                     <td *ngFor="let a of ambitosRz" [class]="claseObjetivo(r.celdas[a.k])">
-                                        <div class="obj-val">{{ r.celdas[a.k].real }} / {{ r.celdas[a.k].meta }}</div>
-                                        <div class="obj-pct">{{ (r.celdas[a.k].pct * 100) | number:'1.0-0' }}%
-                                            <span *ngIf="reporteModo === 'mes'"> · {{ r.celdas[a.k].diasOk }}/{{ r.dias }} días ok</span>
-                                        </div>
+                                        <ng-container *ngIf="r.celdas[a.k].aplica; else noAplica">
+                                            <div class="obj-val">{{ r.celdas[a.k].real }} / {{ r.celdas[a.k].meta }}</div>
+                                            <div class="obj-pct">{{ (r.celdas[a.k].pct * 100) | number:'1.0-0' }}%
+                                                <span *ngIf="reporteModo === 'mes'"> · {{ r.celdas[a.k].diasOk }}/{{ r.dias }} días ok</span>
+                                            </div>
+                                        </ng-container>
+                                        <ng-template #noAplica><div class="obj-pct">No aplica</div></ng-template>
                                     </td>
-                                    <td class="obj-total" [class.obj-total-ok]="r.cumplidos === 4">
-                                        {{ r.cumplidos === 4 ? '🏆' : '' }} {{ r.cumplidos }}/4
+                                    <td class="obj-total" [class.obj-total-ok]="r.cumplidos === r.aplicables">
+                                        {{ r.cumplidos === r.aplicables ? '🏆' : '' }} {{ r.cumplidos }}/{{ r.aplicables }}
                                     </td>
                                 </ng-container>
                                 <ng-template #descanso>
@@ -103,6 +115,72 @@
                     </table>
                 </div>
             </div>
+            </ng-container>
+
+            <!-- ATENCIÓN DE AGENDAMIENTOS -->
+            <ng-container *ngIf="reporteVista === 'agenda'">
+            <p class="obj-ayuda">
+                Agendamientos creados en el período (gestión Realzza + KOMMO + Market Place) cruzados con la siguiente gestión
+                del mismo cliente (DNI o celular, de cualquier asesor). <b>Atendido</b>: se gestionó hasta el día programado ·
+                <b>Tarde</b>: después del día programado · <b>Reagendado</b>: se llamó y se volvió a agendar ·
+                <b>No atendido</b>: pasó el día y nadie lo gestionó · <b>Programado</b>: aún no llega su día.
+                % = con seguimiento ÷ (agendados − programados). Haz clic en un número para ver el detalle.
+            </p>
+            <div class="obj-cargando" *ngIf="atencionCargando">Trayendo las gestiones del mes siguiente…</div>
+
+            <div class="obj-tienda" *ngFor="let t of atencion">
+                <div class="obj-tienda-head"><h3>🏢 {{ t.nombre }}</h3></div>
+                <div class="obj-tabla-wrap">
+                    <table class="obj-tabla">
+                        <thead>
+                            <tr>
+                                <th class="izq">Asesor</th><th>Agendados</th><th>Atendidos</th><th>Tarde</th>
+                                <th>Reagendados</th><th>No atendidos</th><th>Programados</th><th>% con seguimiento</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr *ngFor="let x of filasAtencion(t)" [class.obj-fila-total]="x === t.total">
+                                <td class="izq" [title]="x.asesor">{{ x.corto }}</td>
+                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined)">{{ x.agendados }}</td>
+                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined, 'ATENDIDO')">{{ x.atendidos }}</td>
+                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined, 'ATENDIDO TARDE')">{{ x.tarde }}</td>
+                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined, 'REAGENDADO')">{{ x.reagendados }}</td>
+                                <td class="obj-click" [class.obj-bajo]="x.noAtendidos > 0" (click)="filtrarAtencion(x.asesor || undefined, 'NO ATENDIDO')">{{ x.noAtendidos }}</td>
+                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined, 'PROGRAMADO')">{{ x.programados }}</td>
+                                <td [class]="claseAtencion(x)">
+                                    {{ x.agendados - x.programados > 0 ? ((x.pct * 100 | number:'1.0-0') + '%') : '—' }}
+                                </td>
+                            </tr>
+                            <tr *ngIf="!t.filas.length"><td colspan="8" class="obj-descanso">Sin agendamientos en el período.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="obj-tienda" *ngIf="atencionDetalle.length">
+                <div class="obj-tienda-head">
+                    <h3>📋 Detalle — {{ textoFiltroAtencion() }}</h3>
+                    <button mat-button type="button" *ngIf="atencionFiltro.asesor || atencionFiltro.estado" (click)="filtrarAtencion()">Ver todos</button>
+                </div>
+                <dx-data-grid [dataSource]="atencionDetalleFiltrado" [showBorders]="true" [columnAutoWidth]="true" [rowAlternationEnabled]="true"
+                    [wordWrapEnabled]="true" (onCellPrepared)="onCellAtencion($event)">
+                    <dxo-filter-row [visible]="true"></dxo-filter-row>
+                    <dxo-paging [pageSize]="15"></dxo-paging>
+                    <dxi-column dataField="tienda" caption="Tienda"></dxi-column>
+                    <dxi-column dataField="asesorCorto" caption="Asesor"></dxi-column>
+                    <dxi-column dataField="origen" caption="Origen"></dxi-column>
+                    <dxi-column dataField="cliente" caption="Cliente"></dxi-column>
+                    <dxi-column dataField="dni" caption="DNI"></dxi-column>
+                    <dxi-column dataField="celular" caption="Celular"></dxi-column>
+                    <dxi-column dataField="fechaAgendado" caption="Agendado"></dxi-column>
+                    <dxi-column dataField="fechaProgramada" caption="Día programado"></dxi-column>
+                    <dxi-column dataField="estado" caption="Estado" alignment="center"></dxi-column>
+                    <dxi-column dataField="atencionFecha" caption="Siguiente gestión"></dxi-column>
+                    <dxi-column dataField="atencionAsesor" caption="Por"></dxi-column>
+                    <dxi-column dataField="atencionResultado" caption="Resultado"></dxi-column>
+                </dx-data-grid>
+            </div>
+            </ng-container>
         </div>
     </div>
 </dx-popup>
