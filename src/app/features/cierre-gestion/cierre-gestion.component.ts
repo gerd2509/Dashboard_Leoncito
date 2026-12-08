@@ -672,13 +672,23 @@ export class CierreGestionComponent implements OnInit {
   atencionFiltro: { asesor?: string; estado?: string } = {};
   private atencionExtra: { clave: string; realzza: any[]; kommo: any[] } | null = null;
 
-  get atencionDetalleFiltrado(): AgendaDetalle[] {
-    const f = this.atencionFiltro;
-    return this.atencionDetalle.filter(d => (!f.asesor || d.asesor === f.asesor) && (!f.estado || d.estado === f.estado));
-  }
+  // Lista FIJA para la grilla del popup de detalle (un getter devolvía un arreglo nuevo en
+  // cada ciclo de detección y la grilla quedaba en blanco).
+  atencionDetalleVista: AgendaDetalle[] = [];
+  detalleAtencionVisible = false;
 
+  /** Abre el popup de detalle filtrado por asesor y/o estado (sin filtros = todos). */
   filtrarAtencion(asesor?: string, estado?: string): void {
     this.atencionFiltro = { asesor, estado };
+    const f = this.atencionFiltro;
+    this.atencionDetalleVista = this.atencionDetalle.filter(d => (!f.asesor || d.asesor === f.asesor) && (!f.estado || d.estado === f.estado));
+    this.detalleAtencionVisible = true;
+  }
+
+  /** Clase de color por estado (mismos colores del módulo de Agendamientos). */
+  claseEstadoAgenda(e: string): string {
+    return ({ 'ATENDIDO': 'ag-atendido', 'ATENDIDO TARDE': 'ag-tarde', 'REAGENDADO': 'ag-reagendado',
+      'NO ATENDIDO': 'ag-noatendido', 'PROGRAMADO': 'ag-programado' } as Record<string, string>)[e] || '';
   }
 
   textoFiltroAtencion(): string {
@@ -848,10 +858,15 @@ export class CierreGestionComponent implements OnInit {
 
   onCellAtencion(e: any): void {
     if (e.rowType !== 'data' || e.column?.dataField !== 'estado') return;
-    const c: Record<string, string> = {
-      'ATENDIDO': '#c8e6c9', 'ATENDIDO TARDE': '#e6ee9c', 'REAGENDADO': '#fff9c4', 'NO ATENDIDO': '#ffcdd2', 'PROGRAMADO': '#e3f2fd',
+    const c: Record<string, [string, string]> = {
+      'ATENDIDO': ['#c8e6c9', '#1b5e20'], 'ATENDIDO TARDE': ['#ffe0b2', '#e65100'], 'REAGENDADO': ['#fff9c4', '#7a5a00'],
+      'NO ATENDIDO': ['#ffcdd2', '#b71c1c'], 'PROGRAMADO': ['#bbdefb', '#0d47a1'],
     };
-    if (c[e.value]) e.cellElement.style.setProperty('background-color', c[e.value], 'important');
+    const col = c[e.value];
+    if (col) {
+      e.cellElement.style.setProperty('background-color', col[0], 'important');
+      e.cellElement.style.setProperty('color', col[1], 'important');
+    }
     e.cellElement.style.fontWeight = '700';
   }
 

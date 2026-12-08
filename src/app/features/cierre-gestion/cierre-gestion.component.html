@@ -127,6 +127,14 @@
                 % = con seguimiento ÷ (agendados − programados). Haz clic en un número para ver el detalle.
             </p>
             <div class="obj-cargando" *ngIf="atencionCargando">Trayendo las gestiones del mes siguiente…</div>
+            <div class="ag-leyenda">
+                <span class="ag-atendido">Atendido</span><span class="ag-tarde">Atendido tarde</span>
+                <span class="ag-reagendado">Reagendado</span><span class="ag-noatendido">No atendido</span>
+                <span class="ag-programado">Programado (vigente)</span>
+                <button mat-stroked-button type="button" *ngIf="atencionDetalle.length" (click)="filtrarAtencion()">
+                    <mat-icon>list</mat-icon> Ver todo el detalle
+                </button>
+            </div>
 
             <div class="obj-tienda" *ngFor="let t of atencion">
                 <div class="obj-tienda-head"><h3>🏢 {{ t.nombre }}</h3></div>
@@ -134,19 +142,21 @@
                     <table class="obj-tabla">
                         <thead>
                             <tr>
-                                <th class="izq">Asesor</th><th>Agendados</th><th>Atendidos</th><th>Tarde</th>
-                                <th>Reagendados</th><th>No atendidos</th><th>Programados</th><th>% con seguimiento</th>
+                                <th class="izq">Asesor</th><th>Agendados</th>
+                                <th class="ag-h ag-atendido">Atendidos</th><th class="ag-h ag-tarde">Tarde</th>
+                                <th class="ag-h ag-reagendado">Reagendados</th><th class="ag-h ag-noatendido">No atendidos</th>
+                                <th class="ag-h ag-programado">Programados</th><th>% con seguimiento</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr *ngFor="let x of filasAtencion(t)" [class.obj-fila-total]="x === t.total">
                                 <td class="izq" [title]="x.asesor">{{ x.corto }}</td>
                                 <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined)">{{ x.agendados }}</td>
-                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined, 'ATENDIDO')">{{ x.atendidos }}</td>
-                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined, 'ATENDIDO TARDE')">{{ x.tarde }}</td>
-                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined, 'REAGENDADO')">{{ x.reagendados }}</td>
-                                <td class="obj-click" [class.obj-bajo]="x.noAtendidos > 0" (click)="filtrarAtencion(x.asesor || undefined, 'NO ATENDIDO')">{{ x.noAtendidos }}</td>
-                                <td class="obj-click" (click)="filtrarAtencion(x.asesor || undefined, 'PROGRAMADO')">{{ x.programados }}</td>
+                                <td class="obj-click ag-c ag-atendido" (click)="filtrarAtencion(x.asesor || undefined, 'ATENDIDO')">{{ x.atendidos }}</td>
+                                <td class="obj-click ag-c ag-tarde" (click)="filtrarAtencion(x.asesor || undefined, 'ATENDIDO TARDE')">{{ x.tarde }}</td>
+                                <td class="obj-click ag-c ag-reagendado" (click)="filtrarAtencion(x.asesor || undefined, 'REAGENDADO')">{{ x.reagendados }}</td>
+                                <td class="obj-click ag-c ag-noatendido" (click)="filtrarAtencion(x.asesor || undefined, 'NO ATENDIDO')">{{ x.noAtendidos }}</td>
+                                <td class="obj-click ag-c ag-programado" (click)="filtrarAtencion(x.asesor || undefined, 'PROGRAMADO')">{{ x.programados }}</td>
                                 <td [class]="claseAtencion(x)">
                                     {{ x.agendados - x.programados > 0 ? ((x.pct * 100 | number:'1.0-0') + '%') : '—' }}
                                 </td>
@@ -157,31 +167,36 @@
                 </div>
             </div>
 
-            <div class="obj-tienda" *ngIf="atencionDetalle.length">
-                <div class="obj-tienda-head">
-                    <h3>📋 Detalle — {{ textoFiltroAtencion() }}</h3>
-                    <button mat-button type="button" *ngIf="atencionFiltro.asesor || atencionFiltro.estado" (click)="filtrarAtencion()">Ver todos</button>
-                </div>
-                <dx-data-grid [dataSource]="atencionDetalleFiltrado" [showBorders]="true" [columnAutoWidth]="true" [rowAlternationEnabled]="true"
-                    [wordWrapEnabled]="true" (onCellPrepared)="onCellAtencion($event)">
-                    <dxo-filter-row [visible]="true"></dxo-filter-row>
-                    <dxo-paging [pageSize]="15"></dxo-paging>
-                    <dxi-column dataField="tienda" caption="Tienda"></dxi-column>
-                    <dxi-column dataField="asesorCorto" caption="Asesor"></dxi-column>
-                    <dxi-column dataField="origen" caption="Origen"></dxi-column>
-                    <dxi-column dataField="cliente" caption="Cliente"></dxi-column>
-                    <dxi-column dataField="dni" caption="DNI"></dxi-column>
-                    <dxi-column dataField="celular" caption="Celular"></dxi-column>
-                    <dxi-column dataField="fechaAgendado" caption="Agendado"></dxi-column>
-                    <dxi-column dataField="fechaProgramada" caption="Día programado"></dxi-column>
-                    <dxi-column dataField="estado" caption="Estado" alignment="center"></dxi-column>
-                    <dxi-column dataField="atencionFecha" caption="Siguiente gestión"></dxi-column>
-                    <dxi-column dataField="atencionAsesor" caption="Por"></dxi-column>
-                    <dxi-column dataField="atencionResultado" caption="Resultado"></dxi-column>
-                </dx-data-grid>
-            </div>
             </ng-container>
         </div>
+    </div>
+</dx-popup>
+
+<!-- DETALLE DE ATENCIÓN DE AGENDAMIENTOS (popup propio) -->
+<dx-popup *ngIf="esAdmin" [(visible)]="detalleAtencionVisible" [showTitle]="true" [title]="'Agendamientos — ' + textoFiltroAtencion()"
+    [width]="'min(1250px, 96vw)'" [height]="'85vh'" [dragEnabled]="false" [hideOnOutsideClick]="true" [showCloseButton]="true">
+    <div *dxTemplate="let data of 'content'">
+        <div class="ag-det-head">
+            <span class="ag-det-total">{{ atencionDetalleVista.length }} agendamiento(s)</span>
+            <button mat-button type="button" *ngIf="atencionFiltro.asesor || atencionFiltro.estado" (click)="filtrarAtencion()">Ver todos</button>
+        </div>
+        <dx-data-grid [dataSource]="atencionDetalleVista" [showBorders]="true" [columnAutoWidth]="true" [rowAlternationEnabled]="false"
+            [wordWrapEnabled]="true" height="calc(100% - 40px)" (onCellPrepared)="onCellAtencion($event)">
+            <dxo-filter-row [visible]="true"></dxo-filter-row>
+            <dxo-scrolling mode="virtual"></dxo-scrolling>
+            <dxi-column dataField="tienda" caption="Tienda"></dxi-column>
+            <dxi-column dataField="asesorCorto" caption="Asesor"></dxi-column>
+            <dxi-column dataField="origen" caption="Origen"></dxi-column>
+            <dxi-column dataField="cliente" caption="Cliente"></dxi-column>
+            <dxi-column dataField="dni" caption="DNI"></dxi-column>
+            <dxi-column dataField="celular" caption="Celular"></dxi-column>
+            <dxi-column dataField="fechaAgendado" caption="Agendado"></dxi-column>
+            <dxi-column dataField="fechaProgramada" caption="Día programado"></dxi-column>
+            <dxi-column dataField="estado" caption="Estado" alignment="center"></dxi-column>
+            <dxi-column dataField="atencionFecha" caption="Siguiente gestión"></dxi-column>
+            <dxi-column dataField="atencionAsesor" caption="Por"></dxi-column>
+            <dxi-column dataField="atencionResultado" caption="Resultado"></dxi-column>
+        </dx-data-grid>
     </div>
 </dx-popup>
 

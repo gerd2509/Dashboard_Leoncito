@@ -516,3 +516,19 @@
 .obj-click:hover { background: #e3f2fd; }
 .obj-fila-total td { font-weight: 700; background: #f5f7f9; }
 .obj-cargando { font-size: 12px; color: #1565c0; margin-bottom: 8px; }
+/* Colores por estado de agendamiento (mismos del módulo Agendamientos) */
+.ag-c.ag-atendido, .ag-leyenda .ag-atendido { background: #e8f5e9; color: #1b5e20; }
+.ag-c.ag-tarde, .ag-leyenda .ag-tarde { background: #fff3e0; color: #e65100; }
+.ag-c.ag-reagendado, .ag-leyenda .ag-reagendado { background: #fffde7; color: #7a5a00; }
+.ag-c.ag-noatendido, .ag-leyenda .ag-noatendido { background: #ffebee; color: #b71c1c; font-weight: 700; }
+.ag-c.ag-programado, .ag-leyenda .ag-programado { background: #e3f2fd; color: #0d47a1; }
+.ag-h.ag-atendido { background: #c8e6c9; color: #1b5e20; }
+.ag-h.ag-tarde { background: #ffe0b2; color: #e65100; }
+.ag-h.ag-reagendado { background: #fff9c4; color: #7a5a00; }
+.ag-h.ag-noatendido { background: #ffcdd2; color: #b71c1c; }
+.ag-h.ag-programado { background: #bbdefb; color: #0d47a1; }
+.ag-leyenda { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; }
+.ag-leyenda span { padding: 3px 10px; border-radius: 12px; font-weight: 600; }
+.ag-leyenda button { margin-left: auto; }
+.ag-det-head { display: flex; align-items: center; gap: 10px; height: 40px; }
+.ag-det-total { font-weight: 700; color: #37474f; }
