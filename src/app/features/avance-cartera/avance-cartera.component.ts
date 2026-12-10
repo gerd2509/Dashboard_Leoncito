@@ -80,6 +80,10 @@ interface ResumenAsesor {
   // Barrido de la base: 1ª gestión del primer cliente (inicio) y, si ya no le faltan
   // clientes, 1ª gestión del ÚLTIMO cliente que le faltaba (fin = terminó su base).
   inicio: Date | null; fin: Date | null; ultimoAvance: Date | null;
+  // Solo Realzza: ¿están volviendo a llamar a su base?
+  gestionesTotal: number;   // gestiones (con repeticiones) a los clientes de su base
+  intensidad: number;       // gestionesTotal ÷ clientes gestionados
+  rellamados: number;       // clientes con 2 o más gestiones
 }
 
 /** Desglose de un asesor por tipo de cliente (Afiliaciones / Lover A / Lover B):
@@ -258,6 +262,11 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   // igual que gestionesPorSedeDni, pero sin sede (gestion_call es una tabla única, no
   // por sede) para que "Call Center" también pueda abrir el detalle de Intensidad.
   private gestionesCallCenterPorDni = new Map<string, RegistroGestionDetalle[]>();
+  // Realzza: todas las gestiones del mes por DNI y por teléfono. Van las dos porque el
+  // avance da por gestionado a un cliente por cualquiera de ellos, y la intensidad debe
+  // contar lo mismo (si no, saldrían gestionados con 0 gestiones).
+  private gestionesRzPorDni = new Map<string, RegistroGestionDetalle[]>();
+  private gestionesRzPorTel = new Map<string, RegistroGestionDetalle[]>();
   private metasCartera: Record<string, number> = {};
   // Consolidado (Todos) + un cuadro separado por cada grupo de tipo de cliente.
   consolidado: ResumenSede[] = [];
@@ -265,7 +274,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   // Detalle de Intensidad: 1 fila por cliente con su # de gestiones real (con repeticiones).
   // Se abre como ventana (modal) al hacer clic en una sede del cuadro consolidado.
   detalleIntensidad: DetalleIntensidad[] = [];
-  detIntensidad: { sedeKey: string; sede: string; grupo: string | null } | null = null;
+  detIntensidad: { sedeKey: string; sede: string; grupo: string | null; asesor?: string } | null = null;
   filtroIntensidad = '';
   colapsadasIntensidad = new Set<string>();
   // DNIs expandidos (despliegan el desglose por teléfono real gestionado) — todos
@@ -369,6 +378,14 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.colapsadasIntensidad = new Set(this.filasIntensidadActual.map(f => f.asesor));
     this.expandidasIntensidad = new Set();
   }
+  /** Realzza: abre el mismo detalle, acotado a los clientes de UN asesor. */
+  verIntensidadAsesor(r: ResumenAsesor): void {
+    this.detIntensidad = { sedeKey: 'sin-sede', sede: r.asesor, grupo: null, asesor: r.asesor };
+    this.filtroIntensidad = '';
+    this.recalcularIntensidadActual();
+    this.colapsadasIntensidad = new Set();   // es un solo asesor: se muestra abierto
+    this.expandidasIntensidad = new Set();
+  }
   cerrarIntensidad(): void { this.detIntensidad = null; this.detGestionCliente = null; }
   toggleAsesorIntensidad(asesor: string): void {
     this.colapsadasIntensidad.has(asesor) ? this.colapsadasIntensidad.delete(asesor) : this.colapsadasIntensidad.add(asesor);
@@ -409,7 +426,8 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   private recalcularIntensidadActual(): void {
     const d = this.detIntensidad;
     if (!d) { this.filasIntensidadActual = []; this.gruposIntensidadActual = []; return; }
-    let filas = this.detalleIntensidad.filter(x => x.sedeKey === d.sedeKey && (!d.grupo || x.grupo === d.grupo));
+    let filas = this.detalleIntensidad.filter(x => x.sedeKey === d.sedeKey && (!d.grupo || x.grupo === d.grupo)
+      && (!d.asesor || x.asesor === d.asesor));
     const q = this.filtroIntensidad.trim().toLowerCase();
     if (q) filas = filas.filter(f => f.dni.includes(q) || f.asesor.toLowerCase().includes(q)
       || f.telefonos.some(t => t.includes(q)) || f.telefonosGestionados.some(t => t.numero.includes(q)));
@@ -522,6 +540,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     return this.modo === 'realzza' ? 'Realzza' : this.modo === 'piso' ? 'Piso' : 'Call';
   }
   get esPiso(): boolean { return this.modo === 'piso'; }
+  get esRealzza(): boolean { return this.modo === 'realzza'; }
 
   // ── Selección de modo ──
   seleccionarModo(m: Modo): void { this.modo = m; this.reiniciar(); }
@@ -547,6 +566,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.headersOriginales = []; this.ultimasFilas = [];
     this.clientes = []; this.resumenAsesores = []; this.resumenSedes = []; this.clientesCallCenter = [];
     this.gestionesCallCenterPorDni = new Map();
+    this.gestionesRzPorDni = new Map(); this.gestionesRzPorTel = new Map();
     this.detalleIntensidad = []; this.detIntensidad = null; this.detGestionCliente = null;
     this.detalleSeguimiento = []; this.detSeguimiento = null;
     this.porDia = []; this.distribucion = []; this.participacionVenta = []; this.naturalezaVenta = [];
@@ -625,7 +645,10 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     }
 
     // Índices de gestión del mes seleccionado.
-    const idxGlobal = this.modo === 'piso' ? null : await this.cargarGestion();
+    this.gestionesRzPorDni = new Map(); this.gestionesRzPorTel = new Map();
+    const idxGlobal = this.modo === 'piso' ? null
+      : this.esRealzza ? await this.cargarGestion(this.gestionesRzPorDni, this.gestionesRzPorTel)
+      : await this.cargarGestion();
     const idxPorSede = this.modo === 'piso' ? await this.cargarGestionSedes() : null;
     // Call Center (Patricia/Maria/Juana) gestiona en gestion_call, no en la gestión de sedes.
     // Se pide también el detalle completo (no solo la última) para que su fila "Call
@@ -708,6 +731,13 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     } else {
       this.resumenAsesores = this.agregarPorAsesor(unicos);
       this.resumenSedes = [];
+      this.cerrarIntensidad();   // lo abierto ya no es válido tras recalcular
+      // Menos gestionados primero: arriba queda a quién falta volver a llamar.
+      this.detalleIntensidad = this.esRealzza
+        ? unicos.map(c => this.armarDetalleIntensidadCliente(c, this.gestionesRealzzaDe(c)))
+            .sort((a, b) => a.gestiones - b.gestiones
+              || (a.ultimaGestionFecha?.getTime() ?? 0) - (b.ultimaGestionFecha?.getTime() ?? 0))
+        : [];
     }
     this.construirPorDia(universo);
     this.construirDistribucion();
@@ -739,8 +769,12 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
 
   /** Gestión Call/Realzza → índice por DNI y por teléfono del mes seleccionado. Si se
    *  pasa `colectarDetalle`, además junta ahí TODOS los registros (no solo el último)
-   *  por DNI — lo que necesita Call Center para su propio detalle de Intensidad. */
-  private async cargarGestion(colectarDetalle?: Map<string, RegistroGestionDetalle[]>): Promise<IndiceGestion> {
+   *  por DNI — lo que necesita Call Center para su propio detalle de Intensidad.
+   *  `colectarPorTel` junta los mismos registros por teléfono (Realzza). */
+  private async cargarGestion(
+    colectarDetalle?: Map<string, RegistroGestionDetalle[]>,
+    colectarPorTel?: Map<string, RegistroGestionDetalle[]>,
+  ): Promise<IndiceGestion> {
     const mes = this.fecha.getMonth(), anio = this.fecha.getFullYear();
     // Solo hasta la fecha de corte elegida (nunca más allá del mes) → payload mínimo.
     const desde = new Date(anio, mes, 1);
@@ -766,31 +800,34 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
       const estado = this.mapEstado(item[G_ESTADO]);
       count++;
       const dni = this.soloDigitos(String(item[G_DNI] ?? ''));
+      const tel = this.soloDigitos(String(item[G_CELULAR] ?? '')).slice(-9);
       if (dni) {
         this.guardarUltima(porDni, dni, { fecha, estado });
         this.guardarPrimera(primDni, dni, fecha);
-        if (colectarDetalle) {
-          // OJO: cargarGestion() lee Call/Realzza (gestion_call / gestion_realzza), que NO
-          // tienen "TIPO DE GESTION" ni los campos "MOTIVOS ..." de Sedes — es un formulario
-          // bien distinto, con un motivo separado por cada rama (interés, no interés, no
-          // contacto, no cierre, etc.). Se toma el primero que venga lleno, en el orden en
-          // que se recorren esas ramas en el propio formulario.
-          const motivo = [
-            item['MOTIVO INTERÉS'], item['MOTIVO NO INTERÉS'], item['MOTIVO AGENDAMIENTO'],
-            item['MOTIVO NO ATENDIBLE'], item['MOTIVOS TERCERO RELACIONADO'],
-            item['MOTIVO NO CONTACTO'], item['MOTIVO DE NO CIERRE'],
-          ].find(v => (v || '').toString().trim()) || '';
-          const reg: RegistroGestionDetalle = {
-            fecha,
-            tipo: (item['MEDIO DE PRIMER CONTACTO'] || '').toString().trim(),
-            estado: (item[G_ESTADO] || '').toString().trim(),
-            celular: this.soloDigitos(String(item[G_CELULAR] || '')),
-            motivo: motivo.toString().trim(),
-          };
-          const arr = colectarDetalle.get(dni); if (arr) arr.push(reg); else colectarDetalle.set(dni, [reg]);
+      }
+      if (colectarDetalle) {
+        // OJO: cargarGestion() lee Call/Realzza (gestion_call / gestion_realzza), que NO
+        // tienen "TIPO DE GESTION" ni los campos "MOTIVOS ..." de Sedes — es un formulario
+        // bien distinto, con un motivo separado por cada rama (interés, no interés, no
+        // contacto, no cierre, etc.). Se toma el primero que venga lleno, en el orden en
+        // que se recorren esas ramas en el propio formulario.
+        const motivo = [
+          item['MOTIVO INTERÉS'], item['MOTIVO NO INTERÉS'], item['MOTIVO AGENDAMIENTO'],
+          item['MOTIVO NO ATENDIBLE'], item['MOTIVOS TERCERO RELACIONADO'],
+          item['MOTIVO NO CONTACTO'], item['MOTIVO DE NO CIERRE'],
+        ].find(v => (v || '').toString().trim()) || '';
+        const reg: RegistroGestionDetalle = {
+          fecha,
+          tipo: (item['MEDIO DE PRIMER CONTACTO'] || '').toString().trim(),
+          estado: (item[G_ESTADO] || '').toString().trim(),
+          celular: this.soloDigitos(String(item[G_CELULAR] || '')),
+          motivo: motivo.toString().trim(),
+        };
+        if (dni) { const arr = colectarDetalle.get(dni); if (arr) arr.push(reg); else colectarDetalle.set(dni, [reg]); }
+        if (colectarPorTel && tel.length >= 9) {
+          const arr = colectarPorTel.get(tel); if (arr) arr.push(reg); else colectarPorTel.set(tel, [reg]);
         }
       }
-      const tel = this.soloDigitos(String(item[G_CELULAR] ?? '')).slice(-9);
       if (tel.length >= 9) { this.guardarUltima(porTel, tel, { fecha, estado }); this.guardarPrimera(primTel, tel, fecha); }
     }
     this.gestionesMes = count;
@@ -964,13 +1001,26 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     if (!actual || reg.fecha > actual.fecha) map.set(key, reg);
   }
 
+  /** Realzza: gestiones del mes de un cliente de la cartera, por su DNI o cualquiera de
+   *  sus teléfonos (cada gestión una sola vez) — mismo cruce que decide si fue gestionado. */
+  private gestionesRealzzaDe(c: ClienteCartera): RegistroGestionDetalle[] {
+    const regs = new Set<RegistroGestionDetalle>(this.gestionesRzPorDni.get(c.dni) ?? []);
+    for (const t of c.telefonos) (this.gestionesRzPorTel.get(t.slice(-9)) ?? []).forEach(g => regs.add(g));
+    return [...regs];
+  }
+
   // ── Agregados ──
   private agregarPorAsesor(clientes: ClienteCartera[]): ResumenAsesor[] {
     const map = new Map<string, ResumenAsesor>();
     for (const c of clientes) {
       let r = map.get(c.asesor);
-      if (!r) { r = { asesor: c.asesor, asignados: 0, gestionados: 0, contacto: 0, noContacto: 0, pendientes: 0, avance: 0, inicio: null, fin: null, ultimoAvance: null }; map.set(c.asesor, r); }
+      if (!r) { r = { asesor: c.asesor, asignados: 0, gestionados: 0, contacto: 0, noContacto: 0, pendientes: 0, avance: 0, inicio: null, fin: null, ultimoAvance: null, gestionesTotal: 0, intensidad: 0, rellamados: 0 }; map.set(c.asesor, r); }
       r.asignados++;
+      if (this.esRealzza) {
+        const n = this.gestionesRealzzaDe(c).length;
+        r.gestionesTotal += n;
+        if (n >= 2) r.rellamados++;
+      }
       if (c.estado === 'PENDIENTE') r.pendientes++;
       else { r.gestionados++; if (c.estado === 'CONTACTO') r.contacto++; else r.noContacto++; }
       const f = c.fechaPrimera;
@@ -981,6 +1031,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     }
     map.forEach(r => {
       r.avance = r.asignados > 0 ? Math.round((r.gestionados / r.asignados) * 100) : 0;
+      r.intensidad = r.gestionados > 0 ? Math.round((r.gestionesTotal / r.gestionados) * 100) / 100 : 0;
       // Terminó su base = no le falta ningún cliente: el fin es la 1ª gestión del último.
       r.fin = r.pendientes === 0 && r.asignados > 0 ? r.ultimoAvance : null;
     });
@@ -1353,6 +1404,16 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     const noContacto = s.reduce((a, r) => a + r.noContacto, 0);
     const pendientes = s.reduce((a, r) => a + r.pendientes, 0);
     return { asignados, gestionados, contacto, noContacto, pendientes, avance: asignados > 0 ? Math.round((gestionados / asignados) * 100) : 0 };
+  }
+
+  /** Total de la columna Intensidad (Realzza). */
+  totIntensidad(s: ResumenAsesor[]) {
+    const gestionesTotal = s.reduce((a, r) => a + r.gestionesTotal, 0);
+    const gestionados = s.reduce((a, r) => a + r.gestionados, 0);
+    return {
+      gestionesTotal, gestionados, rellamados: s.reduce((a, r) => a + r.rellamados, 0),
+      intensidad: gestionados > 0 ? Math.round((gestionesTotal / gestionados) * 100) / 100 : 0,
+    };
   }
 
   /** Total de Ventas (ops)/Monto/Concreción de la tabla "Avance por asesor" (Piso con

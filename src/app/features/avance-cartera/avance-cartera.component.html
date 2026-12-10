@@ -376,6 +376,7 @@
                 <th class="left">Asesor</th>
                 <th>Asignados</th><th>Gestionados</th><th>Contacto</th>
                 <th>No contacto</th><th>Faltan</th><th>% Avance</th>
+                <th *ngIf="esRealzza" title="Gestiones del mes ÷ clientes gestionados. 1.00 = los llamaron una sola vez; mientras más alto, más están volviendo a llamar">Intensidad</th>
                 <th title="Primera gestión del mes sobre su base">Inició</th>
                 <th title="Cuándo gestionó (por 1ª vez) al último cliente que le faltaba de su base">Terminó su base</th>
                 <th title="Días calendario desde que inició hasta que terminó su base">Días</th>
@@ -397,6 +398,11 @@
                   <td>
                     <div class="mini-bar"><span [class]="claseAvance(r.avance)" [style.width.%]="r.avance"></span></div>
                     <b>{{ r.avance }}%</b>
+                  </td>
+                  <td *ngIf="esRealzza" class="celda-int" (click)="verIntensidadAsesor(r)"
+                      [title]="r.gestionesTotal + ' gestiones a ' + r.gestionados + ' clientes. Clic para ver cliente por cliente'">
+                    <b>{{ r.intensidad | number:'1.2-2' }}</b>
+                    <small>{{ r.rellamados }} de {{ r.gestionados }} con 2+ gestiones</small>
                   </td>
                   <td>{{ r.inicio ? (r.inicio | date:'dd/MM HH:mm') : '—' }}</td>
                   <td>
@@ -458,6 +464,10 @@
                 <td>
                   <div class="mini-bar"><span [class]="claseAvance(totBase(resumenAsesores).avance)" [style.width.%]="totBase(resumenAsesores).avance"></span></div>
                   <b>{{ totBase(resumenAsesores).avance }}%</b>
+                </td>
+                <td *ngIf="esRealzza" class="celda-int total">
+                  <b>{{ totIntensidad(resumenAsesores).intensidad | number:'1.2-2' }}</b>
+                  <small>{{ totIntensidad(resumenAsesores).rellamados }} de {{ totIntensidad(resumenAsesores).gestionados }} con 2+ gestiones</small>
                 </td>
                 <td></td><td></td><td></td>
                 <td *ngIf="esPiso && sedeDetalle"><b>{{ totVentasAsesores(resumenAsesores).ops }}</b></td>
@@ -609,7 +619,7 @@
       <div class="modal-head-ico"><mat-icon>call</mat-icon></div>
       <div class="modal-head-txt">
         <h2>Intensidad — {{ detIntensidad.sede }}</h2>
-        <small>{{ detIntensidad.grupo || 'Todos los grupos' }} · {{ filasIntensidadActual.length }} cliente(s)</small>
+        <small>{{ detIntensidad.asesor ? 'Su cartera' : (detIntensidad.grupo || 'Todos los grupos') }} · {{ filasIntensidadActual.length }} cliente(s)</small>
       </div>
       <button class="modal-close" (click)="cerrarIntensidad()"><mat-icon>close</mat-icon></button>
     </div>
@@ -635,7 +645,7 @@
               <thead>
                 <tr>
                   <th class="left"></th><th class="left">DNI</th><th class="left">Teléfono</th>
-                  <th class="left" *ngIf="!detIntensidad.grupo">Grupo</th>
+                  <th class="left" *ngIf="esPiso && !detIntensidad.grupo">Grupo</th>
                   <th class="left">Última Gestión</th>
                   <th>Estado</th><th>N° Gestiones</th>
                 </tr>
@@ -646,7 +656,7 @@
                     <td class="left"><mat-icon class="chev">{{ expandidasIntensidad.has(c.dni) ? 'expand_more' : 'chevron_right' }}</mat-icon></td>
                     <td class="left">{{ c.dni }}</td>
                     <td class="left mono compendio-tel">{{ compendioTelefonos(c) }}</td>
-                    <td class="left" *ngIf="!detIntensidad.grupo">{{ c.grupo }}</td>
+                    <td class="left" *ngIf="esPiso && !detIntensidad.grupo">{{ c.grupo }}</td>
                     <td class="left mono">{{ c.ultimaGestionFecha ? (c.ultimaGestionFecha | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
                     <td><span class="estado-chip" [ngClass]="c.estado === 'CONTACTO' ? 'ok' : c.estado === 'NO CONTACTO' ? 'no' : 'pend'">{{ c.estado }}</span></td>
                     <td>
@@ -660,7 +670,7 @@
                       <td class="left"></td>
                       <td class="left tel-sub-ico"><mat-icon class="tel-ico">{{ t.numero ? 'call' : 'phonelink_erase' }}</mat-icon></td>
                       <td class="left mono">{{ t.label }}</td>
-                      <td class="left" *ngIf="!detIntensidad.grupo"></td>
+                      <td class="left" *ngIf="esPiso && !detIntensidad.grupo"></td>
                       <td class="left mono">{{ t.fecha ? (t.fecha | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
                       <td>
                         <span class="estado-chip" *ngIf="t.estado" [ngClass]="t.estado === 'CONTACTO' ? 'ok' : 'no'">{{ t.estado }}</span>
@@ -672,7 +682,7 @@
                     </tr>
                     <tr class="fila-telefono vacio" *ngIf="!c.telefonosGestionados.length">
                       <td class="left"></td>
-                      <td class="left" [attr.colspan]="detIntensidad.grupo ? 5 : 6">Sin gestiones registradas para este cliente.</td>
+                      <td class="left" [attr.colspan]="esPiso && !detIntensidad.grupo ? 6 : 5">Sin gestiones registradas para este cliente.</td>
                     </tr>
                   </ng-container>
                 </ng-container>
