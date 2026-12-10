@@ -39,6 +39,11 @@
         </div>
       </div>
     </div>
+    <label class="tc-corte" [class.on]="mismoCorte" title="Corta todos los meses elegidos al mismo día para comparar a la misma fecha">
+      <input type="checkbox" [(ngModel)]="mismoCorte" [disabled]="calculando" (ngModelChange)="calculados.length && calcular()">
+      <mat-icon>event_available</mat-icon>
+      <span>Comparar todos a la misma fecha <b>(del 1 al {{ diaCorte }} de cada mes)</b></span>
+    </label>
     <div class="acciones">
       <button mat-flat-button color="primary" type="button" (click)="calcular()" [disabled]="calculando || !seleccionados.length">
         <mat-icon>query_stats</mat-icon> Calcular tendencia ({{ seleccionados.length }} {{ seleccionados.length === 1 ? 'mes' : 'meses' }})
@@ -51,7 +56,8 @@
   </section>
 
   <ng-container *ngIf="calculados.length">
-    <p class="nota" *ngIf="hayMesEnCurso">* Mes en curso: calculado hasta hoy, todavía no es comparable con un mes cerrado.</p>
+    <p class="nota" *ngIf="corteAplicado">Todos los meses van del 1 al {{ corteAplicado }}: gestiones y ventas posteriores a ese día no se cuentan.</p>
+    <p class="nota" *ngIf="hayMesEnCurso && !corteAplicado">* Mes en curso: calculado hasta hoy, todavía no es comparable con un mes cerrado.</p>
 
     <!-- ═════════ Plantillas de gráficos: se usan en la tarjeta y en el popup ampliado ═════════ -->
     <ng-template #gMulti let-grande="grande">

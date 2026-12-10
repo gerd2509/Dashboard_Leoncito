@@ -73,6 +73,17 @@ export class TendenciaCarteraComponent implements OnInit {
   error = '';
 
   calculados: MesCalculado[] = [];
+  /** Check "misma fecha": corta TODOS los meses al día de hoy (p.ej. del 1 al 10). */
+  mismoCorte = false;
+  /** Día de corte con el que se calculó lo que está en pantalla (0 = meses completos). */
+  corteAplicado = 0;
+  get diaCorte(): number { return new Date().getDate(); }
+  /** Meses ya calculados por "mes|día de corte": alternar el check no vuelve a consultar. */
+  private cache = new Map<string, MesCalculado>();
+  private olvidarMes(key: string): void {
+    for (const k of [...this.cache.keys()]) if (k.startsWith(key + '|')) this.cache.delete(k);
+    this.calculados = this.calculados.filter(c => c.key !== key);
+  }
   bloqueGlobal: BloqueTendencia | null = null;
   bloquesGrupo: BloqueTendencia[] = [];
   bloqueTipoVenta: BloqueTendencia | null = null;
@@ -176,7 +187,7 @@ export class TendenciaCarteraComponent implements OnInit {
           { duration: 3500, horizontalPosition: 'end', verticalPosition: 'top', panelClass: 'toast-ok' });
         await this.cargarMeses();
         o.incluir = true;
-        this.calculados = this.calculados.filter(c => c.key !== o.key);   // se recalcula con la nueva
+        this.olvidarMes(o.key);   // se recalcula con la nueva
       } catch (err: any) {
         this.snack.open(`❌ ${o.label}: ${err?.error?.message || err?.message || 'no se pudo guardar la cartera.'}`, 'OK',
           { duration: 6000, horizontalPosition: 'end', verticalPosition: 'top', panelClass: 'toast-error' });
@@ -189,7 +200,7 @@ export class TendenciaCarteraComponent implements OnInit {
   async quitarMes(o: MesOpcion): Promise<void> {
     if (!o.guardado || !confirm(`¿Quitar la cartera guardada de ${o.label}? Se borra de la base de datos y no se puede deshacer.`)) return;
     await lastValueFrom(this.srv.quitar(o.anio, o.mes));
-    this.calculados = this.calculados.filter(c => c.key !== o.key);
+    this.olvidarMes(o.key);
     await this.cargarMeses();
     this.armarTablas();
   }
@@ -201,23 +212,31 @@ export class TendenciaCarteraComponent implements OnInit {
     this.error = '';
     this.calculando = true;
     const hoy = new Date();
+    const diaCorte = this.mismoCorte ? hoy.getDate() : 0;
     const res: MesCalculado[] = [];
     try {
       for (const [i, o] of sel.entries()) {
         this.progreso = `Calculando ${o.label} (${i + 1} de ${sel.length})…`;
-        const ya = this.calculados.find(c => c.key === o.key);
+        const claveCache = `${o.key}|${diaCorte}`;
+        const ya = this.cache.get(claveCache);
         const enCurso = o.anio === hoy.getFullYear() && o.mes === hoy.getMonth() + 1;
         if (ya && !enCurso) { res.push(ya); continue; }   // meses cerrados no cambian
         const cartera = await lastValueFrom(this.srv.obtener(o.anio, o.mes));
-        const corte = enCurso ? new Date() : new Date(o.anio, o.mes, 0);
-        const snap = await this.motor().snapshotPiso(cartera, corte);
-        res.push({ key: o.key, label: `${MESES[o.mes - 1]} ${String(o.anio).slice(2)}${enCurso ? '*' : ''}`,
-          anio: o.anio, mes: o.mes, enCurso, snap });
+        const ultimoDia = new Date(o.anio, o.mes, 0).getDate();
+        const dia = enCurso ? hoy.getDate() : diaCorte ? Math.min(diaCorte, ultimoDia) : ultimoDia;
+        const snap = await this.motor().snapshotPiso(cartera, new Date(o.anio, o.mes - 1, dia));
+        const sufijo = diaCorte ? ` (1-${dia})` : enCurso ? '*' : '';
+        const calc: MesCalculado = { key: o.key, label: `${MESES[o.mes - 1]} ${String(o.anio).slice(2)}${sufijo}`,
+          anio: o.anio, mes: o.mes, enCurso, snap };
+        this.cache.set(claveCache, calc);
+        res.push(calc);
       }
       this.calculados = res;
+      this.corteAplicado = diaCorte;
       this.armarTablas();
     } catch (err: any) {
       this.error = err?.message || 'No se pudo calcular la tendencia.';
+      if (this.calculados.length) this.mismoCorte = this.corteAplicado > 0;   // el check refleja lo que se ve
     } finally { this.calculando = false; this.progreso = ''; }
   }
 
@@ -424,11 +443,12 @@ export class TendenciaCarteraComponent implements OnInit {
     });
     // Tarjetas + titular: SOLO meses cerrados. El mes en curso (p.ej. día 1) saldría casi en 0
     // y haría parecer que todo cayó; se ve en el gráfico pero no entra en la comparación.
+    // Con el check "misma fecha" todos van del 1 al mismo día → el mes en curso SÍ se compara.
     const pct = (a: number | null, b: number | null) => a && b != null ? Math.round(((b - a) / a) * 1000) / 10 : null;
-    const K = C.filter(c => !c.enCurso);
+    const K = this.corteAplicado ? C : C.filter(c => !c.enCurso);
     const n = K.length;
     const largo = (c?: MesCalculado) => c ? MESES_LARGO[c.mes - 1] : '';
-    this.mesEnCursoExcluido = C.some(c => c.enCurso) ? largo(C.find(c => c.enCurso)) : '';
+    this.mesEnCursoExcluido = !this.corteAplicado && C.some(c => c.enCurso) ? largo(C.find(c => c.enCurso)) : '';
     let res: ResumenSerie[] = this.seriesMulti
       // fuera las series que valen 0 en todos los meses cerrados (no aportan nada)
       .filter(s => K.some(c => (s.valor(c.snap) || 0) !== 0))
@@ -564,6 +584,6 @@ export class TendenciaCarteraComponent implements OnInit {
     ws.getColumn(1).width = 42;
     for (let i = 2; i <= meses.length * 2; i++) ws.getColumn(i).width = 14;
     const buf = await wb.xlsx.writeBuffer();
-    FileSaver.saveAs(new Blob([buf]), `tendencia-cartera-piso.xlsx`);
+    FileSaver.saveAs(new Blob([buf]), `tendencia-cartera-piso${this.corteAplicado ? `-al-dia-${this.corteAplicado}` : ''}.xlsx`);
   }
 }
