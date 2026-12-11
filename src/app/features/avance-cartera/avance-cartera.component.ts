@@ -123,6 +123,7 @@ interface ResumenSede {
   // Consolidado "Gestión de Base de Datos" (Piso): ventas (BD) + metas + derivados.
   gestionesTotal: number;   // # de gestiones registradas (con repeticiones) de la sede
   intensidad: number;       // gestiones ÷ clientes gestionados
+  rellamados: number;       // clientes con 2 o más gestiones (los que sí se volvieron a llamar)
   nVentas: number;          // # de ventas (por codigo_cv) CERRADAS en la sede (de clientes de alguna base)
   monto: number;            // monto vendido CERRADO en la sede
   ticket: number;           // monto ÷ nVentas
@@ -1045,7 +1046,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     const map = new Map<string, ResumenSede>();
     const nuevaFila = (sedeKey: string, nombre: string): ResumenSede => ({
       sedeKey, sede: nombre || 'SIN SEDE', asignados: 0, gestionados: 0, contacto: 0, noContacto: 0,
-      pendientes: 0, avance: 0, gestionesTotal: 0, intensidad: 0, nVentas: 0, monto: 0, ticket: 0, concrecion: 0, detEntran: [], detSalen: [],
+      pendientes: 0, avance: 0, gestionesTotal: 0, intensidad: 0, rellamados: 0, nVentas: 0, monto: 0, ticket: 0, concrecion: 0, detEntran: [], detSalen: [],
       ventasEntran: 0, ventasSalen: 0, meta: 0, proyeccion: 0, avanceMeta: 0, metaKey: '',
       segBase: 0, segOk: 0, segPct: 0,
     });
@@ -1092,7 +1093,9 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     for (const [dni, baseKey] of baseSedeDeDni) {
       const r = map.get(baseKey);
       if (!r) continue;
-      r.gestionesTotal += this.gestionesPorSedeDni.get(baseKey)?.get(dni)?.length || 0;
+      const n = this.gestionesPorSedeDni.get(baseKey)?.get(dni)?.length || 0;
+      r.gestionesTotal += n;
+      if (n >= 2) r.rellamados++;
     }
     // ── Seguimiento No Contacto → Carta: MISMA población que "Sin Gestionar"/No
     // Contacto de arriba (c.estado, última gestión de CUALQUIER tipo) — así el número
@@ -1303,18 +1306,20 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
    *  tabla por sede — mismas columnas de avance (sin ventas, que no les aplica; la meta
    *  queda editable igual que las demás filas, con su propia clave de persistencia). */
   private construirFilaCallCenter(clientes: ClienteCartera[], metaKey: string): ResumenSede {
-    let asignados = 0, gestionados = 0, contacto = 0, noContacto = 0, pendientes = 0, gestionesTotal = 0;
+    let asignados = 0, gestionados = 0, contacto = 0, noContacto = 0, pendientes = 0, gestionesTotal = 0, rellamados = 0;
     for (const c of clientes) {
       asignados++;
       if (c.estado === 'PENDIENTE') pendientes++;
       else { gestionados++; if (c.estado === 'CONTACTO') contacto++; else noContacto++; }
-      gestionesTotal += this.gestionesCallCenterPorDni.get(c.dni)?.length || 0;
+      const n = this.gestionesCallCenterPorDni.get(c.dni)?.length || 0;
+      gestionesTotal += n;
+      if (n >= 2) rellamados++;
     }
     const { ops: nVentas, monto } = this.calcularVentasCCTotales(clientes);
     return {
       sedeKey: 'call-center', sede: 'Call Center', asignados, gestionados, contacto, noContacto, pendientes,
       avance: asignados > 0 ? Math.round((gestionados / asignados) * 100) : 0,
-      gestionesTotal, intensidad: gestionados > 0 ? Math.round((gestionesTotal / gestionados) * 100) / 100 : 0,
+      gestionesTotal, rellamados, intensidad: gestionados > 0 ? Math.round((gestionesTotal / gestionados) * 100) / 100 : 0,
       nVentas, monto: Math.round(monto),
       ticket: nVentas > 0 ? Math.round(monto / nVentas) : 0,
       concrecion: contacto > 0 ? Math.round((nVentas / contacto) * 100) : 0,
@@ -1385,8 +1390,9 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     const ventasSalen = s.reduce((a, r) => a + r.ventasSalen, 0);
     const segBase = s.reduce((a, r) => a + r.segBase, 0);
     const segOk = s.reduce((a, r) => a + r.segOk, 0);
+    const rellamados = s.reduce((a, r) => a + (r.rellamados || 0), 0);
     return {
-      asignados, gestionados, gestionesTotal, nVentas, monto, meta, proyeccion, pendientes,
+      asignados, gestionados, gestionesTotal, rellamados, nVentas, monto, meta, proyeccion, pendientes,
       ventasEntran, ventasSalen, concrecion: contacto > 0 ? Math.round((nVentas / contacto) * 100) : 0,
       intensidad: gestionados > 0 ? Math.round((gestionesTotal / gestionados) * 100) / 100 : 0,
       ticket: nVentas > 0 ? Math.round(monto / nVentas) : 0,

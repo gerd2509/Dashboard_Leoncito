@@ -522,7 +522,11 @@
             <td>{{ r.asignados }}</td>
             <td>{{ r.gestionados }}</td>
             <td class="c-alerta">{{ r.pendientes }}</td>
-            <td *ngIf="showInt">{{ r.intensidad | number:'1.2-2' }}</td>
+            <td *ngIf="showInt" class="celda-int" (click)="verDetalleIntensidad(r, titulo === 'Asignados Totales' ? null : titulo)"
+                [title]="r.gestionesTotal + ' gestiones a ' + r.gestionados + ' clientes. Clic para ver cliente por cliente'">
+              <b>{{ r.intensidad | number:'1.2-2' }}</b>
+              <small>{{ r.rellamados }} de {{ r.gestionados }} con 2+ gestiones</small>
+            </td>
             <td>
               <span *ngIf="r.segBase; else sinSeguimiento" class="seg-chip clic"
                 [ngClass]="r.segPct >= 80 ? 'ok' : r.segPct >= 40 ? 'media' : 'baja'"
@@ -558,7 +562,10 @@
             <td>{{ tot(filas).asignados }}</td>
             <td>{{ tot(filas).gestionados }}</td>
             <td>{{ tot(filas).pendientes }}</td>
-            <td *ngIf="showInt">{{ tot(filas).intensidad | number:'1.2-2' }}</td>
+            <td *ngIf="showInt" class="celda-int total">
+              <b>{{ tot(filas).intensidad | number:'1.2-2' }}</b>
+              <small>{{ tot(filas).rellamados }} de {{ tot(filas).gestionados }} con 2+ gestiones</small>
+            </td>
             <td>{{ tot(filas).segBase ? (tot(filas).segOk + '/' + tot(filas).segBase + ' · ' + tot(filas).segPct + '%') : '—' }}</td>
             <td>
               {{ tot(filas).nVentas }}
