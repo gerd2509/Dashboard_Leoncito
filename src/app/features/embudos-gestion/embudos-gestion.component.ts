@@ -61,7 +61,12 @@ interface Embudo {
   etapas: Etapa[];
   hoja?: string;
   detalle?: DetalleAsesor[];   // detalle por asesor (si la cartera trae columna de asesor)
+  etapasAnt?: Etapa[];         // mismo embudo en el mes anterior (modo comparar), por posición
 }
+
+/** Periodo que mide un embudo: mes/año y hasta qué día (inclusive). Sin comparar, es
+ *  el mes completo; comparando, ambos meses se cortan al mismo día. */
+interface Periodo { mes: number; anio: number; dia: number; }
 
 // Estado agregado por DNI en una gestión.
 interface EstadoDni { gestionado: boolean; contactado: boolean; interesado: boolean; }
@@ -95,6 +100,49 @@ export class EmbudosGestionComponent {
   fecha: Date = new Date();
 
   embudos: Embudo[] = [];
+
+  // ── Comparar con el mes anterior (solo Realzza) ──
+  // Ambos meses se cortan al MISMO día (por defecto ayer: las ventas llegan con un día
+  // de retraso). Ej.: hoy 12-dic → dic 1–11 vs nov 1–11.
+  compararMesAnt = false;
+  diaCorte = 1;
+  comparando = false;            // el resultado en pantalla trae el mes anterior
+  etiquetaAct = ''; etiquetaAnt = '';
+  get puedeComparar(): boolean { return this.modo === 'realzza'; }
+  onCompararChange(): void { if (this.compararMesAnt) this.sugerirCorte(); }
+  onFechaChange(): void { if (this.compararMesAnt) this.sugerirCorte(); }
+  /** Mes en curso → ayer (mín. 1); mes pasado → su último día. */
+  private sugerirCorte(): void {
+    const hoy = new Date();
+    const f = this.fecha || hoy;
+    const esActual = f.getFullYear() === hoy.getFullYear() && f.getMonth() === hoy.getMonth();
+    this.diaCorte = esActual ? Math.max(1, hoy.getDate() - 1) : new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate();
+  }
+  /** Periodo del mes elegido (desplaz=0) o del anterior (-1), con el corte aplicado. */
+  private periodo(desplaz = 0): Periodo {
+    const d = new Date(this.fecha.getFullYear(), this.fecha.getMonth() + desplaz, 1);
+    const ultimo = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const conCorte = this.compararMesAnt && this.puedeComparar;
+    const dia = conCorte ? Math.min(Math.max(1, Math.floor(this.diaCorte || ultimo)), ultimo) : ultimo;
+    return { mes: d.getMonth(), anio: d.getFullYear(), dia };
+  }
+  private etiquetaPeriodo(p: Periodo): string {
+    const m = new Date(p.anio, p.mes, 1).toLocaleDateString('es-PE', { month: 'short' }).replace('.', '');
+    return `${m.charAt(0).toUpperCase()}${m.slice(1)} ${String(p.anio).slice(-2)} (1–${p.dia})`;
+  }
+  /** Engancha a cada embudo actual el MISMO embudo del mes anterior (por título). */
+  private aplicarComparacion(act: Embudo[], ant: Embudo[], pAct: Periodo, pAnt: Periodo): void {
+    const porTitulo = new Map(ant.map(e => [e.titulo, e]));
+    act.forEach(e => { e.etapasAnt = porTitulo.get(e.titulo)?.etapas; });
+    this.comparando = true;
+    this.etiquetaAct = this.etiquetaPeriodo(pAct);
+    this.etiquetaAnt = this.etiquetaPeriodo(pAnt);
+  }
+  /** Variación % del mes actual vs el anterior (null si el anterior es 0). */
+  variacion(act: number, ant: number | undefined): number | null {
+    if (ant === undefined || ant === null || ant === 0) return null;
+    return Math.round(((act - ant) / ant) * 1000) / 10;
+  }
 
   // Popup para ampliar un embudo individual
   popupVisible = false;
@@ -139,6 +187,7 @@ export class EmbudosGestionComponent {
 
   reiniciar(): void {
     this.listo = false; this.error = ''; this.nombreArchivo = ''; this.embudos = [];
+    this.comparando = false; this.etiquetaAct = ''; this.etiquetaAnt = '';
   }
 
   /** Exporta a Excel el resumen de los embudos que se ven en pantalla: una fila por
@@ -148,12 +197,17 @@ export class EmbudosGestionComponent {
     if (!this.embudos.length) return;
     const wb = new Workbook();
     const ws = wb.addWorksheet('Embudos');
-    ws.addRow(['Embudo', 'Etapa', 'Código', 'OP', 'Ratio %']);
+    ws.addRow(this.comparando
+      ? ['Embudo', 'Etapa', 'Código', `OP ${this.etiquetaAnt}`, `Ratio % ${this.etiquetaAnt}`, `OP ${this.etiquetaAct}`, `Ratio % ${this.etiquetaAct}`, 'Variación OP %']
+      : ['Embudo', 'Etapa', 'Código', 'OP', 'Ratio %']);
     ws.getRow(1).font = { bold: true };
     for (const emb of this.embudos) {
-      for (const e of emb.etapas) {
-        ws.addRow([emb.titulo, e.nombre, e.codigo, e.op, e.nombre === 'ASIGNADOS' ? 100 : e.ratio]);
-      }
+      emb.etapas.forEach((e, i) => {
+        const ratio = (x: Etapa) => (x.nombre === 'ASIGNADOS' ? 100 : x.ratio);
+        if (!this.comparando) { ws.addRow([emb.titulo, e.nombre, e.codigo, e.op, ratio(e)]); return; }
+        const a = emb.etapasAnt?.[i];
+        ws.addRow([emb.titulo, e.nombre, e.codigo, a?.op ?? '', a ? ratio(a) : '', e.op, ratio(e), this.variacion(e.op, a?.op) ?? '']);
+      });
     }
     ws.columns.forEach(col => { col.width = 22; });
 
@@ -189,19 +243,28 @@ export class EmbudosGestionComponent {
     this.reiniciar();
     this.procesando = true;
     try {
-      const mes = this.fecha.getMonth(), anio = this.fecha.getFullYear();
-      const [dataVentas, dataKommo, leadsDetalle] = await Promise.all([
-        lastValueFrom(this.ventasSrv.obtenerVentasRealzzaModulo(anio)),
-        lastValueFrom(this.sheets.getGestionKommo({ leadMes: mes + 1, leadAnio: anio, canal: 'REALZZA', sede: this.tienda })),
-        lastValueFrom(this.ventasSrv.obtenerLeadsDetalle('realzza', anio, mes + 1, this.tienda)),
-      ]);
-      const ventasTienda = (dataVentas || []).filter(v => tiendaDeSedeRealzza(v.sede) === this.tienda);
-      this.embudos = [
-        this.armarEmbudoKommo(mes, anio, ventasTienda, dataKommo || [], leadsDetalle || [], this.paleta[0]),
-        this.armarEmbudoMarketPlace(mes, anio, ventasTienda, dataKommo || [], this.paleta[1]),
-      ];
+      const pAct = this.periodo(0);
+      const embKmp = async (p: Periodo): Promise<Embudo[]> => {
+        const [dataVentas, dataKommo, leadsDetalle] = await Promise.all([
+          lastValueFrom(this.ventasSrv.obtenerVentasRealzzaModulo(p.anio)),
+          lastValueFrom(this.sheets.getGestionKommo({ leadMes: p.mes + 1, leadAnio: p.anio, canal: 'REALZZA', sede: this.tienda })),
+          lastValueFrom(this.ventasSrv.obtenerLeadsDetalle('realzza', p.anio, p.mes + 1, this.tienda)),
+        ]);
+        const ventasTienda = (dataVentas || []).filter(v => tiendaDeSedeRealzza(v.sede) === this.tienda);
+        return [
+          this.armarEmbudoKommo(p, ventasTienda, dataKommo || [], leadsDetalle || [], this.paleta[0]),
+          this.armarEmbudoMarketPlace(p, ventasTienda, dataKommo || [], this.paleta[1]),
+        ];
+      };
+      const comparar = this.compararMesAnt && this.puedeComparar;
+      const pAnt = this.periodo(-1);
+      const [act, ant] = await Promise.all([embKmp(pAct), comparar ? embKmp(pAnt) : Promise.resolve([] as Embudo[])]);
+      this.embudos = act;
+      if (comparar) this.aplicarComparacion(act, ant, pAct, pAnt);
       const nombreTienda = this.tienda === 'REALZZA PIURA' ? 'Realzza Piura' : this.tienda === 'REALZZA LIMA' ? 'Realzza Lima' : 'Realzza Chiclayo';
-      this.nombreArchivo = `${nombreTienda} — ${this.fecha.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' })}`;
+      this.nombreArchivo = comparar
+        ? `${nombreTienda} — ${this.etiquetaAct} vs ${this.etiquetaAnt}`
+        : `${nombreTienda} — ${this.fecha.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' })}`;
       this.listo = true;
     } catch (err: any) {
       this.error = err?.message ?? 'No se pudo cargar KOMMO/Market Place (revisa la conexión al servidor).';
@@ -298,13 +361,29 @@ export class EmbudosGestionComponent {
   // (gestión: igual que antes; ventas: tabla ventas/ventas_realzza; KOMMO: leads_kommo_*
   // + gestión Kommo), así no hace falta preparar hojas VENTAS ni "kommo" a mano.
   private async construirEmbudos(wb: XLSX.WorkBook): Promise<void> {
-    const hojasCartera = wb.SheetNames;
-    if (!hojasCartera.length) throw new Error('El Excel no tiene hojas.');
+    if (!wb.SheetNames.length) throw new Error('El Excel no tiene hojas.');
+    const comparar = this.compararMesAnt && this.puedeComparar;
+    const pAct = this.periodo(0), pAnt = this.periodo(-1);
+    // Las MISMAS carteras se cruzan contra cada periodo (mes elegido y, si se compara,
+    // el anterior cortado al mismo día).
+    const [act, ant] = await Promise.all([
+      this.embudosExcel(wb, pAct),
+      comparar ? this.embudosExcel(wb, pAnt) : Promise.resolve([] as Embudo[]),
+    ]);
+    this.embudos = act;
+    if (comparar) {
+      this.aplicarComparacion(act, ant, pAct, pAnt);
+      this.nombreArchivo = `${this.nombreArchivo} — ${this.etiquetaAct} vs ${this.etiquetaAnt}`;
+    }
+  }
 
-    // 1) Gestión del mes (backend, "Marca temporal") + gestión Kommo del mes (por
-    //    FECHA DE LEAD ASIGNADO) + ventas del mes + leads Kommo del mes (detalle).
-    const mes = this.fecha.getMonth(), anio = this.fecha.getFullYear();
-    const desde = new Date(anio, mes, 1), hasta = new Date(anio, mes + 1, 0);
+  private async embudosExcel(wb: XLSX.WorkBook, p: Periodo): Promise<Embudo[]> {
+    const hojasCartera = wb.SheetNames;
+
+    // 1) Gestión del periodo (backend, "Marca temporal") + gestión Kommo del mes (por
+    //    FECHA DE LEAD ASIGNADO, cortada al día abajo) + ventas + leads Kommo (detalle).
+    const mes = p.mes, anio = p.anio;
+    const desde = new Date(anio, mes, 1), hasta = new Date(anio, mes, p.dia);
     let dataModo: any[] = [], dataKommo: any[] = [], dataVentas: any[] = [], leadsDetalle: any[] = [];
     try {
       [dataModo, dataKommo, dataVentas, leadsDetalle] = await Promise.all([
@@ -350,11 +429,11 @@ export class EmbudosGestionComponent {
       const dni = this.dig(v.doc_identidad);
       if (!dni) continue;
       const esBbddKommo = this.norm(this.modo === 'realzza' ? v.tipo_base : v.contacto) === 'bbddkommo';
-      if (+v.mes_cv === mes + 1 && +v.anio_cv === anio) {
+      if (this.ventaEnPeriodo(v, p)) {
         dniBruto.add(dni);
         if (esBbddKommo) brutoBbddKommo++;
       }
-      if (this.esVentaReductora(v) && +v.mes_af === mes + 1 && +v.anio_af === anio) {
+      if (this.ncEnPeriodo(v, p)) {
         dniNC.add(dni);
         if (esBbddKommo) ncBbddKommo++;
       }
@@ -364,8 +443,10 @@ export class EmbudosGestionComponent {
 
     // TODAS las carteras (incluida "cartera kommo") cruzan contra la gestión del modo
     // (Call Center en modo Call / Realzza en modo Realzza). La gestión Kommo solo se
-    // usa para el embudo KOMMO (LEADS).
-    const idxModo = this.indexar(dataModo, 'DNI CLIENTE', 'CELULAR GESTIONADO', 'ESTADO DE GESTIÓN', 'RESULTADO DE GESTIÓN');
+    // usa para el embudo KOMMO (LEADS). El backend ya filtra por rango; se re-corta por
+    // si el registro trae hora del último día.
+    dataModo = (dataModo || []).filter(r => this.fechaEnPeriodo(r['Marca temporal'], p, true));
+    const idxModo = this.indexar(dataModo,'DNI CLIENTE', 'CELULAR GESTIONADO', 'ESTADO DE GESTIÓN', 'RESULTADO DE GESTIÓN');
 
     // 4) Un embudo por cartera.
     const embudos: Embudo[] = [];
@@ -410,23 +491,32 @@ export class EmbudosGestionComponent {
 
     // 5) Embudo KOMMO (LEADS) + embudo MARKET PLACE aparte — SIEMPRE se arman (ya no
     //    depende de subir una hoja "kommo"/"market place").
-    embudos.push(this.armarEmbudoKommo(mes, anio, dataVentasTienda, dataKommo, leadsDetalle, this.paleta[ci++ % this.paleta.length]));
-    embudos.push(this.armarEmbudoMarketPlace(mes, anio, dataVentasTienda, dataKommo, this.paleta[ci++ % this.paleta.length]));
+    embudos.push(this.armarEmbudoKommo(p, dataVentasTienda, dataKommo, leadsDetalle, this.paleta[ci++ % this.paleta.length]));
+    embudos.push(this.armarEmbudoMarketPlace(p, dataVentasTienda, dataKommo, this.paleta[ci++ % this.paleta.length]));
 
-    this.embudos = embudos;
+    return embudos;
+  }
+
+  /** Venta (bruta) dentro del periodo: su mes de VENTA es el del periodo y su día ≤ corte. */
+  private ventaEnPeriodo(v: any, p: Periodo): boolean {
+    return +v.mes_cv === p.mes + 1 && +v.anio_cv === p.anio && (+v.dia_cv || 1) <= p.dia;
+  }
+  /** NC/incautación que resta en el periodo: su AFECTACIÓN cae en el mes y día ≤ corte. */
+  private ncEnPeriodo(v: any, p: Periodo): boolean {
+    return this.esVentaReductora(v) && +v.mes_af === p.mes + 1 && +v.anio_af === p.anio && (+v.dia_af || 1) <= p.dia;
   }
 
   /** Ventas NETAS del mes de un tipo (kommo/marketplace), según su propia columna
    *  (Call = "contacto"; Realzza = "tipo_base"): cuenta en su mes de VENTA (mes_cv) a
    *  valor pleno; si se volvió NOTA DE CRÉDITO/INCAUTACIÓN, resta en su mes de
    *  AFECTACIÓN (mes_af) — mismo criterio que el resto del embudo. */
-  private contarVentasPorTipo(dataVentas: any[], mes: number, anio: number, tipo: 'kommo' | 'marketplace'): number {
+  private contarVentasPorTipo(dataVentas: any[], p: Periodo, tipo: 'kommo' | 'marketplace'): number {
     let bruto = 0, nc = 0;
     for (const v of (dataVentas || [])) {
       if ((Number(v.monto_consolidado) || 0) <= 0) continue;
       if (this.norm(this.modo === 'realzza' ? v.tipo_base : v.contacto) !== tipo) continue;
-      if (+v.mes_cv === mes + 1 && +v.anio_cv === anio) bruto++;
-      if (this.esVentaReductora(v) && +v.mes_af === mes + 1 && +v.anio_af === anio) nc++;
+      if (this.ventaEnPeriodo(v, p)) bruto++;
+      if (this.ncEnPeriodo(v, p)) nc++;
     }
     return bruto - nc;
   }
@@ -453,11 +543,13 @@ export class EmbudosGestionComponent {
    *  TOTAL VENTAS = ventas KOMMO del mes (ventas reales; Market Place es su propio
    *  embudo aparte, no se mezcla acá).
    */
-  private armarEmbudoKommo(mes: number, anio: number, dataVentas: any[], dataKommo: any[], leadsDetalle: any[], color: string): Embudo {
-    const ventasKommo = this.contarVentasPorTipo(dataVentas, mes, anio, 'kommo');
+  private armarEmbudoKommo(p: Periodo, dataVentas: any[], dataKommo: any[], leadsDetalleMes: any[], color: string): Embudo {
+    const ventasKommo = this.contarVentasPorTipo(dataVentas, p, 'kommo');
     const kommoMes = (dataKommo || [])
-      .filter(r => this.fechaEnMes(r['FECHA DE LEAD ASIGNADO'], mes, anio))
+      .filter(r => this.fechaEnPeriodo(r['FECHA DE LEAD ASIGNADO'], p))
       .filter(r => this.norm(r[this.campoMarketPlace]) !== 'si');
+    // Leads creados hasta el día de corte (si el backend aún no manda dia_cr, cuentan todos).
+    const leadsDetalle = (leadsDetalleMes || []).filter(l => l.dia_cr == null || +l.dia_cr <= p.dia);
     const asignados = leadsDetalle.length;
     const contactados = leadsDetalle.filter(r => (r.modificado_por ?? '').toString().trim() !== '').length;
     const gestionados = kommoMes.length;
@@ -473,10 +565,10 @@ export class EmbudosGestionComponent {
    *  INTERESADOS = de esos, RESULTADO DE GESTIÓN = INTERESADO;
    *  TOTAL VENTAS = ventas reales con esa etiqueta.
    */
-  private armarEmbudoMarketPlace(mes: number, anio: number, dataVentas: any[], dataKommo: any[], color: string): Embudo {
-    const ventasMarket = this.contarVentasPorTipo(dataVentas, mes, anio, 'marketplace');
+  private armarEmbudoMarketPlace(p: Periodo, dataVentas: any[], dataKommo: any[], color: string): Embudo {
+    const ventasMarket = this.contarVentasPorTipo(dataVentas, p, 'marketplace');
     const mpMes = (dataKommo || []).filter(r =>
-      this.fechaEnMes(r['FECHA DE LEAD ASIGNADO'], mes, anio) && this.norm(r[this.campoMarketPlace]) === 'si');
+      this.fechaEnPeriodo(r['FECHA DE LEAD ASIGNADO'], p) && this.norm(r[this.campoMarketPlace]) === 'si');
     const gestionados = mpMes.length;
     const interesados = mpMes.filter(r => this.esInteresado(r)).length;
     const r = (n: number) => (gestionados > 0 ? Math.round((n / gestionados) * 1000) / 10 : 0);
@@ -488,18 +580,18 @@ export class EmbudosGestionComponent {
     return { titulo: 'MARKET PLACE', color, kommoLeads: false, asignados: gestionados, etapas };
   }
 
-  /** ¿La fecha (d/m/yyyy | d.m.yyyy | yyyy-m-d) cae en el mes/año dados? */
-  private fechaEnMes(valor: any, mes: number, anio: number): boolean {
-    if (!valor) return false;
-    const s = valor.toString().trim().split(' ')[0];
+  /** ¿La fecha (d/m/yyyy | d.m.yyyy | yyyy-m-d, con o sin hora) cae en el periodo
+   *  (mes/año y día ≤ corte)? `siNoParsea` = qué devolver si el valor no se entiende. */
+  private fechaEnPeriodo(valor: any, per: Periodo, siNoParsea = false): boolean {
+    if (!valor) return siNoParsea;
+    const s = valor.toString().trim().split(/[ T]/)[0];
     const p = s.split(/[\/.\-]/).map((x: string) => x.trim());
-    if (p.length < 3) return false;
+    if (p.length < 3) return siNoParsea;
     let d: number, m: number, y: number;
     if (p[0].length === 4) { y = +p[0]; m = +p[1]; d = +p[2]; }
     else { d = +p[0]; m = +p[1]; y = +p[2]; }
-    void d;
-    if (isNaN(m) || isNaN(y)) return false;
-    return (m - 1) === mes && y === anio;
+    if (isNaN(m) || isNaN(y)) return siNoParsea;
+    return (m - 1) === per.mes && y === per.anio && (isNaN(d) || d <= per.dia);
   }
 
   private armarEmbudo(titulo: string, asignados: number, gestionados: number, contactados: number,

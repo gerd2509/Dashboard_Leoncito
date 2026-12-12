@@ -52,8 +52,19 @@
     <div class="barra" *ngIf="!listo">
       <div class="campo">
         <label>Mes de gestión</label>
-        <dx-date-box [(value)]="fecha" type="date" displayFormat="MMMM yyyy"
+        <dx-date-box [(value)]="fecha" type="date" displayFormat="MMMM yyyy" (onValueChanged)="onFechaChange()"
           [calendarOptions]="{ maxZoomLevel: 'year' }" stylingMode="outlined" [width]="190"></dx-date-box>
+      </div>
+      <div class="campo comparar" *ngIf="puedeComparar">
+        <label class="chk-comparar">
+          <input type="checkbox" [(ngModel)]="compararMesAnt" (ngModelChange)="onCompararChange()" />
+          Comparar con el mes anterior
+        </label>
+        <div class="corte" *ngIf="compararMesAnt">
+          <span>del 1 al</span>
+          <dx-number-box [(value)]="diaCorte" [min]="1" [max]="31" [showSpinButtons]="true" stylingMode="outlined" [width]="90"></dx-number-box>
+          <span>de cada mes</span>
+        </div>
       </div>
       <span class="barra-nota" *ngIf="!soloKommo && !soloSedes"><mat-icon>info</mat-icon> Cada hoja = un embudo (título = nombre de la hoja). Gestión, ventas y KOMMO se cruzan solos con la BD del mes elegido.</span>
       <span class="barra-nota" *ngIf="soloKommo"><mat-icon>info</mat-icon> Por ahora {{ tienda === 'REALZZA PIURA' ? 'Piura' : 'Lima' }} solo mide KOMMO (LEADS) y Market Place — sin carteras Excel todavía.</span>
@@ -112,7 +123,9 @@
     <!-- Resultado: embudos -->
     <div class="resultado" *ngIf="listo">
       <div class="res-header">
-        <div class="res-archivo"><mat-icon>description</mat-icon><span>{{ nombreArchivo }}</span></div>
+        <div class="res-archivo"><mat-icon>description</mat-icon><span>{{ nombreArchivo }}</span>
+          <span class="badge-comp" *ngIf="comparando"><mat-icon>compare_arrows</mat-icon> {{ etiquetaAct }} vs {{ etiquetaAnt }}</span>
+        </div>
         <div class="res-acciones">
           <button class="btn-secundario" (click)="exportarResumen()"><mat-icon>file_download</mat-icon> Exportar</button>
           <button class="btn-secundario" (click)="reiniciar()"><mat-icon>restart_alt</mat-icon> Procesar otro</button>
@@ -135,14 +148,29 @@
             <!-- Tabla detalle -->
             <table class="emb-tabla">
               <thead>
-                <tr><th>DETALLE GESTIÓN</th><th>OP</th><th>RATIOS</th><th></th></tr>
+                <tr *ngIf="!comparando"><th>DETALLE GESTIÓN</th><th>OP</th><th>RATIOS</th><th></th></tr>
+                <tr *ngIf="comparando"><th>DETALLE GESTIÓN</th><th class="th-ant">{{ etiquetaAnt }}</th><th>{{ etiquetaAct }}</th><th>VAR.</th><th>RATIOS</th></tr>
               </thead>
               <tbody>
-                <tr *ngFor="let e of emb.etapas" [class.total]="e.nombre === 'TOTAL VENTAS'">
+                <tr *ngFor="let e of emb.etapas; let i = index" [class.total]="e.nombre === 'TOTAL VENTAS'">
                   <td class="left">{{ e.nombre }}</td>
-                  <td class="num">{{ e.op }}</td>
-                  <td class="num">{{ e.nombre === 'ASIGNADOS' ? '100%' : (e.ratio + '%') }}</td>
-                  <td class="cod">{{ e.codigo }}</td>
+                  <ng-container *ngIf="!comparando">
+                    <td class="num">{{ e.op }}</td>
+                    <td class="num">{{ e.nombre === 'ASIGNADOS' ? '100%' : (e.ratio + '%') }}</td>
+                    <td class="cod">{{ e.codigo }}</td>
+                  </ng-container>
+                  <ng-container *ngIf="comparando">
+                    <td class="num ant">{{ emb.etapasAnt?.[i]?.op ?? '—' }}</td>
+                    <td class="num">{{ e.op }}</td>
+                    <td class="num var" [class.sube]="(variacion(e.op, emb.etapasAnt?.[i]?.op) ?? 0) > 0" [class.baja]="(variacion(e.op, emb.etapasAnt?.[i]?.op) ?? 0) < 0">
+                      <ng-container *ngIf="variacion(e.op, emb.etapasAnt?.[i]?.op) as v; else sinVar">{{ v > 0 ? '+' : '' }}{{ v }}%</ng-container>
+                      <ng-template #sinVar>{{ e.op === emb.etapasAnt?.[i]?.op ? '0%' : '—' }}</ng-template>
+                    </td>
+                    <td class="num">
+                      {{ e.nombre === 'ASIGNADOS' ? '100%' : (e.ratio + '%') }}
+                      <small class="ratio-ant" *ngIf="e.nombre !== 'ASIGNADOS' && e.ratio !== 100 && emb.etapasAnt?.[i] as a">antes {{ a.ratio }}%</small>
+                    </td>
+                  </ng-container>
                 </tr>
               </tbody>
             </table>
@@ -175,14 +203,29 @@
         <div class="pop-body">
           <table class="emb-tabla pop-tabla">
             <thead>
-              <tr><th>DETALLE GESTIÓN</th><th>OP</th><th>RATIOS</th><th></th></tr>
+              <tr *ngIf="!comparando"><th>DETALLE GESTIÓN</th><th>OP</th><th>RATIOS</th><th></th></tr>
+              <tr *ngIf="comparando"><th>DETALLE GESTIÓN</th><th class="th-ant">{{ etiquetaAnt }}</th><th>{{ etiquetaAct }}</th><th>VAR.</th><th>RATIOS</th></tr>
             </thead>
             <tbody>
-              <tr *ngFor="let e of emb.etapas" [class.total]="e.nombre === 'TOTAL VENTAS'">
+              <tr *ngFor="let e of emb.etapas; let i = index" [class.total]="e.nombre === 'TOTAL VENTAS'">
                 <td class="left">{{ e.nombre }}</td>
-                <td class="num">{{ e.op }}</td>
-                <td class="num">{{ e.nombre === 'ASIGNADOS' ? '100%' : (e.ratio + '%') }}</td>
-                <td class="cod">{{ e.codigo }}</td>
+                <ng-container *ngIf="!comparando">
+                  <td class="num">{{ e.op }}</td>
+                  <td class="num">{{ e.nombre === 'ASIGNADOS' ? '100%' : (e.ratio + '%') }}</td>
+                  <td class="cod">{{ e.codigo }}</td>
+                </ng-container>
+                <ng-container *ngIf="comparando">
+                  <td class="num ant">{{ emb.etapasAnt?.[i]?.op ?? '—' }}</td>
+                  <td class="num">{{ e.op }}</td>
+                  <td class="num var" [class.sube]="(variacion(e.op, emb.etapasAnt?.[i]?.op) ?? 0) > 0" [class.baja]="(variacion(e.op, emb.etapasAnt?.[i]?.op) ?? 0) < 0">
+                    <ng-container *ngIf="variacion(e.op, emb.etapasAnt?.[i]?.op) as v; else sinVar">{{ v > 0 ? '+' : '' }}{{ v }}%</ng-container>
+                    <ng-template #sinVar>{{ e.op === emb.etapasAnt?.[i]?.op ? '0%' : '—' }}</ng-template>
+                  </td>
+                  <td class="num">
+                    {{ e.nombre === 'ASIGNADOS' ? '100%' : (e.ratio + '%') }}
+                    <small class="ratio-ant" *ngIf="e.nombre !== 'ASIGNADOS' && e.ratio !== 100 && emb.etapasAnt?.[i] as a">antes {{ a.ratio }}%</small>
+                  </td>
+                </ng-container>
               </tr>
             </tbody>
           </table>
