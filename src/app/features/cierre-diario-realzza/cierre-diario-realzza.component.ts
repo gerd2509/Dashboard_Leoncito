@@ -75,8 +75,8 @@ export class CierreDiarioRealzzaComponent implements OnInit {
     { k: 'clientes_hot', label: 'Clientes HOT del día', ayuda: 'Lo llena la jefatura: clientes listos para cerrar', manual: true },
     { k: 'ventas_dia', label: 'Cierre del día (ventas)', ayuda: 'Viene del sistema; corrígelo si hace falta', manual: true, prellenado: true },
     { k: 'monto_dia', label: 'Cierre del día (S/)', ayuda: 'Viene del sistema; corrígelo si hace falta', soles: true, manual: true, prellenado: true },
-    { k: 'unidades_mes', label: 'Avance de unidades del mes', ayuda: 'Ventas válidas del 1 del mes a la fecha' },
-    { k: 'monto_mes', label: 'Monto del mes (S/)', ayuda: 'Monto vendido del 1 del mes a la fecha', soles: true },
+    { k: 'unidades_mes', label: 'Avance de unidades del mes', ayuda: 'Viene del sistema (ventas válidas del 1 del mes a la fecha); corrígelo si hace falta', manual: true, prellenado: true },
+    { k: 'monto_mes', label: 'Monto del mes (S/)', ayuda: 'Viene del sistema (monto del 1 del mes a la fecha); corrígelo si hace falta', soles: true, manual: true, prellenado: true },
   ];
 
   ngOnInit(): void { this.cargarDia(); }
