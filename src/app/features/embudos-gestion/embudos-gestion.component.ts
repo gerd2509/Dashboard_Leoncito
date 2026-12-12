@@ -325,8 +325,8 @@ export class EmbudosGestionComponent {
 
     const esMarketPlace = (v: any) => this.norm(v.fuente) === 'marketplace';
     const mpVentas = (ventas || []).filter(esMarketPlace);
-    const nc = mpVentas.filter(v => this.esVentaReductora(v) && +v.mes_af === mes + 1 && +v.anio_af === anio).length;
-    const totalVentas = mpVentas.length - nc;
+    // Las NOTAS DE CRÉDITO no se consideran (ni suman ni restan).
+    const totalVentas = mpVentas.filter(v => !this.esNotaCredito(v)).length;
 
     const r = (n: number) => (gestionados > 0 ? Math.round((n / gestionados) * 1000) / 10 : 0);
     const etapas: Etapa[] = [
@@ -417,18 +417,11 @@ export class EmbudosGestionComponent {
       ? (dataVentas || []).filter(v => tiendaDeSedeRealzza(v.sede) === this.tienda)
       : (dataVentas || []);
 
-    // 2) Ventas NETAS del mes: una venta cuenta en su mes de VENTA (mes_cv) a valor
-    //    pleno; si luego se vuelve NOTA DE CRÉDITO/INCAUTACIÓN, resta en su mes de
-    //    AFECTACIÓN (mes_af) — mismo criterio que Ventas Campo / Reporte Global (si la
-    //    NC es del mismo mes, se anula; si es de un mes posterior, "arrastra" y resta
-    //    ese mes, sin tocar el mes original de la venta). Antes se excluían las NC por
-    //    completo según su estado ACTUAL, lo que borraba la venta también de su propio
-    //    mes de venta cuando la NC llegaba después — ya no.
-    //    ventasSet = DNIs con venta NETA (para cruzar contra las carteras); ventasBbddKommo
-    //    = solo lo que usa la "cartera kommo" de Realzza (ventas con TipoBase=BBDD KOMMO).
+    // 2) Ventas del periodo por su mes/día de VENTA. Las NOTAS DE CRÉDITO no se
+    //    consideran (ni suman ni restan), por pedido. ventasSet = DNIs con venta (para
+    //    cruzar contra las carteras); ventasBbddKommo = lo que usa la "cartera kommo".
     const dniBruto = new Set<string>();
-    const dniNC = new Set<string>();
-    let brutoBbddKommo = 0, ncBbddKommo = 0;
+    let brutoBbddKommo = 0;
     for (const v of dataVentasTienda) {
       if ((Number(v.monto_consolidado) || 0) <= 0) continue;
       const dni = this.dig(v.doc_identidad);
@@ -438,13 +431,9 @@ export class EmbudosGestionComponent {
         dniBruto.add(dni);
         if (esBbddKommo) brutoBbddKommo++;
       }
-      if (this.ncEnPeriodo(v, p)) {
-        dniNC.add(dni);
-        if (esBbddKommo) ncBbddKommo++;
-      }
     }
-    const ventasSet = new Set([...dniBruto].filter(d => !dniNC.has(d)));
-    const ventasBbddKommo = brutoBbddKommo - ncBbddKommo;
+    const ventasSet = dniBruto;
+    const ventasBbddKommo = brutoBbddKommo;
 
     // TODAS las carteras (incluida "cartera kommo") cruzan contra la gestión del modo
     // (Call Center en modo Call / Realzza en modo Realzza). La gestión Kommo solo se
@@ -502,34 +491,25 @@ export class EmbudosGestionComponent {
     return embudos;
   }
 
-  /** Venta (bruta) dentro del periodo: su mes de VENTA es el del periodo y su día ≤ corte. */
+  /** Venta dentro del periodo: su mes de VENTA es el del periodo y su día ≤ corte. Las
+   *  NOTAS DE CRÉDITO no se consideran en los embudos (ni suman ni restan), por pedido. */
   private ventaEnPeriodo(v: any, p: Periodo): boolean {
-    return +v.mes_cv === p.mes + 1 && +v.anio_cv === p.anio && (+v.dia_cv || 1) <= p.dia;
+    return !this.esNotaCredito(v) && +v.mes_cv === p.mes + 1 && +v.anio_cv === p.anio && (+v.dia_cv || 1) <= p.dia;
   }
-  /** NC/incautación que resta en el periodo: su AFECTACIÓN cae en el mes y día ≤ corte. */
-  private ncEnPeriodo(v: any, p: Periodo): boolean {
-    return this.esVentaReductora(v) && +v.mes_af === p.mes + 1 && +v.anio_af === p.anio && (+v.dia_af || 1) <= p.dia;
+  private esNotaCredito(v: any): boolean {
+    return (v.estado_venta || '').toString().toUpperCase().includes('NOTA DE');
   }
 
-  /** Ventas NETAS del mes de un tipo (kommo/marketplace), según su propia columna
-   *  (Call = "contacto"; Realzza = "tipo_base"): cuenta en su mes de VENTA (mes_cv) a
-   *  valor pleno; si se volvió NOTA DE CRÉDITO/INCAUTACIÓN, resta en su mes de
-   *  AFECTACIÓN (mes_af) — mismo criterio que el resto del embudo. */
+  /** Ventas del periodo de un tipo (kommo/marketplace), según su propia columna
+   *  (Call = "contacto"; Realzza = "tipo_base"), sin notas de crédito y sin restar nada. */
   private contarVentasPorTipo(dataVentas: any[], p: Periodo, tipo: 'kommo' | 'marketplace' | 'marketplacepresupuesto'): number {
-    let bruto = 0, nc = 0;
+    let n = 0;
     for (const v of (dataVentas || [])) {
       if ((Number(v.monto_consolidado) || 0) <= 0) continue;
       if (this.norm(this.modo === 'realzza' ? v.tipo_base : v.contacto) !== tipo) continue;
-      if (this.ventaEnPeriodo(v, p)) bruto++;
-      if (this.ncEnPeriodo(v, p)) nc++;
+      if (this.ventaEnPeriodo(v, p)) n++;
     }
-    return bruto - nc;
-  }
-  /** ¿Es una venta NOTA DE CRÉDITO/INCAUTACIÓN (resta en su mes de AFECTACIÓN, no en
-   *  el de venta)? Mismo criterio que `esVentaReductora` en Ventas Campo. */
-  private esVentaReductora(v: any): boolean {
-    const est = (v.estado_venta || '').toString().toUpperCase();
-    return est.includes('NOTA DE') || est.includes('INCAUTAC');
+    return n;
   }
   private esInteresado(r: any): boolean {
     return (r['RESULTADO DE GESTIÓN'] || '').toString().trim().toUpperCase() === 'INTERESADO';
