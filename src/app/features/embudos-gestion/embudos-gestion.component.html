@@ -152,7 +152,7 @@
                 <tr *ngIf="comparando"><th>DETALLE GESTIÓN</th><th class="th-ant">{{ etiquetaAnt }}</th><th>{{ etiquetaAct }}</th><th>VAR.</th><th>RATIOS</th></tr>
               </thead>
               <tbody>
-                <tr *ngFor="let e of emb.etapas; let i = index" [class.total]="e.nombre === 'TOTAL VENTAS'">
+                <tr *ngFor="let e of emb.etapas; let i = index" [class.total]="e.nombre === 'TOTAL VENTAS'" [class.sub]="e.nombre.startsWith('↳')">
                   <td class="left">{{ e.nombre }}</td>
                   <ng-container *ngIf="!comparando">
                     <td class="num">{{ e.op }}</td>
@@ -207,7 +207,7 @@
               <tr *ngIf="comparando"><th>DETALLE GESTIÓN</th><th class="th-ant">{{ etiquetaAnt }}</th><th>{{ etiquetaAct }}</th><th>VAR.</th><th>RATIOS</th></tr>
             </thead>
             <tbody>
-              <tr *ngFor="let e of emb.etapas; let i = index" [class.total]="e.nombre === 'TOTAL VENTAS'">
+              <tr *ngFor="let e of emb.etapas; let i = index" [class.total]="e.nombre === 'TOTAL VENTAS'" [class.sub]="e.nombre.startsWith('↳')">
                 <td class="left">{{ e.nombre }}</td>
                 <ng-container *ngIf="!comparando">
                   <td class="num">{{ e.op }}</td>

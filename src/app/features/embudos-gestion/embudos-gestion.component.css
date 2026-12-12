@@ -148,3 +148,5 @@
 .emb-tabla td.var.sube { color: #2E7D32; }
 .emb-tabla td.var.baja { color: #C62828; }
 .emb-tabla .ratio-ant { display: block; font-size: 10.5px; font-weight: 400; color: #8a97a6; }
+.emb-tabla tr.sub td { font-size: 11.5px; color: #5d6b7a; background: #fafbfd; }
+.emb-tabla tr.sub td.left { padding-left: 18px; }

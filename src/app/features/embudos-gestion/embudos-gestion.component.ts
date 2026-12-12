@@ -61,7 +61,7 @@ interface Embudo {
   etapas: Etapa[];
   hoja?: string;
   detalle?: DetalleAsesor[];   // detalle por asesor (si la cartera trae columna de asesor)
-  etapasAnt?: Etapa[];         // mismo embudo en el mes anterior (modo comparar), por posición
+  etapasAnt?: (Etapa | undefined)[];   // mismo embudo en el mes anterior (modo comparar), alineado por etapa
 }
 
 /** Periodo que mide un embudo: mes/año y hasta qué día (inclusive). Sin comparar, es
@@ -133,7 +133,10 @@ export class EmbudosGestionComponent {
   /** Engancha a cada embudo actual el MISMO embudo del mes anterior (por título). */
   private aplicarComparacion(act: Embudo[], ant: Embudo[], pAct: Periodo, pAnt: Periodo): void {
     const porTitulo = new Map(ant.map(e => [e.titulo, e]));
-    act.forEach(e => { e.etapasAnt = porTitulo.get(e.titulo)?.etapas; });
+    act.forEach(e => {
+      const a = porTitulo.get(e.titulo);
+      e.etapasAnt = a ? e.etapas.map(x => a.etapas.find(y => y.nombre === x.nombre)) : undefined;
+    });
     this.comparando = true;
     this.etiquetaAct = this.etiquetaPeriodo(pAct);
     this.etiquetaAnt = this.etiquetaPeriodo(pAnt);
@@ -245,15 +248,16 @@ export class EmbudosGestionComponent {
     try {
       const pAct = this.periodo(0);
       const embKmp = async (p: Periodo): Promise<Embudo[]> => {
-        const [dataVentas, dataKommo, leadsDetalle] = await Promise.all([
+        const [dataVentas, dataKommo, leadsDetalle, dataMp] = await Promise.all([
           lastValueFrom(this.ventasSrv.obtenerVentasRealzzaModulo(p.anio)),
           lastValueFrom(this.sheets.getGestionKommo({ leadMes: p.mes + 1, leadAnio: p.anio, canal: 'REALZZA', sede: this.tienda })),
           lastValueFrom(this.ventasSrv.obtenerLeadsDetalle('realzza', p.anio, p.mes + 1, this.tienda)),
+          this.cargarGestionMp(p),
         ]);
         const ventasTienda = (dataVentas || []).filter(v => tiendaDeSedeRealzza(v.sede) === this.tienda);
         return [
           this.armarEmbudoKommo(p, ventasTienda, dataKommo || [], leadsDetalle || [], this.paleta[0]),
-          this.armarEmbudoMarketPlace(p, ventasTienda, dataKommo || [], this.paleta[1]),
+          this.armarEmbudoMarketPlace(p, ventasTienda, dataMp, this.paleta[1]),
         ];
       };
       const comparar = this.compararMesAnt && this.puedeComparar;
@@ -384,9 +388,9 @@ export class EmbudosGestionComponent {
     //    FECHA DE LEAD ASIGNADO, cortada al día abajo) + ventas + leads Kommo (detalle).
     const mes = p.mes, anio = p.anio;
     const desde = new Date(anio, mes, 1), hasta = new Date(anio, mes, p.dia);
-    let dataModo: any[] = [], dataKommo: any[] = [], dataVentas: any[] = [], leadsDetalle: any[] = [];
+    let dataModo: any[] = [], dataKommo: any[] = [], dataVentas: any[] = [], leadsDetalle: any[] = [], dataMp: any[] = [];
     try {
-      [dataModo, dataKommo, dataVentas, leadsDetalle] = await Promise.all([
+      [dataModo, dataKommo, dataVentas, leadsDetalle, dataMp] = await Promise.all([
         lastValueFrom(this.modo === 'realzza'
           ? this.sheets.getSheetDataCampoRango({ desde, hasta })   // Google Form campo/realzza
           : this.sheets.getSheetDataCallRango({ desde, hasta })),  // Google Form call
@@ -401,6 +405,7 @@ export class EmbudosGestionComponent {
           : this.ventasSrv.obtenerVentasCanal('call', { anio, mes: mes + 1 })),
         // Esta ruta (subir Excel de carteras) nunca corre en modo 'sedes' (sin Excel, ver soloSedes).
         lastValueFrom(this.ventasSrv.obtenerLeadsDetalle(this.modo as 'call' | 'realzza', anio, mes + 1, this.modo === 'realzza' ? this.tienda : undefined)),
+        this.cargarGestionMp(p),
       ]);
     } catch {
       throw new Error('No se pudo cargar la gestión/ventas (revisa la conexión al servidor).');
@@ -492,7 +497,7 @@ export class EmbudosGestionComponent {
     // 5) Embudo KOMMO (LEADS) + embudo MARKET PLACE aparte — SIEMPRE se arman (ya no
     //    depende de subir una hoja "kommo"/"market place").
     embudos.push(this.armarEmbudoKommo(p, dataVentasTienda, dataKommo, leadsDetalle, this.paleta[ci++ % this.paleta.length]));
-    embudos.push(this.armarEmbudoMarketPlace(p, dataVentasTienda, dataKommo, this.paleta[ci++ % this.paleta.length]));
+    embudos.push(this.armarEmbudoMarketPlace(p, dataVentasTienda, dataMp, this.paleta[ci++ % this.paleta.length]));
 
     return embudos;
   }
@@ -565,19 +570,43 @@ export class EmbudosGestionComponent {
    *  INTERESADOS = de esos, RESULTADO DE GESTIÓN = INTERESADO;
    *  TOTAL VENTAS = ventas reales con esa etiqueta.
    */
-  private armarEmbudoMarketPlace(p: Periodo, dataVentas: any[], dataKommo: any[], color: string): Embudo {
+  private armarEmbudoMarketPlace(p: Periodo, dataVentas: any[], gestionMp: any[], color: string): Embudo {
     const ventasMarket = this.contarVentasPorTipo(dataVentas, p, 'marketplace');
-    const mpMes = (dataKommo || []).filter(r =>
-      this.fechaEnPeriodo(r['FECHA DE LEAD ASIGNADO'], p) && this.norm(r[this.campoMarketPlace]) === 'si');
+    // TODO lo registrado como Market Place en el periodo, por FECHA DE REGISTRO (Marca
+    // temporal) — igual que el módulo Embudo Market Place. Antes se filtraba por FECHA DE
+    // LEAD ASIGNADO y los registros MP sin esa fecha (no vienen de un lead) se perdían.
+    const mpMes = (gestionMp || []).filter(r =>
+      this.norm(r[this.campoMarketPlace]) === 'si' && this.fechaEnPeriodo(r['Marca temporal'], p, true));
+    const presup = (r: any) => this.norm(r['MK - PRESUPUESTO']);
     const gestionados = mpMes.length;
+    const conPresup = mpMes.filter(r => presup(r) === 'si').length;
+    const sinPresup = mpMes.filter(r => presup(r) === 'no').length;
+    const sinDato = gestionados - conPresup - sinPresup;   // registros antes de que existiera el campo
     const interesados = mpMes.filter(r => this.esInteresado(r)).length;
+    const intConPresup = mpMes.filter(r => presup(r) === 'si' && this.esInteresado(r)).length;
+    const intSinPresup = mpMes.filter(r => presup(r) === 'no' && this.esInteresado(r)).length;
     const r = (n: number) => (gestionados > 0 ? Math.round((n / gestionados) * 1000) / 10 : 0);
     const etapas: Etapa[] = [
       { nombre: 'GESTIONADOS', op: gestionados, ratio: 100, codigo: 'RG' },
+      { nombre: '↳ CON PRESUPUESTO', op: conPresup, ratio: r(conPresup), codigo: 'RCP/G' },
+      { nombre: '↳ SIN PRESUPUESTO', op: sinPresup, ratio: r(sinPresup), codigo: 'RSP/G' },
+      { nombre: '↳ SIN DATO PRESUP.', op: sinDato, ratio: r(sinDato), codigo: '' },
       { nombre: 'INTERESADOS', op: interesados, ratio: r(interesados), codigo: 'RI/G' },
+      { nombre: '↳ INT. CON PRESUP.', op: intConPresup, ratio: r(intConPresup), codigo: '' },
+      { nombre: '↳ INT. SIN PRESUP.', op: intSinPresup, ratio: r(intSinPresup), codigo: '' },
       { nombre: 'TOTAL VENTAS', op: ventasMarket, ratio: r(ventasMarket), codigo: 'RV/G' },
     ];
     return { titulo: 'MARKET PLACE', color, kommoLeads: false, asignados: gestionados, etapas };
+  }
+
+  /** Gestión Kommo registrada (Marca temporal) en el periodo — fuente del embudo Market
+   *  Place. El canal/tienda siguen al modo elegido. */
+  private cargarGestionMp(p: Periodo): Promise<any[]> {
+    return lastValueFrom(this.sheets.getGestionKommo({
+      desde: new Date(p.anio, p.mes, 1), hasta: new Date(p.anio, p.mes, p.dia),
+      canal: this.modo === 'realzza' ? 'REALZZA' : 'LEONCITO',
+      sede: this.modo === 'realzza' ? this.tienda : undefined,
+    })).then(r => r || []);
   }
 
   /** ¿La fecha (d/m/yyyy | d.m.yyyy | yyyy-m-d, con o sin hora) cae en el periodo
