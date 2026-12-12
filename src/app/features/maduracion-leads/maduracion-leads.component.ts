@@ -171,7 +171,7 @@ export class MaduracionLeadsComponent implements OnInit {
       const clave = this.canal === 'call'
         ? (v.contacto || '').toString().toUpperCase().trim()
         : (v.tipo_base || '').toString().toUpperCase().trim();
-      if (soloMP) return clave === 'MARKET PLACE';
+      if (soloMP) return clave.startsWith('MARKET PLACE');   // incluye MARKET PLACE PRESUPUESTO
       return clave === 'KOMMO' || clave === 'BD KOMMO LEONCITO' || clave === 'BBDD KOMMO';
     };
 

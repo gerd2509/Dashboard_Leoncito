@@ -515,7 +515,7 @@ export class EmbudosGestionComponent {
    *  (Call = "contacto"; Realzza = "tipo_base"): cuenta en su mes de VENTA (mes_cv) a
    *  valor pleno; si se volvió NOTA DE CRÉDITO/INCAUTACIÓN, resta en su mes de
    *  AFECTACIÓN (mes_af) — mismo criterio que el resto del embudo. */
-  private contarVentasPorTipo(dataVentas: any[], p: Periodo, tipo: 'kommo' | 'marketplace'): number {
+  private contarVentasPorTipo(dataVentas: any[], p: Periodo, tipo: 'kommo' | 'marketplace' | 'marketplacepresupuesto'): number {
     let bruto = 0, nc = 0;
     for (const v of (dataVentas || [])) {
       if ((Number(v.monto_consolidado) || 0) <= 0) continue;
@@ -571,7 +571,11 @@ export class EmbudosGestionComponent {
    *  TOTAL VENTAS = ventas reales con esa etiqueta.
    */
   private armarEmbudoMarketPlace(p: Periodo, dataVentas: any[], gestionMp: any[], color: string): Embudo {
-    const ventasMarket = this.contarVentasPorTipo(dataVentas, p, 'marketplace');
+    // Ventas: el tipo de base viene como MARKET PLACE (sin presupuesto) o MARKET PLACE
+    // PRESUPUESTO — las dos son Market Place.
+    const ventasMpSin = this.contarVentasPorTipo(dataVentas, p, 'marketplace');
+    const ventasMpCon = this.contarVentasPorTipo(dataVentas, p, 'marketplacepresupuesto');
+    const ventasMarket = ventasMpSin + ventasMpCon;
     // TODO lo registrado como Market Place en el periodo, por FECHA DE REGISTRO (Marca
     // temporal) — igual que el módulo Embudo Market Place. Antes se filtraba por FECHA DE
     // LEAD ASIGNADO y los registros MP sin esa fecha (no vienen de un lead) se perdían.
@@ -581,7 +585,6 @@ export class EmbudosGestionComponent {
     const gestionados = mpMes.length;
     const conPresup = mpMes.filter(r => presup(r) === 'si').length;
     const sinPresup = mpMes.filter(r => presup(r) === 'no').length;
-    const sinDato = gestionados - conPresup - sinPresup;   // registros antes de que existiera el campo
     const interesados = mpMes.filter(r => this.esInteresado(r)).length;
     const intConPresup = mpMes.filter(r => presup(r) === 'si' && this.esInteresado(r)).length;
     const intSinPresup = mpMes.filter(r => presup(r) === 'no' && this.esInteresado(r)).length;
@@ -590,11 +593,12 @@ export class EmbudosGestionComponent {
       { nombre: 'GESTIONADOS', op: gestionados, ratio: 100, codigo: 'RG' },
       { nombre: '↳ CON PRESUPUESTO', op: conPresup, ratio: r(conPresup), codigo: 'RCP/G' },
       { nombre: '↳ SIN PRESUPUESTO', op: sinPresup, ratio: r(sinPresup), codigo: 'RSP/G' },
-      { nombre: '↳ SIN DATO PRESUP.', op: sinDato, ratio: r(sinDato), codigo: '' },
       { nombre: 'INTERESADOS', op: interesados, ratio: r(interesados), codigo: 'RI/G' },
       { nombre: '↳ INT. CON PRESUP.', op: intConPresup, ratio: r(intConPresup), codigo: '' },
       { nombre: '↳ INT. SIN PRESUP.', op: intSinPresup, ratio: r(intSinPresup), codigo: '' },
       { nombre: 'TOTAL VENTAS', op: ventasMarket, ratio: r(ventasMarket), codigo: 'RV/G' },
+      { nombre: '↳ VENTAS CON PRESUP.', op: ventasMpCon, ratio: r(ventasMpCon), codigo: '' },
+      { nombre: '↳ VENTAS SIN PRESUP.', op: ventasMpSin, ratio: r(ventasMpSin), codigo: '' },
     ];
     return { titulo: 'MARKET PLACE', color, kommoLeads: false, asignados: gestionados, etapas };
   }
