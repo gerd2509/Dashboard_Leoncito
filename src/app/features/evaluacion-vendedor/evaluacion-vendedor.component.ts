@@ -192,9 +192,8 @@ export class EvaluacionVendedorComponent implements OnInit {
           });
         }
       }
-      // Primero los críticos, luego fuera de foco, luego en foco; dentro, menos motos primero.
-      const peso = (f: Fila) => f.estado === 'EN FOCO' ? 2 : (f.critico ? 0 : 1);
-      filas.sort((a, b) => peso(a) - peso(b) || a.motos - b.motos || a.vendedor.localeCompare(b.vendedor));
+      // Por motos vendidas de mayor a menor (empate: más ventas totales, luego nombre).
+      filas.sort((a, b) => b.motos - a.motos || b.ventas - a.ventas || a.vendedor.localeCompare(b.vendedor));
       this.filas = filas;
     } catch (e) {
       console.error(e);
