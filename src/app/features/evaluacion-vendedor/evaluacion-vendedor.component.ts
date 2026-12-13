@@ -188,7 +188,7 @@ export class EvaluacionVendedorComponent implements OnInit {
             ultimaBitacora: ultima,
             nBitacoraMes: sop?.n_mes || 0,
             seguimiento: this.estadoSeguimiento(ultima, refSeg),
-            embudo: ev?.embudo?.[vendedor] || { kommo: 0, mp: 0, interesados: 0, dias_activos: 0, llamadas: 0 },
+            embudo: ev?.embudo?.[vendedor] || { kommo: 0, mp: 0, interesados: 0, dias_activos: 0, llamadas: 0, int_dni: 0, compraron: 0 },
           });
         }
       }
@@ -286,10 +286,13 @@ export class EvaluacionVendedorComponent implements OnInit {
     if (!(this.form.plan_accion || '').trim()) f.push('Plan de acción');
     return f;
   }
-  get conversion(): number | null {
-    const s = this.sel; if (!s || !s.embudo.interesados) return null;
-    return Math.round(s.ventas / s.embudo.interesados * 1000) / 10;
-  }
+  private pct(a: number, b: number): number | null { return b ? Math.round(a / b * 1000) / 10 : null; }
+  /** 1) General: ventas del mes (todas las líneas) ÷ registros INTERESADO. */
+  convGeneral(f: Fila): number | null { return this.pct(f.ventas, f.embudo.interesados); }
+  /** 2) Real por DNI: de sus clientes interesados (DNI único), % que compró en Realzza. */
+  convDni(f: Fila): number | null { return this.pct(f.embudo.compraron || 0, f.embudo.int_dni || 0); }
+  /** 3) En motos: motos del mes ÷ registros INTERESADO (alineada a la meta de 12). */
+  convMotos(f: Fila): number | null { return this.pct(f.motos, f.embudo.interesados); }
 
   async guardarEval(): Promise<void> {
     if (!this.form || !this.sel) return;
@@ -376,6 +379,8 @@ export class EvaluacionVendedorComponent implements OnInit {
       { header: 'Seguimiento', key: 'seg', width: 15 }, { header: 'Última bitácora', key: 'ult', width: 13 }, { header: 'Anotaciones del mes', key: 'nb', width: 11 },
       { header: 'Kommo', key: 'kommo', width: 8 }, { header: 'Market Place', key: 'mp', width: 9 }, { header: 'Interesados', key: 'int', width: 10 },
       { header: 'Llamadas', key: 'llam', width: 9 }, { header: 'Ventas (todas)', key: 'ventas', width: 9 },
+      { header: 'Conv. general %', key: 'cgen', width: 10 }, { header: 'Conv. real DNI %', key: 'cdni', width: 10 },
+      { header: 'Interesados que compraron', key: 'cdniTxt', width: 13 }, { header: 'Conv. motos %', key: 'cmot', width: 10 },
     ];
     for (const f of this.visibles) {
       const fila: any = {
@@ -384,6 +389,7 @@ export class EvaluacionVendedorComponent implements OnInit {
         prom: f.promedio ?? '', diag: f.ev?.diagnostico || '', plan: f.ev?.plan_accion || '', comp: f.ev?.compromiso_motos ?? '',
         por: f.ev?.evaluado_por || '', seg: this.textoSeguimiento(f.seguimiento), ult: this.fechaCorta(f.ultimaBitacora), nb: f.nBitacoraMes,
         kommo: f.embudo.kommo, mp: f.embudo.mp, int: f.embudo.interesados, llam: f.embudo.llamadas, ventas: f.ventas,
+        cgen: this.convGeneral(f) ?? '', cdni: this.convDni(f) ?? '', cdniTxt: `${f.embudo.compraron || 0} de ${f.embudo.int_dni || 0}`, cmot: this.convMotos(f) ?? '',
       };
       for (const v of VARIABLES_EVAL) fila[v.k] = this.nota(f, v.k) ?? '';
       const row = ws.addRow(fila);

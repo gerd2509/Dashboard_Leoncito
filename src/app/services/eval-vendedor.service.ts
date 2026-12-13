@@ -42,7 +42,11 @@ export interface SoporteBitacora {
   registrado_por?: string | null;
 }
 
-export interface EmbudoAsesor { kommo: number; mp: number; interesados: number; dias_activos: number; llamadas: number; }
+export interface EmbudoAsesor {
+  kommo: number; mp: number; interesados: number; dias_activos: number; llamadas: number;
+  int_dni: number;     // clientes únicos (DNI) marcados INTERESADO en el mes
+  compraron: number;   // de esos DNI, cuántos compraron en Realzza (≤31 días)
+}
 
 export interface EvalMes {
   anio: number;

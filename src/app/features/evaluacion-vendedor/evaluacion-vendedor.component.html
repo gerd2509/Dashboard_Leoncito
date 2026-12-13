@@ -154,7 +154,23 @@
           <div class="var-ref" *ngIf="v.k === 'productividad_embudo'">
             Datos del mes: <b>{{ sel.embudo.kommo }}</b> Kommo · <b>{{ sel.embudo.mp }}</b> Market Place · <b>{{ sel.embudo.interesados }}</b> interesados ·
             <b>{{ sel.embudo.llamadas }}</b> llamadas · <b>{{ sel.embudo.dias_activos }}</b> días con registros · <b>{{ sel.ventas }}</b> ventas
-            <span *ngIf="conversion !== null"> · conversión <b>{{ conversion }}%</b></span>
+            <div class="convs">
+              <div class="conv">
+                <span class="cv">{{ convGeneral(sel) === null ? '—' : convGeneral(sel) + '%' }}</span>
+                <span class="ct">Conversión general</span>
+                <span class="cd">{{ sel.ventas }} ventas ÷ {{ sel.embudo.interesados }} interesados</span>
+              </div>
+              <div class="conv real">
+                <span class="cv">{{ convDni(sel) === null ? '—' : convDni(sel) + '%' }}</span>
+                <span class="ct">Conversión real (DNI)</span>
+                <span class="cd">{{ sel.embudo.compraron || 0 }} de {{ sel.embudo.int_dni || 0 }} clientes interesados compraron</span>
+              </div>
+              <div class="conv motos">
+                <span class="cv">{{ convMotos(sel) === null ? '—' : convMotos(sel) + '%' }}</span>
+                <span class="ct">Conversión en motos</span>
+                <span class="cd">{{ sel.motos }} motos ÷ {{ sel.embudo.interesados }} interesados</span>
+              </div>
+            </div>
           </div>
         </div>
         <div class="bajas" *ngIf="variablesBajas.length"><mat-icon>priority_high</mat-icon> Trabajar primero: {{ variablesBajas.join(', ') }}</div>

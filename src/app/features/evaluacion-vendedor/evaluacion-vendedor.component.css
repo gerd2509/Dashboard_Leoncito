@@ -109,6 +109,14 @@ div.kpi { cursor: default; }
 .estrellas button.on.n-media { background: #E0A100; border-color: #E0A100; color: #fff; }
 .estrellas button.on.n-alta { background: #17845F; border-color: #17845F; color: #fff; }
 .var-ref { grid-column: 1 / -1; font-size: 12px; color: #3B4558; background: #F5F8FD; border-radius: 8px; padding: 6px 10px; }
+.convs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.conv { background: #fff; border: 1px solid #E3E9F2; border-top: 3px solid #1A5FAD; border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 1px; }
+.conv.real { border-top-color: #17845F; }
+.conv.motos { border-top-color: #D9822B; }
+.conv .cv { font-size: 18px; font-weight: 800; color: #10295C; }
+.conv .ct { font-size: 12px; font-weight: 800; color: #3B4558; }
+.conv .cd { font-size: 11px; color: #6B7485; }
+@media (max-width: 768px) { .convs { grid-template-columns: 1fr; } }
 .bajas { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; font-weight: 700; color: #B3261E; }
 .bajas mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
