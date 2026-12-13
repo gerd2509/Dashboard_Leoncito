@@ -68,6 +68,7 @@ import { LionIconComponent } from '../shared/lion-icon/lion-icon.component';
 import { RecordatorioPulsoComponent } from '../shared/recordatorio-pulso/recordatorio-pulso.component';
 import { RecordatorioCronogramaComponent } from '../shared/recordatorio-cronograma/recordatorio-cronograma.component';
 import { CierreDiarioRealzzaComponent } from '../features/cierre-diario-realzza/cierre-diario-realzza.component';
+import { EvaluacionVendedorComponent } from '../features/evaluacion-vendedor/evaluacion-vendedor.component';
 import { PermissionsService } from '../services/permissions.service';
 import { SedeConfigService } from '../services/sede-config.service';
 import { BrandService, Brand } from '../services/brand.service';
@@ -91,6 +92,7 @@ interface MenuItem {
     RecordatorioPulsoComponent,
     RecordatorioCronogramaComponent,
     CierreDiarioRealzzaComponent,
+    EvaluacionVendedorComponent,
     AgendamientosComponent,
     GestionContactXHoraComponent,
     CierreGestionComponent,
@@ -257,7 +259,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { label: 'Gestión Supervisor',  icon: 'fact_check',       modulo: 'gestion-supervisor' },
         { label: 'Actividad Realzza',   icon: 'schedule',         modulo: 'actividad-realzza' },
         { label: 'Horarios',            icon: 'calendar_month',   modulo: 'horarios' },
-        { label: 'Plantilla de Cierre', icon: 'assignment_turned_in', modulo: 'cierre-diario-realzza' }
+        { label: 'Plantilla de Cierre', icon: 'assignment_turned_in', modulo: 'cierre-diario-realzza' },
+        { label: 'Evaluación de Vendedores', icon: 'military_tech', modulo: 'evaluacion-vendedor' }
       ]
     },
     {

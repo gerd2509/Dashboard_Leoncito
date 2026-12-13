@@ -95,6 +95,7 @@ export const ALL_MODULES: ModuleConfig[] = [
   { key: 'actividad-realzza',            label: 'Actividad Realzza',            grupo: 'Supervisión Realzza' },
   { key: 'horarios',                     label: 'Horarios — Realzza Chiclayo',  grupo: 'Supervisión Realzza' },
   { key: 'cierre-diario-realzza',        label: 'Plantilla de Cierre — Realzza', grupo: 'Supervisión Realzza' },
+  { key: 'evaluacion-vendedor',          label: 'Evaluación de Vendedores — Realzza', grupo: 'Supervisión Realzza' },
   { key: 'cierre',                       label: 'Cierre Gestión',               grupo: 'Análisis' },
   { key: 'avance-cartera',               label: 'Avance de Cartera',            grupo: 'Análisis' },
   { key: 'tendencia-cartera',            label: 'Tendencia de Cartera',         grupo: 'Análisis' },
@@ -167,7 +168,7 @@ const DEFAULT_PERMISSIONS: Record<string, string[]> = {
   'almacenero-zona':    [...ALMACENERO_MODULES],
 };
 
-const STORAGE_KEY = 'gd_permissions_v41';
+const STORAGE_KEY = 'gd_permissions_v42';
 
 @Injectable({ providedIn: 'root' })
 export class PermissionsService {

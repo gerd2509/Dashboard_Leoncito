@@ -1,0 +1,85 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+
+/** Las 4 variables de calificación (escala 1 a 5). */
+export const VARIABLES_EVAL = [
+  { k: 'conocimiento_producto', label: 'Conocimiento de producto', corto: 'Producto' },
+  { k: 'tecnica_cierre', label: 'Técnica de ventas y cierre', corto: 'Cierre' },
+  { k: 'manejo_objeciones', label: 'Manejo de objeciones', corto: 'Objeciones' },
+  { k: 'productividad_embudo', label: 'Productividad diaria y embudo', corto: 'Embudo' },
+] as const;
+export type VariableEval = typeof VARIABLES_EVAL[number]['k'];
+
+export interface EvalVendedor {
+  id?: number;
+  anio: number;
+  mes: number;
+  tienda?: string | null;
+  vendedor: string;
+  conocimiento_producto: number | null;
+  tecnica_cierre: number | null;
+  manejo_objeciones: number | null;
+  productividad_embudo: number | null;
+  diagnostico?: string | null;
+  plan_accion?: string | null;
+  compromiso_motos?: number | null;
+  motos_al_evaluar?: number | null;
+  evaluado_por?: string | null;
+  actualizado_en?: string;
+}
+
+export interface SoporteBitacora {
+  id?: number;
+  fecha: string;              // aaaa-mm-dd
+  tienda?: string | null;
+  vendedor: string;
+  tipo_accion?: string | null;
+  variable?: string | null;
+  detalle: string;
+  compromiso?: string | null;
+  registrado_por?: string | null;
+}
+
+export interface EmbudoAsesor { kommo: number; mp: number; interesados: number; dias_activos: number; llamadas: number; }
+
+export interface EvalMes {
+  anio: number;
+  mes: number;
+  evaluaciones: EvalVendedor[];
+  soporte: Record<string, { ultima: string | null; n_mes: number }>;
+  embudo: Record<string, EmbudoAsesor>;
+}
+
+export interface MotosVendedor {
+  anio: number; mes: number; corte: string | null;
+  rows: { vendedor: string; anio: number; mes: number; motos: number; ventas: number }[];
+}
+
+/** Evaluación y Plan de Desarrollo por Vendedor — Realzza. */
+@Injectable({ providedIn: 'root' })
+export class EvalVendedorService {
+  private http = inject(HttpClient);
+  private g = environment.gestionBase;
+  private v = environment.ventasBase;
+
+  motos(anio: number, mes: number): Observable<MotosVendedor> {
+    return this.http.get<MotosVendedor>(`${this.v}/ventas-realzza/motos-vendedor`, { params: new HttpParams().set('anio', anio).set('mes', mes) });
+  }
+  delMes(anio: number, mes: number): Observable<EvalMes> {
+    return this.http.get<EvalMes>(`${this.g}/eval-vendedor`, { params: new HttpParams().set('anio', anio).set('mes', mes) });
+  }
+  guardar(ev: EvalVendedor): Observable<{ success: boolean; evaluacion: EvalVendedor }> {
+    return this.http.post<{ success: boolean; evaluacion: EvalVendedor }>(`${this.g}/eval-vendedor`, ev);
+  }
+  bitacora(vendedor: string): Observable<SoporteBitacora[]> {
+    return this.http.get<SoporteBitacora[]>(`${this.g}/eval-soporte`, { params: new HttpParams().set('vendedor', vendedor) });
+  }
+  agregarBitacora(b: SoporteBitacora): Observable<{ success: boolean; id: number }> {
+    return this.http.post<{ success: boolean; id: number }>(`${this.g}/eval-soporte`, b);
+  }
+  borrarBitacora(id: number): Observable<{ success: boolean }> {
+    return this.http.delete<{ success: boolean }>(`${this.g}/eval-soporte/${id}`);
+  }
+}

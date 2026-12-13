@@ -1,0 +1,236 @@
+<app-loading-overlay [visible]="cargando" mensaje="Cargando evaluación…" icon="military_tech"></app-loading-overlay>
+
+<div class="ev-wrap">
+  <div class="ev-head">
+    <div>
+      <h2><mat-icon>military_tech</mat-icon> Evaluación y Plan de Desarrollo por Vendedor</h2>
+      <p class="sub">Meta mínima <b>{{ META }} motos</b> al mes por vendedor · Realzza
+        <span *ngIf="corteTexto"> · ventas cargadas al <b>{{ corteTexto }}</b></span></p>
+    </div>
+    <span class="sp"></span>
+    <div class="filtros">
+      <label>Mes
+        <select [(ngModel)]="mes" (change)="cargar()">
+          <option *ngFor="let m of MESES; let i = index" [ngValue]="i + 1">{{ m }}</option>
+        </select>
+      </label>
+      <label>Año
+        <select [(ngModel)]="anio" (change)="cargar()">
+          <option *ngFor="let a of anios" [ngValue]="a">{{ a }}</option>
+        </select>
+      </label>
+      <label *ngIf="tiendas.length > 1">Tienda
+        <select [(ngModel)]="tiendaSel">
+          <option value="">Todas</option>
+          <option *ngFor="let t of tiendas" [value]="t.id">{{ t.nombre }}</option>
+        </select>
+      </label>
+      <span class="chip" *ngIf="tiendas.length === 1">Realzza {{ tiendas[0].nombre }}</span>
+      <button mat-stroked-button type="button" (click)="cargar()"><mat-icon>refresh</mat-icon> Actualizar</button>
+      <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!visibles.length"><mat-icon>download</mat-icon> Excel</button>
+    </div>
+  </div>
+
+  <div class="ev-msg" *ngIf="mensaje" [class.ok]="tipoMensaje === 'ok'" [class.error]="tipoMensaje === 'error'">
+    <mat-icon>{{ tipoMensaje === 'ok' ? 'check_circle' : 'error' }}</mat-icon> {{ mensaje }}
+  </div>
+
+  <!-- KPIs (clic = filtrar) -->
+  <div class="kpis">
+    <button type="button" class="kpi foco" [class.on]="filtroEstado === 'foco'" (click)="toggleFiltro('foco')">
+      <span class="n">{{ kEnFoco }}</span><span class="t">EN FOCO<br><small>≥ {{ META }} motos</small></span></button>
+    <button type="button" class="kpi fuera" [class.on]="filtroEstado === 'fuera'" (click)="toggleFiltro('fuera')">
+      <span class="n">{{ kFuera }}</span><span class="t">FUERA DE FOCO<br><small>&lt; {{ META }} motos</small></span></button>
+    <button type="button" class="kpi critico" [class.on]="filtroEstado === 'critico'" (click)="toggleFiltro('critico')">
+      <span class="n">{{ kCriticos }}</span><span class="t">ALERTA CRÍTICA<br><small>≤ {{ CRITICO }} motos</small></span></button>
+    <div class="kpi neutro"><span class="n">{{ kTotalMotos }}</span><span class="t">Motos del equipo<br><small>prom. {{ kPromMotos }} por vendedor</small></span></div>
+    <button type="button" class="kpi pend" [class.on]="filtroEstado === 'sinEval'" (click)="toggleFiltro('sinEval')">
+      <span class="n">{{ kSinEval }}</span><span class="t">Sin evaluar<br><small>en {{ etiquetaMes }}</small></span></button>
+    <div class="kpi seg"><span class="n">{{ kSinSeguimiento }}</span><span class="t">Sin seguimiento<br><small>+3 días sin bitácora</small></span></div>
+  </div>
+  <div class="filtro-activo" *ngIf="filtroEstado">
+    Filtrando: <b>{{ filtroEstado === 'foco' ? 'En foco' : filtroEstado === 'fuera' ? 'Fuera de foco' : filtroEstado === 'critico' ? 'Alerta crítica' : 'Sin evaluar' }}</b>
+    <button type="button" (click)="filtroEstado = ''">quitar filtro ✕</button>
+  </div>
+
+  <!-- Tabla resumen -->
+  <div class="tabla-wrap">
+    <table class="ev-tabla">
+      <thead>
+        <tr>
+          <th class="l">Vendedor</th>
+          <th>Motos</th><th>Meta</th><th>Brecha</th><th title="Al ritmo actual, al cierre del mes">Proyección</th>
+          <th title="Motos por semana que le faltan para llegar a la meta">Ritmo<br>necesario</th>
+          <th>Estado</th>
+          <th *ngFor="let v of variables" [title]="v.label">{{ v.corto }}</th>
+          <th>Prom.</th>
+          <th>Seguimiento<br>diario</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let f of visibles" (click)="abrir(f)" [class.fila-critica]="f.critico">
+          <td class="l">
+            <div class="vend">{{ f.vendedor }}</div>
+            <div class="tienda-tag" [attr.data-t]="f.tienda">{{ nombreTienda(f.tienda) }}</div>
+          </td>
+          <td>
+            <div class="motos">{{ f.motos }}</div>
+            <div class="barra"><div [style.width.%]="pctMeta(f.motos)" [class.ok]="f.estado === 'EN FOCO'" [class.crit]="f.critico"></div></div>
+          </td>
+          <td>{{ META }}</td>
+          <td [class.rojo]="f.brecha > 0">{{ f.brecha > 0 ? '−' + f.brecha : '✓' }}</td>
+          <td>{{ f.proyeccion }}</td>
+          <td>{{ f.ritmoSemana === null ? '—' : (f.ritmoSemana === 0 ? '✓' : f.ritmoSemana + '/sem') }}</td>
+          <td>
+            <span class="badge" [class.b-foco]="f.estado === 'EN FOCO'" [class.b-fuera]="f.estado === 'FUERA DE FOCO' && !f.critico" [class.b-crit]="f.critico">
+              <mat-icon *ngIf="f.critico">warning</mat-icon>{{ f.estado }}</span>
+          </td>
+          <td *ngFor="let v of variables"><span class="nota" [ngClass]="claseNota(nota(f, v.k))">{{ nota(f, v.k) ?? '—' }}</span></td>
+          <td><span class="nota prom" [ngClass]="claseProm(f.promedio)">{{ f.promedio ?? '—' }}</span></td>
+          <td>
+            <span class="seg" [ngClass]="'s-' + f.seguimiento">{{ textoSeguimiento(f.seguimiento) }}</span>
+            <div class="seg-fecha">{{ f.ultimaBitacora ? fechaCorta(f.ultimaBitacora) : 'sin anotaciones' }}</div>
+          </td>
+          <td><mat-icon class="ir">chevron_right</mat-icon></td>
+        </tr>
+        <tr *ngIf="!visibles.length && !cargando"><td [attr.colspan]="12 + variables.length" class="vacio">No hay vendedores para mostrar.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="nota-pie">Motos = todas las motos (lineal y moto taxi, cualquier entidad) del <b>vendedor de la venta</b>, contadas al cierre del mes
+    (sin anuladas del mismo mes ni refacturaciones). Vendedores según el Maestro CAP (activos). Clic en una fila para abrir su ficha.</p>
+</div>
+
+<!-- ═════════════ FICHA INDIVIDUAL ═════════════ -->
+<div class="ficha-backdrop" *ngIf="sel && form" (click)="cerrar()">
+  <div class="ficha-panel" (click)="$event.stopPropagation()">
+    <div class="ficha-acciones no-print">
+      <button mat-stroked-button type="button" (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir / PDF</button>
+      <span class="sp"></span>
+      <button mat-icon-button type="button" (click)="cerrar()" title="Cerrar"><mat-icon>close</mat-icon></button>
+    </div>
+
+    <div #fichaPrint class="ficha">
+      <div class="f-titulo">
+        <div>
+          <div class="f-kicker">Evaluación y Plan de Desarrollo · {{ etiquetaMes }}</div>
+          <h3>{{ sel.vendedor }}</h3>
+          <div class="f-sub">Realzza {{ nombreTienda(sel.tienda) }}</div>
+        </div>
+        <span class="badge grande" [class.b-foco]="sel.estado === 'EN FOCO'" [class.b-fuera]="sel.estado === 'FUERA DE FOCO' && !sel.critico" [class.b-crit]="sel.critico">
+          <mat-icon *ngIf="sel.critico">warning</mat-icon>{{ sel.estado }}</span>
+      </div>
+
+      <!-- Foto del mes -->
+      <div class="f-foto">
+        <div class="dato"><span class="v">{{ sel.motos }}</span><span class="l">motos vendidas</span></div>
+        <div class="dato"><span class="v">{{ META }}</span><span class="l">meta mínima</span></div>
+        <div class="dato" [class.rojo]="sel.brecha > 0"><span class="v">{{ sel.brecha > 0 ? sel.brecha : '✓' }}</span><span class="l">brecha</span></div>
+        <div class="dato"><span class="v">{{ sel.proyeccion }}</span><span class="l">proyección al cierre</span></div>
+        <div class="dato"><span class="v">{{ sel.ritmoSemana === null ? '—' : sel.ritmoSemana }}</span><span class="l">motos/semana que faltan</span></div>
+        <div class="hist">
+          <div class="hist-tit">Motos últimos meses</div>
+          <div class="hist-barras">
+            <div class="hb" *ngFor="let h of sel.hist" [class.actual]="h.actual">
+              <span class="hb-n">{{ h.motos }}</span>
+              <div class="hb-col"><div [style.height.%]="h.motos / maxHist(sel) * 100"></div>
+                <div class="hb-meta" [style.bottom.%]="META / maxHist(sel) * 100"></div></div>
+              <span class="hb-l">{{ h.etiqueta }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Evaluación 4 variables -->
+      <div class="f-sec">
+        <div class="f-sec-tit"><mat-icon>grade</mat-icon> Calificación (1 = muy bajo · 5 = excelente)
+          <span class="sp"></span><span class="prom-form" *ngIf="promForm !== null">Promedio <b>{{ promForm }}</b> / 5</span></div>
+        <div class="var" *ngFor="let v of variables">
+          <div class="var-l">{{ v.label }}</div>
+          <div class="estrellas">
+            <button type="button" *ngFor="let n of notas" [class.on]="(form[v.k] || 0) >= n" [ngClass]="claseNota(form[v.k])" (click)="setNota(v.k, n)">{{ n }}</button>
+          </div>
+          <div class="var-ref" *ngIf="v.k === 'productividad_embudo'">
+            Datos del mes: <b>{{ sel.embudo.kommo }}</b> Kommo · <b>{{ sel.embudo.mp }}</b> Market Place · <b>{{ sel.embudo.interesados }}</b> interesados ·
+            <b>{{ sel.embudo.llamadas }}</b> llamadas · <b>{{ sel.embudo.dias_activos }}</b> días con registros · <b>{{ sel.ventas }}</b> ventas
+            <span *ngIf="conversion !== null"> · conversión <b>{{ conversion }}%</b></span>
+          </div>
+        </div>
+        <div class="bajas" *ngIf="variablesBajas.length"><mat-icon>priority_high</mat-icon> Trabajar primero: {{ variablesBajas.join(', ') }}</div>
+      </div>
+
+      <!-- Diagnóstico y plan -->
+      <div class="f-sec">
+        <div class="f-sec-tit"><mat-icon>psychology</mat-icon> Plan de desarrollo individual</div>
+        <label class="campo">¿Qué le falta? (diagnóstico)
+          <textarea rows="3" [(ngModel)]="form.diagnostico" placeholder="Ej.: no domina financiamiento de motos, deja de hacer seguimiento al 3er día…"></textarea>
+        </label>
+        <label class="campo">Plan de acción para llegar a {{ META }} motos
+          <textarea rows="4" [(ngModel)]="form.plan_accion" placeholder="Acciones concretas, responsables y fechas…"></textarea>
+        </label>
+        <label class="campo corto">Compromiso de motos del mes
+          <input type="number" min="0" [(ngModel)]="form.compromiso_motos">
+        </label>
+        <div class="f-meta" *ngIf="sel.ev">Evaluado por <b>{{ sel.ev.evaluado_por || '—' }}</b> · {{ sel.ev.actualizado_en | date:'dd/MM/yyyy HH:mm' }}</div>
+        <div class="no-print guardar-fila">
+          <span class="falta" *ngIf="faltaEval.length">Falta: {{ faltaEval.join(', ') }}</span>
+          <span class="sp"></span>
+          <button mat-flat-button type="button" class="btn-guardar" (click)="guardarEval()" [disabled]="guardando || faltaEval.length > 0">
+            <mat-icon>save</mat-icon> {{ sel.ev ? 'Actualizar evaluación' : 'Guardar evaluación' }}</button>
+        </div>
+      </div>
+
+      <!-- Bitácora del supervisor -->
+      <div class="f-sec">
+        <div class="f-sec-tit"><mat-icon>support_agent</mat-icon> Soporte del jefe de tienda (bitácora diaria)
+          <span class="sp"></span><span class="seg" [ngClass]="'s-' + sel.seguimiento">{{ textoSeguimiento(sel.seguimiento) }}</span></div>
+
+        <div class="nueva no-print">
+          <div class="nueva-fila">
+            <label>Fecha <input type="date" [(ngModel)]="nueva.fecha"></label>
+            <label>Acción
+              <select [(ngModel)]="nueva.tipo_accion">
+                <option value="">— elegir —</option>
+                <option *ngFor="let t of TIPOS_ACCION" [value]="t">{{ t }}</option>
+              </select>
+            </label>
+            <label>Variable trabajada
+              <select [(ngModel)]="nueva.variable">
+                <option value="">General</option>
+                <option *ngFor="let v of variables" [value]="v.label">{{ v.label }}</option>
+              </select>
+            </label>
+          </div>
+          <label class="campo">¿Qué seguimiento / soporte le diste hoy?
+            <textarea rows="2" [(ngModel)]="nueva.detalle"></textarea>
+          </label>
+          <label class="campo">Compromiso o resultado
+            <input type="text" [(ngModel)]="nueva.compromiso" placeholder="Ej.: cerrar 2 motos de su cartera de interesados esta semana">
+          </label>
+          <div class="guardar-fila"><span class="sp"></span>
+            <button mat-stroked-button type="button" (click)="agregarBitacora()" [disabled]="guardando || !(nueva.detalle || '').trim()"><mat-icon>add</mat-icon> Agregar a la bitácora</button>
+          </div>
+        </div>
+
+        <table class="bit-tabla" *ngIf="bitacoraMes.length; else sinBit">
+          <thead><tr><th>Fecha</th><th>Acción</th><th>Variable</th><th class="l">Seguimiento / soporte</th><th class="l">Compromiso</th><th>Por</th><th class="no-print"></th></tr></thead>
+          <tbody>
+            <tr *ngFor="let b of bitacoraMes">
+              <td>{{ fechaCorta(b.fecha) }}</td><td>{{ b.tipo_accion || '—' }}</td><td>{{ b.variable || 'General' }}</td>
+              <td class="l">{{ b.detalle }}</td><td class="l">{{ b.compromiso || '—' }}</td><td>{{ b.registrado_por || '—' }}</td>
+              <td class="no-print"><button type="button" class="borrar" (click)="borrarBitacora(b)" title="Eliminar"><mat-icon>delete</mat-icon></button></td>
+            </tr>
+          </tbody>
+        </table>
+        <ng-template #sinBit><p class="vacio">Sin anotaciones de soporte en {{ etiquetaMes }}.</p></ng-template>
+      </div>
+
+      <div class="firmas">
+        <div><div class="linea"></div>Jefe de tienda</div>
+        <div><div class="linea"></div>Vendedor</div>
+        <div><div class="linea"></div>Gerencia</div>
+      </div>
+    </div>
+  </div>
+</div>
