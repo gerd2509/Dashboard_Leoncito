@@ -132,8 +132,6 @@ div.kpi { cursor: default; }
 .borrar:hover { color: #B3261E; }
 .borrar mat-icon { font-size: 18px; width: 18px; height: 18px; }
 
-.firmas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 40px; text-align: center; font-size: 12px; color: #5B6575; font-weight: 700; }
-.firmas .linea { border-top: 1px solid #3B4558; margin-bottom: 4px; }
 
 @media (max-width: 768px) {
   .f-foto { grid-template-columns: repeat(2, 1fr); }
