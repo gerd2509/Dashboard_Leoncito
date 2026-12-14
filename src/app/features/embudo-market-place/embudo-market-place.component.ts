@@ -5,7 +5,7 @@ import * as FileSaver from 'file-saver';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
-import { GestionKommoService, RegistroEmbudoMP } from '../../services/gestion-kommo.service';
+import { GestionKommoService, RegistroEmbudoMP, VentaMP } from '../../services/gestion-kommo.service';
 import { AuthService } from '../../services/auth.service';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 
@@ -90,6 +90,10 @@ export class EmbudoMarketPlaceComponent implements OnInit {
   filtro: FiltroDetalle = {};
   detalle: RegistroEmbudoMP[] = [];
 
+  // Ventas MARKET PLACE del periodo (por fecha de venta y tipo de base) = Embudos de Gestión
+  ventasMp: VentaMP[] = [];
+  verMapeo = false;
+
   // Calidad de datos (DNI / celular)
   datosTotal: FilaDatos = this.datosVacio('Total');
   datosPorAsesor: FilaDatos[] = [];
@@ -121,7 +125,12 @@ export class EmbudoMarketPlaceComponent implements OnInit {
     if (!this.desde || !this.hasta) return;
     this.cargando = true; this.error = '';
     try {
-      this.data = await lastValueFrom(this.kommo.embudoMarketPlace(this.iso(this.desde), this.iso(this.hasta), this.tienda));
+      const [data, vmp] = await Promise.all([
+        lastValueFrom(this.kommo.embudoMarketPlace(this.iso(this.desde), this.iso(this.hasta), this.tienda)),
+        lastValueFrom(this.kommo.ventasMarketPlace(this.iso(this.desde), this.iso(this.hasta), this.tienda)).catch(() => [] as VentaMP[]),
+      ]);
+      this.data = data;
+      this.ventasMp = vmp || [];
       this.asesores = [...new Set(this.data.map(r => r.asesor).filter(Boolean))].sort();
       if (this.asesor && !this.asesores.includes(this.asesor)) this.asesor = '';
       this.filtro = {};
@@ -135,6 +144,24 @@ export class EmbudoMarketPlaceComponent implements OnInit {
   }
 
   onAsesor(): void { this.filtro = {}; this.calcular(); }
+
+  // ───────────────────── ventas MP del periodo + mapeo ─────────────────────
+  esVentaCon(v: VentaMP): boolean { return (v.tipo_base || '').toUpperCase().includes('PRESUPUESTO'); }
+  get vmCon(): number { return this.ventasMp.filter(v => this.esVentaCon(v)).length; }
+  get vmSin(): number { return this.ventasMp.length - this.vmCon; }
+  get vmMonto(): number { return this.ventasMp.reduce((s, v) => s + (v.monto || 0), 0); }
+  /** Estado del mapeo de la venta con su registro Kommo Market Place. */
+  mapeo(v: VentaMP): { clase: string; texto: string } {
+    if (!v.reg_id) return v.regs_no_mp
+      ? { clase: 'm-warn', texto: 'Registrada como Kommo (no como Market Place)' }
+      : { clase: 'm-bad', texto: 'Sin registro en Gestión Kommo' };
+    const regCon = esSi(v.reg_presupuesto);
+    if (regCon !== this.esVentaCon(v)) return { clase: 'm-warn', texto: 'Presupuesto distinto al de la venta' };
+    if (v.reg_fecha && (v.reg_fecha < this.iso(this.desde) || v.reg_fecha > this.iso(this.hasta)))
+      return { clase: 'm-info', texto: 'Registro de otro periodo' };
+    return { clase: 'm-ok', texto: (v.reg_origen === 'ajuste-mapeo' ? 'Mapeada (registro de ajuste)' : 'Mapeada') };
+  }
+  get vmNoMapeadas(): number { return this.ventasMp.filter(v => this.mapeo(v).clase !== 'm-ok').length; }
 
   // ───────────────────────── cálculo ─────────────────────────
   rama(r: RegistroEmbudoMP): Rama { return esSi(r.mk_presupuesto) ? 'SI' : esNo(r.mk_presupuesto) ? 'NO' : 'SD'; }

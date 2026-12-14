@@ -49,13 +49,51 @@
       <span class="s">{{ ventasUnicas }} ventas · {{ totales.ventas }} registros con venta</span></div>
   </div>
 
+  <!-- Ventas Market Place del periodo: mismo número que Embudos de Gestión -->
+  <div class="vmp" *ngIf="data.length || ventasMp.length">
+    <div class="vmp-head">
+      <div>
+        <div class="vmp-tit"><mat-icon>point_of_sale</mat-icon> Ventas Market Place del periodo</div>
+        <div class="vmp-sub">Por fecha de venta y tipo de base (MARKET PLACE / MARKET PLACE PRESUPUESTO), sin notas de crédito ni montos en 0 — el mismo número que Embudos de Gestión.</div>
+      </div>
+      <span class="sp"></span>
+      <div class="vmp-n"><b>{{ ventasMp.length }}</b><span>ventas</span></div>
+      <div class="vmp-n con"><b>{{ vmCon }}</b><span>con presupuesto</span></div>
+      <div class="vmp-n sin"><b>{{ vmSin }}</b><span>sin presupuesto</span></div>
+      <div class="vmp-n"><b>S/ {{ vmMonto | number:'1.0-0' }}</b><span>monto</span></div>
+      <button mat-stroked-button type="button" (click)="verMapeo = !verMapeo" [disabled]="!ventasMp.length">
+        <mat-icon>{{ verMapeo ? 'expand_less' : 'fact_check' }}</mat-icon> Mapeo con Kommo
+        <span class="vmp-alerta" *ngIf="vmNoMapeadas">{{ vmNoMapeadas }}</span>
+      </button>
+    </div>
+    <div class="vmp-tabla" *ngIf="verMapeo">
+      <table>
+        <thead><tr><th>Fecha venta</th><th>CV</th><th class="l">Cliente</th><th>DNI</th><th class="l">Vendedor</th><th>Tipo de base</th><th class="r">Monto</th>
+          <th>Registro Kommo MP</th><th>Presup. registro</th><th class="l">Estado del mapeo</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let v of ventasMp">
+            <td>{{ v.fecha_venta | date:'dd/MM' }}</td><td>{{ v.codigo_cv }}</td><td class="l">{{ v.cliente || '—' }}</td><td>{{ v.dni || '—' }}</td>
+            <td class="l">{{ v.vendedor }}</td>
+            <td><span class="tb" [class.con]="esVentaCon(v)">{{ esVentaCon(v) ? 'Con presupuesto' : 'Sin presupuesto' }}</span></td>
+            <td class="r">{{ v.monto | number:'1.2-2' }}</td>
+            <td>{{ v.reg_fecha ? (v.reg_fecha | date:'dd/MM') + ' · ' + (v.reg_asesor || '') : '—' }}</td>
+            <td>{{ v.reg_id ? (v.reg_presupuesto || 'Sin dato') : '—' }}</td>
+            <td class="l"><span class="mapeo" [ngClass]="mapeo(v).clase">{{ mapeo(v).texto }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="vmp-nota">El embudo de abajo parte de los <b>registros</b> del periodo; una venta solo aparece ahí si su registro Kommo Market Place está en el rango.
+        Las filas en amarillo o rojo son las que hay que corregir en Gestión Kommo para que todo cuadre.</p>
+    </div>
+  </div>
+
   <!-- Embudos -->
   <div class="mp-embudos" *ngIf="data.length">
     <ng-container *ngTemplateOutlet="tplEmbudo; context: { pasos: embudoPres, rama: 'SI', titulo: 'Con presupuesto', clase: 'pres' }"></ng-container>
     <ng-container *ngTemplateOutlet="tplEmbudo; context: { pasos: embudoSinPres, rama: 'NO', titulo: 'Sin presupuesto', clase: 'sinpres' }"></ng-container>
   </div>
   <p class="mp-nota" *ngIf="data.length">
-    <b>Venta</b> = el DNI del registro tiene una venta válida en Realzza (sin NC, incautación ni anulada) desde el día del registro en adelante.
+    <b>Venta</b> = el DNI del registro tiene una venta Market Place en Realzza dentro del rango (sin NC y con monto), desde 3 días antes del registro en adelante (por registros tardíos).
     <ng-container *ngIf="ventasFueraEmbudo">
       Además hay <a (click)="verTodasLasVentas()">{{ ventasFueraEmbudo }} registros con venta</a> que no estaban como interesados (o sin presupuesto marcado): no entran en el embudo, pero sí en el total vendido.
     </ng-container>

@@ -44,6 +44,15 @@ export interface RegistroEmbudoMP {
   producto_interes: string | null; motivo_no_cierre: string | null;
   codigo_cv: string | null; fecha_venta: string | null; monto_venta: number | null;
   productos_venta: string | null; sede_venta: string | null; vendedor_venta: string | null;
+  tipo_base_venta?: string | null;
+}
+
+/** Venta MARKET PLACE del periodo (mismo conteo que Embudos de Gestión) + su registro Kommo. */
+export interface VentaMP {
+  codigo_cv: string; fecha_venta: string; sede: string; vendedor: string; tipo_base: string;
+  monto: number; productos: string | null; estado_venta: string | null; dni: string; cliente: string | null;
+  reg_id: number | null; reg_fecha: string | null; reg_asesor: string | null; reg_presupuesto: string | null;
+  reg_resultado: string | null; reg_origen: string | null; regs_no_mp: number;
 }
 
 /**
@@ -74,6 +83,12 @@ export class GestionKommoService {
     let params = new HttpParams().set('desde', desde).set('hasta', hasta);
     if (tienda) params = params.set('tienda', tienda);
     return this.http.get<RegistroEmbudoMP[]>(`${this.url}/embudo-mp`, { params });
+  }
+
+  ventasMarketPlace(desde: string, hasta: string, tienda = ''): Observable<VentaMP[]> {
+    let params = new HttpParams().set('desde', desde).set('hasta', hasta);
+    if (tienda) params = params.set('tienda', tienda);
+    return this.http.get<VentaMP[]>(`${this.url}/ventas-mp`, { params });
   }
 
   actualizar(id: number, body: Partial<GestionKommo>): Observable<any> {
