@@ -290,6 +290,8 @@ export class MiPanelComponent implements OnInit, OnDestroy {
   kommoTotal = 0; kommoContacto = 0; kommoNoContacto = 0;
   // Market Place del día
   mpTotal = 0; mpContacto = 0; mpNoContacto = 0;
+  // Market Place del día por presupuesto (campo MK - PRESUPUESTO del registro)
+  mpConPres = 0; mpSinPres = 0;
   // Sede (llamadas / cartas) del día
   gestSede = false;      // true → vendedor de sede (gestión sedes)
   sedeLlamContacto = 0; sedeLlamNoContacto = 0;
@@ -815,6 +817,10 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     const m = cuenta(mios.filter(r => esMp(r)));    // Market Place = SI
     this.kommoTotal = k.total; this.kommoContacto = k.contacto; this.kommoNoContacto = k.nocont;
     this.mpTotal = m.total; this.mpContacto = m.contacto; this.mpNoContacto = m.nocont;
+    const mpMios = mios.filter(r => esMp(r));
+    const esPres = (r: any) => { const v = (r['MK - PRESUPUESTO'] ?? '').toString().toUpperCase().trim(); return v === 'SI' || v === 'SÍ'; };
+    this.mpConPres = mpMios.filter(r => esPres(r)).length;
+    this.mpSinPres = mpMios.length - this.mpConPres;
   }
 
   cargar(): void {

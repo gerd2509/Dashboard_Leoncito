@@ -466,3 +466,9 @@ mat-icon.girando { animation: mp-spin .8s linear infinite; }
 /* El número palpita */
 .msm-num { animation: msm-beat .55s ease-in-out infinite alternate; }
 @keyframes msm-beat { from { transform: scale(1); } to { transform: scale(1.12); } }
+
+/* Market Place: desglose por presupuesto */
+.mm-pres { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 4px; }
+.mm-pres span { font-size: 11px; font-weight: 800; border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
+.mm-pres .pres-si { background: #E5F5EE; color: #17845F; }
+.mm-pres .pres-no { background: #FFF1E0; color: #B35C00; }

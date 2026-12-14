@@ -368,6 +368,10 @@
                   <div class="mm-h"><mat-icon>storefront</mat-icon> Market Place</div>
                   <div class="mm-big">{{ mpTotal }}</div>
                   <div class="mm-sub"><span class="ok">{{ mpContacto }} contacto</span> · <span class="no">{{ mpNoContacto }} no contacto</span></div>
+                  <div class="mm-pres" *ngIf="mpConPres + mpSinPres > 0">
+                    <span class="pres-si">{{ mpConPres }} con presupuesto</span>
+                    <span class="pres-no">{{ mpSinPres }} sin presupuesto</span>
+                  </div>
                   <div class="mm-meta" *ngIf="metaDeCategoria('Market Place') as m">
                     <div class="mm-meta-bar"><div class="mm-meta-fill" [style.width.%]="m.pct" [class.ok]="!m.falta"></div></div>
                     <span class="mm-meta-txt">Meta: {{ m.actual }}/{{ m.meta }}</span>
