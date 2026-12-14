@@ -43,8 +43,8 @@
       <span class="s">{{ pct(totales.pres, totales.total) }} del total</span></div>
     <div class="kpi naranja"><span class="n">{{ totales.presInt | number }}</span><span class="l">Interesados con presupuesto</span>
       <span class="s">{{ pct(totales.presInt, totales.pres) }} de los con presupuesto</span></div>
-    <div class="kpi morado"><span class="n">{{ totales.presVenta | number }}</span><span class="l">Ventas de interesados c/ presupuesto</span>
-      <span class="s">{{ pct(totales.presVenta, totales.presInt) }} de los interesados</span></div>
+    <div class="kpi morado"><span class="n">{{ totales.presVenta + arrastreCon | number }}</span><span class="l">Ventas de interesados c/ presupuesto</span>
+      <span class="s">{{ pct(totales.presVenta + arrastreCon, totales.presInt) }} de los interesados<ng-container *ngIf="arrastreCon"> · {{ arrastreCon }} de registros de meses anteriores</ng-container></span></div>
     <div class="kpi oscuro"><span class="n">S/ {{ montoVentas | number:'1.0-0' }}</span><span class="l">Vendido a clientes de Market Place</span>
       <span class="s">{{ ventasUnicas }} ventas · {{ totales.ventas }} registros con venta</span></div>
   </div>
@@ -94,6 +94,10 @@
   </div>
   <p class="mp-nota" *ngIf="data.length">
     <b>Venta</b> = el DNI del registro tiene una venta Market Place en Realzza dentro del rango (sin NC y con monto), desde 3 días antes del registro en adelante (por registros tardíos).
+    <ng-container *ngIf="arrastreCon + arrastreSin">
+      <b>Cerrados en venta</b> incluye {{ arrastreCon + arrastreSin }} venta(s) del periodo cuyo registro Market Place es de un mes anterior
+      ({{ arrastreCon }} con presupuesto · {{ arrastreSin }} sin presupuesto): el cliente se registró antes y compró ahora. Ver <a (click)="verMapeo = true">Mapeo con Kommo</a>.
+    </ng-container>
     <ng-container *ngIf="ventasFueraEmbudo">
       Además hay <a (click)="verTodasLasVentas()">{{ ventasFueraEmbudo }} registros con venta</a> que no estaban como interesados (o sin presupuesto marcado): no entran en el embudo, pero sí en el total vendido.
     </ng-container>

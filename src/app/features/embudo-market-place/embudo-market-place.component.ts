@@ -82,6 +82,10 @@ export class EmbudoMarketPlaceComponent implements OnInit {
   totales: FilaResumen = this.filaVacia('', 'Total');
   clientesUnicos = 0;
   ventasFueraEmbudo = 0;      // compraron pero NO estaban como interesados
+  // Ventas DEL periodo cuyo registro Kommo MP es de un periodo ANTERIOR (lead de un mes,
+  // compra al siguiente): se suman a 'Cerrados en venta' para cuadrar con Embudos de Gestión.
+  arrastreCon = 0;
+  arrastreSin = 0;
   montoVentas = 0;
   ventasUnicas = 0;
   hayPresupuesto = true;      // si en el rango ya se registraba el campo MK - PRESUPUESTO
@@ -161,7 +165,8 @@ export class EmbudoMarketPlaceComponent implements OnInit {
       return { clase: 'm-info', texto: 'Registro de otro periodo' };
     return { clase: 'm-ok', texto: (v.reg_origen === 'ajuste-mapeo' ? 'Mapeada (registro de ajuste)' : 'Mapeada') };
   }
-  get vmNoMapeadas(): number { return this.ventasMp.filter(v => this.mapeo(v).clase !== 'm-ok').length; }
+  /** Ventas a corregir (amarillo/rojo). 'Registro de otro periodo' (azul) es correcto: no cuenta. */
+  get vmNoMapeadas(): number { return this.ventasMp.filter(v => !['m-ok', 'm-info'].includes(this.mapeo(v).clase)).length; }
 
   // ───────────────────────── cálculo ─────────────────────────
   rama(r: RegistroEmbudoMP): Rama { return esSi(r.mk_presupuesto) ? 'SI' : esNo(r.mk_presupuesto) ? 'NO' : 'SD'; }
@@ -224,8 +229,12 @@ export class EmbudoMarketPlaceComponent implements OnInit {
         { etapa: 'venta', nombre: 'Cerrados en venta', valor: venta, pctAnterior: pct(venta, int), pctTotal: pct(venta, t.total) },
       ];
     };
-    this.embudoPres = pasos('Con presupuesto', t.pres, t.presInt, t.presVenta);
-    this.embudoSinPres = pasos('Sin presupuesto', t.sinPres, t.sinPresInt, t.sinPresVenta);
+    const d0 = this.iso(this.desde);
+    const arr = this.ventasMp.filter(v => v.reg_id && v.reg_fecha && v.reg_fecha < d0 && (!this.asesor || v.reg_asesor === this.asesor));
+    this.arrastreCon = arr.filter(v => esSi(v.reg_presupuesto)).length;
+    this.arrastreSin = arr.length - this.arrastreCon;
+    this.embudoPres = pasos('Con presupuesto', t.pres, t.presInt, t.presVenta + this.arrastreCon);
+    this.embudoSinPres = pasos('Sin presupuesto', t.sinPres, t.sinPresInt, t.sinPresVenta + this.arrastreSin);
 
     this.porDia = this.resumir(r => r.fecha, k => this.etiquetaDia(k)).sort((a, b) => a.clave.localeCompare(b.clave));
     this.maxDia = Math.max(1, ...this.porDia.map(f => f.total));
