@@ -104,7 +104,7 @@
 
 <!-- ═════════════ FICHA INDIVIDUAL ═════════════ -->
 <div class="ficha-backdrop" *ngIf="sel && form" (click)="cerrar()">
-  <div class="ficha-panel" (click)="$event.stopPropagation()">
+  <div class="ficha-panel" (click)="$event.stopPropagation(); accionesAbierto = false">
     <div class="ficha-acciones no-print">
       <button mat-stroked-button type="button" (click)="imprimir()"><mat-icon>print</mat-icon> Imprimir / PDF</button>
       <span class="sp"></span>
@@ -205,12 +205,19 @@
         <div class="nueva no-print">
           <div class="nueva-fila">
             <label>Fecha <input type="date" [(ngModel)]="nueva.fecha"></label>
-            <label>Acción
-              <select [(ngModel)]="nueva.tipo_accion">
-                <option value="">— elegir —</option>
-                <option *ngFor="let t of TIPOS_ACCION" [value]="t">{{ t }}</option>
-              </select>
-            </label>
+            <div class="multi" (click)="$event.stopPropagation()" (keydown.escape)="accionesAbierto = false">
+              <span class="multi-lbl">Acción (puedes elegir varias)</span>
+              <button type="button" class="multi-btn" [attr.aria-expanded]="accionesAbierto" (click)="accionesAbierto = !accionesAbierto">
+                <span class="multi-txt" [class.vacia]="!accionesSel.length">{{ accionesSel.length ? accionesSel.join(', ') : '— elegir —' }}</span>
+                <span class="multi-n" *ngIf="accionesSel.length > 1">{{ accionesSel.length }}</span>
+                <mat-icon>{{ accionesAbierto ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+              <div class="multi-lista" *ngIf="accionesAbierto">
+                <label *ngFor="let t of TIPOS_ACCION">
+                  <input type="checkbox" [checked]="accionesSel.includes(t)" (change)="toggleAccion(t)"> {{ t }}
+                </label>
+              </div>
+            </div>
             <label>Variable trabajada
               <select [(ngModel)]="nueva.variable">
                 <option value="">General</option>

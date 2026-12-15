@@ -254,7 +254,18 @@ export class EvaluacionVendedorComponent implements OnInit {
     return { fecha: this.hoyIso(), vendedor, tipo_accion: '', variable: '', detalle: '', compromiso: '' };
   }
 
+  // Acción de la bitácora: selección múltiple. Se guarda en tipo_accion como texto
+  // separado por ", " (ninguna opción lleva coma), en el orden de TIPOS_ACCION.
+  accionesAbierto = false;
+  get accionesSel(): string[] { return (this.nueva.tipo_accion || '').split(', ').filter(Boolean); }
+  toggleAccion(t: string): void {
+    const sel = new Set(this.accionesSel);
+    if (sel.has(t)) sel.delete(t); else sel.add(t);
+    this.nueva.tipo_accion = this.TIPOS_ACCION.filter(x => sel.has(x)).join(', ');
+  }
+
   async abrir(f: Fila): Promise<void> {
+    this.accionesAbierto = false;
     this.sel = f;
     this.form = f.ev ? { ...f.ev } : {
       anio: this.anio, mes: this.mes, tienda: f.tienda, vendedor: f.vendedor,
@@ -313,6 +324,7 @@ export class EvaluacionVendedorComponent implements OnInit {
 
   async agregarBitacora(): Promise<void> {
     if (!this.sel) return;
+    this.accionesAbierto = false;
     if (!(this.nueva.detalle || '').trim()) { this.aviso('Escribe qué seguimiento o soporte le diste.', 'error'); return; }
     this.guardando = true;
     try {

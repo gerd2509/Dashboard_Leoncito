@@ -133,6 +133,21 @@ div.kpi { cursor: default; }
 .nueva { background: #F9FBFE; border: 1px dashed #C9D5E8; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
 .nueva-fila { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
 .nueva-fila label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #3B4558; flex: 1; min-width: 160px; }
+.multi { position: relative; display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 200px; }
+.multi-lbl { font-size: 12px; font-weight: 700; color: #3B4558; }
+.multi-btn { display: flex; align-items: center; gap: 6px; width: 100%; border: 1px solid #D5DDEA; border-radius: 8px; padding: 7px 8px 7px 10px;
+  background: #fff; font-family: inherit; font-size: 14px; color: #1F2738; text-align: left; cursor: pointer; }
+.multi-btn mat-icon { flex: none; font-size: 20px; width: 20px; height: 20px; color: #5B6575; }
+.multi-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.multi-txt.vacia { color: #6B7485; }
+.multi-n { flex: none; background: #10295C; color: #fff; border-radius: 10px; padding: 0 7px; font-size: 11px; font-weight: 800; }
+.multi-lista { position: absolute; top: 100%; left: 0; right: 0; z-index: 10; margin-top: 4px; background: #fff; border: 1px solid #D5DDEA;
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(16,26,46,.18); padding: 6px; max-height: 280px; overflow-y: auto; }
+.nueva-fila .multi-lista label { display: flex; flex-direction: row; align-items: center; gap: 8px; min-width: 0; padding: 7px 8px; border-radius: 6px;
+  font-size: 13.5px; font-weight: 500; color: #1F2738; cursor: pointer; }
+.nueva-fila .multi-lista label:hover { background: #F5F8FD; }
+.nueva-fila .multi-lista input { width: 16px; height: 16px; padding: 0; margin: 0; flex: none; accent-color: #10295C; }
+
 .bit-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .bit-tabla th { background: #EEF4FB; color: #10295C; padding: 6px; font-size: 12px; text-align: center; }
 .bit-tabla td { padding: 6px; border-bottom: 1px solid #EEF1F6; text-align: center; vertical-align: top; }
