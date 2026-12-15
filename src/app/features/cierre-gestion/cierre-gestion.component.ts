@@ -12,6 +12,8 @@ import { AsesoresPorTienda, NOMBRE_CORTO_PIURA } from '../../shared/asesores-por
 import { TIENDAS_REALZZA, esGestorTiendaRealzza, tiendaFijaRealzza } from '../../shared/canal-usuario';
 import { HorariosService, HorarioReglas, HorarioCambio, estadoDiaAsesor } from '../../services/horarios.service';
 import * as XLSX from 'xlsx';
+import { Workbook } from 'exceljs';
+import * as FileSaver from 'file-saver';
 import { DxSchedulerComponent } from 'devextreme-angular';
 
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
@@ -66,6 +68,7 @@ interface AgendaFilaAsesor {
   agendados: number; atendidos: number; tarde: number; reagendados: number; noAtendidos: number; programados: number;
   pct: number;           // (atendidos + tarde + reagendados) / (agendados - programados)
   ventas: number;        // agendamientos que terminaron en venta (≤ 31 días)
+  pendientes: number;    // no atendidos + programados, sin clientes que ya compraron (lo que se exporta)
 }
 interface AgendaTienda { key: string; nombre: string; filas: AgendaFilaAsesor[]; total: AgendaFilaAsesor; }
 
@@ -814,7 +817,7 @@ export class CierreGestionComponent implements OnInit {
     const paraVenta: { ts: Date; dia: string; tope: string; dnis: Set<string>; det: AgendaDetalle; fila: AgendaFilaAsesor }[] = [];
     const sinCeros = (d: string) => d.replace(/^0+/, '');
     const vacia = (asesor: string, corto: string): AgendaFilaAsesor =>
-      ({ asesor, corto, agendados: 0, atendidos: 0, tarde: 0, reagendados: 0, noAtendidos: 0, programados: 0, pct: 0, ventas: 0 });
+      ({ asesor, corto, agendados: 0, atendidos: 0, tarde: 0, reagendados: 0, noAtendidos: 0, programados: 0, pct: 0, ventas: 0, pendientes: 0 });
     const cerrar = (x: AgendaFilaAsesor) => {
       const base = x.agendados - x.programados;
       x.pct = base > 0 ? (x.atendidos + x.tarde + x.reagendados) / base : 0;
@@ -858,7 +861,7 @@ export class CierreGestionComponent implements OnInit {
 
             const det: AgendaDetalle = {
               tienda: d.nombre, asesor: nom, asesorCorto: fila.corto, origen: ag.origen,
-              cliente: ag.cliente, dni: ag.dni || 'SIN DNI', celular: ag.cel || 'SIN CELULAR',
+              cliente: ag.cliente || [...cand].find(r => r.cliente)?.cliente || '', dni: ag.dni || 'SIN DNI', celular: ag.cel || 'SIN CELULAR',
               fechaAgendado: `${ddmm(ag.ts)} ${hhmm(ag.ts)}`, fechaProgramada: prog ? ddmm(prog) : '—',
               estado,
               atencionFecha: siguiente ? `${ddmm(siguiente.ts)} ${hhmm(siguiente.ts)}` : '',
@@ -911,8 +914,12 @@ export class CierreGestionComponent implements OnInit {
         if (!y.cliente) y.cliente = (v.cliente || '').trim();
       });
     });
-    this.atencion.forEach(t => t.total.ventas = t.filas.reduce((s, x) => s + x.ventas, 0));
     this.atencionDetalle = detalle;
+    this.atencion.forEach(t => {
+      t.filas.forEach(x => x.pendientes = this.pendientesDe(t, x.asesor).length);
+      t.total.ventas = t.filas.reduce((s, x) => s + x.ventas, 0);
+      t.total.pendientes = t.filas.reduce((s, x) => s + x.pendientes, 0);
+    });
     this.atencionFiltro = {};
   }
 
@@ -938,6 +945,67 @@ export class CierreGestionComponent implements OnInit {
       e.cellElement.style.setProperty('color', col[1], 'important');
     }
     e.cellElement.style.fontWeight = '700';
+  }
+
+  /** Agendamientos por trabajar de un asesor: no atendidos + programados, sin los
+   *  clientes que ya compraron. */
+  private pendientesDe(t: AgendaTienda, asesor: string): AgendaDetalle[] {
+    return this.atencionDetalle.filter(d => d.tienda === t.nombre && d.asesor === asesor && !d.venta
+      && (d.estado === 'NO ATENDIDO' || d.estado === 'PROGRAMADO'));
+  }
+
+  exportandoPendientes = false;
+
+  /** Un Excel por asesor (para enviárselo) con 2 hojas: No atendidos y Programados.
+   *  Sin asesor = todos los de la tienda, un archivo por cada uno. */
+  async exportarPendientes(t: AgendaTienda, fila?: AgendaFilaAsesor): Promise<void> {
+    if (this.exportandoPendientes) return;
+    this.exportandoPendientes = true;
+    try {
+      const hoy = new Date();
+      const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+      const aFecha = (s: string): number => {
+        const [d, m, a] = (s || '').slice(0, 10).split('/').map(Number);
+        return a ? new Date(a, m - 1, d).getTime() : 0;
+      };
+      // Sin día programado, se toma el día en que se agendó (igual que el cálculo del estado).
+      const limite = (d: AgendaDetalle) => aFecha(d.fechaProgramada) || aFecha(d.fechaAgendado);
+      const sello = `${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${hoy.getFullYear()}`;
+      const usados = new Set<string>();
+
+      for (const x of (fila ? [fila] : t.filas).filter(f => f.pendientes > 0)) {
+        const datos = this.pendientesDe(t, x.asesor).sort((p, q) => limite(p) - limite(q));
+        const wb = new Workbook();
+        for (const [titulo, estado, color] of [['No atendidos', 'NO ATENDIDO', 'FFB71C1C'], ['Programados', 'PROGRAMADO', 'FF0D47A1']]) {
+          const lista = datos.filter(d => d.estado === estado);
+          if (!lista.length) continue;
+          const vencido = estado === 'NO ATENDIDO';
+          const ws = wb.addWorksheet(titulo, { views: [{ state: 'frozen', ySplit: 1 }] });
+          ws.columns = [
+            { header: 'Cliente', key: 'cliente', width: 36 }, { header: 'DNI', key: 'dni', width: 13 },
+            { header: 'Celular', key: 'celular', width: 14 }, { header: 'Origen', key: 'origen', width: 15 },
+            { header: 'Agendado el', key: 'agendado', width: 18 }, { header: 'Día programado', key: 'programado', width: 16 },
+            ...(vencido ? [{ header: 'Días de atraso', key: 'atraso', width: 14 }] : []),
+          ];
+          lista.forEach(d => ws.addRow({
+            cliente: d.cliente || '—', dni: d.dni, celular: d.celular, origen: d.origen,
+            agendado: d.fechaAgendado, programado: d.fechaProgramada,
+            ...(vencido ? { atraso: Math.round((hoy0 - limite(d)) / 86400000) } : {}),
+          }));
+          const cab = ws.getRow(1);
+          cab.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+          cab.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } };
+          ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columnCount } };
+        }
+        const base = `Agendamientos pendientes - ${t.nombre} - ${x.corto} - ${sello}`.replace(/[\\/:*?"<>|]/g, '');
+        let nombre = base, i = 2;
+        while (usados.has(nombre)) nombre = `${base} (${i++})`;
+        usados.add(nombre);
+        const buf = await wb.xlsx.writeBuffer();
+        FileSaver.saveAs(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${nombre}.xlsx`);
+        await new Promise(r => setTimeout(r, 300));   // el navegador bloquea descargas muy seguidas
+      }
+    } finally { this.exportandoPendientes = false; }
   }
 
   exportarAtencion(): void {

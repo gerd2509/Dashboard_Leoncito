@@ -128,6 +128,7 @@
                 <b>Terminaron en venta</b>: el cliente (por DNI) compró en Realzza, a cualquier vendedor, desde el día en que se agendó
                 hasta 31 días después; cada venta cuenta una sola vez, en el último agendamiento antes de la compra.
                 <ng-container *ngIf="ventasAgendaCorte">Ventas cargadas al <b>{{ ventasAgendaCorte }}</b>.</ng-container>
+                <b>Pendientes</b>: no atendidos + programados, sin los clientes que ya compraron; es lo que se descarga para cada asesor.
                 Haz clic en un número para ver el detalle.
             </p>
             <div class="obj-cargando" *ngIf="atencionCargando">Trayendo gestiones y ventas…</div>
@@ -143,7 +144,12 @@
             </div>
 
             <div class="obj-tienda" *ngFor="let t of atencion">
-                <div class="obj-tienda-head"><h3>🏢 {{ t.nombre }}</h3></div>
+                <div class="obj-tienda-head"><h3>🏢 {{ t.nombre }}</h3>
+                    <button mat-stroked-button type="button" class="ag-exp" *ngIf="t.total.pendientes > 0" [disabled]="exportandoPendientes || atencionCargando"
+                        (click)="exportarPendientes(t)" title="Un Excel por asesor con sus no atendidos y programados">
+                        <mat-icon>group_work</mat-icon> {{ exportandoPendientes ? 'Exportando…' : 'Exportar pendientes por asesor' }}
+                    </button>
+                </div>
                 <div class="obj-tabla-wrap">
                     <table class="obj-tabla">
                         <thead>
@@ -152,7 +158,7 @@
                                 <th class="ag-h ag-atendido">Atendidos</th><th class="ag-h ag-tarde">Tarde</th>
                                 <th class="ag-h ag-reagendado">Reagendados</th><th class="ag-h ag-noatendido">No atendidos</th>
                                 <th class="ag-h ag-programado">Programados</th><th>% con seguimiento</th>
-                                <th class="ag-h ag-venta">Terminaron en venta</th><th>% en venta</th>
+                                <th class="ag-h ag-venta">Terminaron en venta</th><th>% en venta</th><th>Pendientes</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -170,8 +176,15 @@
                                 <td class="ag-c ag-venta" *ngIf="ventasAgendaError">—</td>
                                 <td class="obj-click ag-c ag-venta" *ngIf="!ventasAgendaError" (click)="filtrarAtencion(x.asesor || undefined, 'VENTA')">{{ x.ventas }}</td>
                                 <td>{{ ventasAgendaError || !x.agendados ? '—' : ((x.ventas / x.agendados * 100 | number:'1.0-1') + '%') }}</td>
+                                <td>
+                                    <button type="button" class="ag-bajar" *ngIf="x !== t.total && x.pendientes > 0" [disabled]="exportandoPendientes || atencionCargando"
+                                        (click)="exportarPendientes(t, x)" [title]="'Descargar los pendientes de ' + x.corto" [attr.aria-label]="'Descargar los pendientes de ' + x.corto">
+                                        <mat-icon>file_download</mat-icon> {{ x.pendientes }}
+                                    </button>
+                                    <span *ngIf="x === t.total || !x.pendientes">{{ x.pendientes }}</span>
+                                </td>
                             </tr>
-                            <tr *ngIf="!t.filas.length"><td colspan="10" class="obj-descanso">Sin agendamientos en el período.</td></tr>
+                            <tr *ngIf="!t.filas.length"><td colspan="11" class="obj-descanso">Sin agendamientos en el período.</td></tr>
                         </tbody>
                     </table>
                 </div>
