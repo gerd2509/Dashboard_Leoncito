@@ -238,6 +238,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   rankingSedeTipo: RankingSedeTipo[] = [];
   rankingSel: { tipo: string; sede: string } | null = null;
   verDetalleRanking(tipo: string, sede: string): void {
+    this.filtroDetalle = '';
     this.rankingSel = this.rankingSel?.tipo === tipo && this.rankingSel?.sede === sede ? null : { tipo, sede };
   }
   get detalleRankingSel(): DetalleVentaTipo[] {
@@ -267,8 +268,22 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     }
     this.refrescarRanking();   // por si la cartera se procesó antes de que llegara el CAP
   }
+  // Dentro del detalle de una sede: cuántas ventas son de Piso / Campaña (clic = ver solo esas).
+  filtroDetalle: '' | TipoVendedor = '';
+  get conteoDetalle(): { tipo: TipoVendedor; label: string; ventas: number; monto: number }[] {
+    const det = this.detalleRankingSel;
+    return (['PISO', 'CAMPAÑA', 'SIN CAP'] as TipoVendedor[]).map(tipo => {
+      const ds = det.filter(d => this.tipoVendedor(d.vendedor) === tipo);
+      return { tipo, label: this.etiquetaVendedor(tipo), ventas: ds.length, monto: this.totalMontoTipo(ds) };
+    }).filter(r => r.ventas > 0 || (r.tipo !== 'SIN CAP' && !this.filtroVendedor));
+  }
+  get detalleRankingVista(): DetalleVentaTipo[] {
+    const det = this.detalleRankingSel;
+    return this.filtroDetalle ? det.filter(d => this.tipoVendedor(d.vendedor) === this.filtroDetalle) : det;
+  }
   setFiltroVendedor(t: '' | TipoVendedor): void {
     this.filtroVendedor = t;
+    this.filtroDetalle = '';
     this.refrescarRanking();
     if (this.rankingSel && !this.detalleRankingSel.length) this.rankingSel = null;
   }

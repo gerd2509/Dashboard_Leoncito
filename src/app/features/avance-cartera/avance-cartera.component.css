@@ -181,6 +181,7 @@ mat-icon.girando { animation: ac-spin .8s linear infinite; }
 .rk-filtro button small { font-weight: 600; opacity: .8; margin-left: 4px; }
 .rk-filtro button:hover { background: var(--azul-suave); }
 .rk-filtro button.on { background: var(--azul); border-color: var(--azul); color: #fff; }
+.rk-filtro button:disabled { opacity: .5; cursor: default; }
 .rk-nota { font-size: 13px; color: var(--gris); margin: 0 0 12px; }
 .rk-nota.rk-alerta { color: #B3261E; font-weight: 700; }
 .rk-tipo { display: inline-block; border-radius: 10px; padding: 2px 10px; font-size: 12px; font-weight: 700; background: #ECEFF1; color: #455A64; }

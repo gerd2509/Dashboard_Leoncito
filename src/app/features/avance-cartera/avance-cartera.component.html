@@ -262,6 +262,12 @@
               <h4>{{ rankingSel.tipo }} · {{ rankingSel.sede }}{{ filtroVendedor ? ' · ' + etiquetaVendedor(filtroVendedor) : '' }} — {{ detalleRankingSel.length }} ventas · {{ soles(totalMontoTipo(detalleRankingSel)) }}</h4>
               <button class="btn-regresar" (click)="rankingSel = null"><mat-icon>close</mat-icon> Cerrar</button>
             </div>
+            <div class="rk-filtro">
+              <button type="button" [class.on]="!filtroDetalle" (click)="filtroDetalle = ''">Todas <small>{{ detalleRankingSel.length }} ventas</small></button>
+              <button type="button" *ngFor="let c of conteoDetalle" [class.on]="filtroDetalle === c.tipo" [disabled]="!c.ventas" (click)="filtroDetalle = c.tipo">
+                {{ c.label }}: {{ c.ventas }} <small>{{ c.ventas === 1 ? 'venta' : 'ventas' }} · {{ soles(c.monto) }}</small>
+              </button>
+            </div>
             <div class="tabla-scroll part-venta-detalle-scroll">
               <table>
                 <thead>
@@ -272,7 +278,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let d of detalleRankingSel">
+                  <tr *ngFor="let d of detalleRankingVista">
                     <td class="left">{{ d.cv || '—' }}</td>
                     <td>{{ d.fecha }}</td>
                     <td class="left">{{ d.dni }}</td>
