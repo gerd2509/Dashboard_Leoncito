@@ -176,6 +176,15 @@ mat-icon.girando { animation: ac-spin .8s linear infinite; }
 .ranking-tipo tfoot td { padding: 8px 10px; border-top: 2px solid var(--borde); text-align: center; font-weight: 800; background: var(--azul-suave); }
 .ranking-tipo tfoot td.left { text-align: left; }
 .ranking-tipo tr.rk-sel td { background: #FFF3E0 !important; }
+.rk-filtro { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; font-size: 13px; font-weight: 700; }
+.rk-filtro button { border: 1px solid var(--borde); background: #fff; color: var(--texto); border-radius: 18px; padding: 6px 14px; font: inherit; cursor: pointer; }
+.rk-filtro button small { font-weight: 600; opacity: .8; margin-left: 4px; }
+.rk-filtro button:hover { background: var(--azul-suave); }
+.rk-filtro button.on { background: var(--azul); border-color: var(--azul); color: #fff; }
+.rk-nota { font-size: 13px; color: var(--gris); margin: 0 0 12px; }
+.rk-tipo { display: inline-block; border-radius: 10px; padding: 2px 10px; font-size: 12px; font-weight: 700; background: #ECEFF1; color: #455A64; }
+.rk-tipo.piso { background: #E3F2FD; color: #0D47A1; }
+.rk-tipo.camp { background: #FFF3E0; color: #B34700; }
 .rk-link { color: var(--azul); cursor: pointer; text-decoration: underline dotted; font-weight: 700; }
 .rk-link:hover { text-decoration: underline; }
 .rk-detalle .asesor-head h4 { margin: 0; }

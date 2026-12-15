@@ -224,8 +224,16 @@
 
         <!-- Ranking por sede de NUEVO y R. NO ASIGNADO (no tienen tabla propia abajo).
              Clic en la sede o en el # de ventas → detalle de esas ventas. -->
-        <div class="part-venta-naturaleza" *ngIf="rankingSedeTipo.length">
+        <div class="part-venta-naturaleza" *ngIf="resumenVendedor.length">
           <h4>Ranking por sede — clientes sin base asignada</h4>
+          <div class="rk-filtro">
+            <span>Vendedor:</span>
+            <button type="button" *ngFor="let r of resumenVendedor" [class.on]="filtroVendedor === r.tipo" (click)="setFiltroVendedor(r.tipo)">
+              {{ r.label }} <small>{{ r.ventas }} ventas · {{ soles(r.monto) }}</small>
+            </button>
+          </div>
+          <p class="rk-nota" *ngIf="capError">No se pudo cargar el CAP, por eso no se distingue Piso de Campaña. Recarga la página para reintentar.</p>
+          <p class="rk-nota" *ngIf="!rankingSedeTipo.length">No hay ventas con este filtro.</p>
           <div class="ranking-tipo-grid">
             <div class="ranking-tipo" *ngFor="let rk of rankingSedeTipo">
               <h5>{{ rk.tipo }} <small>{{ rk.totVentas }} ventas · {{ soles(rk.totMonto) }}</small></h5>
@@ -249,7 +257,7 @@
           </div>
           <div class="part-venta-detalle rk-detalle" *ngIf="rankingSel">
             <div class="asesor-head">
-              <h4>{{ rankingSel.tipo }} · {{ rankingSel.sede }} — {{ detalleRankingSel.length }} ventas · {{ soles(totalMontoTipo(detalleRankingSel)) }}</h4>
+              <h4>{{ rankingSel.tipo }} · {{ rankingSel.sede }}{{ filtroVendedor ? ' · ' + etiquetaVendedor(filtroVendedor) : '' }} — {{ detalleRankingSel.length }} ventas · {{ soles(totalMontoTipo(detalleRankingSel)) }}</h4>
               <button class="btn-regresar" (click)="rankingSel = null"><mat-icon>close</mat-icon> Cerrar</button>
             </div>
             <div class="tabla-scroll part-venta-detalle-scroll">
@@ -257,7 +265,7 @@
                 <thead>
                   <tr>
                     <th class="left">Código CV</th><th>Fecha</th><th class="left">DNI</th>
-                    <th class="left">Nombre cliente</th><th>Monto</th><th class="left">Sede</th>
+                    <th class="left">Nombre cliente</th><th class="left">Vendedor</th><th>Tipo</th><th>Monto</th><th class="left">Sede</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -266,6 +274,8 @@
                     <td>{{ d.fecha }}</td>
                     <td class="left">{{ d.dni }}</td>
                     <td class="left">{{ d.cliente || '—' }}</td>
+                    <td class="left">{{ d.vendedor || '—' }}</td>
+                    <td><span class="rk-tipo" [class.piso]="tipoVendedor(d.vendedor) === 'PISO'" [class.camp]="tipoVendedor(d.vendedor) === 'CAMPAÑA'">{{ etiquetaVendedor(tipoVendedor(d.vendedor)) }}</span></td>
                     <td>{{ soles(d.monto) }}</td>
                     <td class="left">{{ d.sedeNombre }}</td>
                   </tr>

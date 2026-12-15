@@ -7,6 +7,7 @@ import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
 import { SheetsService } from '../../services/service-google.service';
 import { SedeConfigService } from '../../services/sede-config.service';
+import { CapSedesService } from '../../services/cap-sedes.service';
 import { AuthService } from '../../services/auth.service';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 
@@ -108,6 +109,9 @@ interface DetalleVentaTipo {
   grupo: string; sedeNombre: string; monto: number; fecha: string; grupoDias: string;
   cv: string; cliente: string;
 }
+
+/** Tipo de vendedor según el CANAL del CAP: CAMPAÑA… → CAMPAÑA; receptivo/mixto/etc. → PISO. */
+type TipoVendedor = 'PISO' | 'CAMPAÑA' | 'SIN CAP';
 
 /** Ranking por sede de un tipo de cliente (NUEVO / R. NO ASIGNADO) — sale del mismo
  *  detalle de Participación, así que suma igual que el donut. */
@@ -213,6 +217,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   private sedeCfg = inject(SedeConfigService);
   private auth = inject(AuthService);
   private ventasSrv = inject(CargaVentasService);
+  private cap = inject(CapSedesService);
 
   // Consolidado Piso: ventas de la BASE (por DNI del cliente en la cartera) + metas.
   // dni → (sedeKey donde se CERRÓ la venta → { ops, monto })
@@ -236,7 +241,46 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   }
   get detalleRankingSel(): DetalleVentaTipo[] {
     const sel = this.rankingSel;
-    return sel ? this.detalleParticipacionVenta.filter(d => d.grupo === sel.tipo && d.sedeNombre === sel.sede) : [];
+    return sel ? this.detalleParticipacionVenta.filter(d => d.grupo === sel.tipo && d.sedeNombre === sel.sede && this.pasaFiltroVendedor(d)) : [];
+  }
+
+  // Filtro Piso / Campaña del ranking (y de su detalle), por el canal del vendedor en el CAP.
+  filtroVendedor: '' | TipoVendedor = '';
+  resumenVendedor: { tipo: '' | TipoVendedor; label: string; ventas: number; monto: number }[] = [];
+  capError = false;
+  private tipoPorVendedor = new Map<string, TipoVendedor>();
+  private normNombre(n: string): string { return (n || '').toUpperCase().trim().replace(/\s+/g, ' '); }
+  tipoVendedor(nombre: string): TipoVendedor { return this.tipoPorVendedor.get(this.normNombre(nombre)) || 'SIN CAP'; }
+  etiquetaVendedor(t: '' | TipoVendedor): string {
+    return t === 'PISO' ? 'Piso' : t === 'CAMPAÑA' ? 'Campaña' : t === 'SIN CAP' ? 'No está en el CAP' : 'Todos';
+  }
+  private pasaFiltroVendedor(d: DetalleVentaTipo): boolean {
+    return !this.filtroVendedor || this.tipoVendedor(d.vendedor) === this.filtroVendedor;
+  }
+  private async cargarTiposVendedor(): Promise<void> {
+    const filas = await this.cap.cargar();
+    this.capError = !filas.length;
+    // Los ACTIVO al final, para que manden si el vendedor tiene además una fila de RENUNCIA.
+    for (const r of [...filas].sort((a, b) => +(a.estado === 'ACTIVO') - +(b.estado === 'ACTIVO'))) {
+      if (r.canal) this.tipoPorVendedor.set(this.normNombre(r.vendedor), r.canal.includes('CAMPA') ? 'CAMPAÑA' : 'PISO');
+    }
+    this.refrescarRanking();   // por si la cartera se procesó antes de que llegara el CAP
+  }
+  setFiltroVendedor(t: '' | TipoVendedor): void {
+    this.filtroVendedor = t;
+    this.refrescarRanking();
+    if (this.rankingSel && !this.detalleRankingSel.length) this.rankingSel = null;
+  }
+  /** Recalcula las tablas del ranking y los totales por tipo de vendedor. */
+  private refrescarRanking(): void {
+    if (!this.esPiso || this.sedeDetalle) { this.rankingSedeTipo = []; this.resumenVendedor = []; return; }
+    const base = this.detalleParticipacionVenta.filter(d => this.TIPOS_RANKING_SEDE.includes(d.grupo));
+    const tipos: ('' | TipoVendedor)[] = ['', 'PISO', 'CAMPAÑA', 'SIN CAP'];
+    this.resumenVendedor = base.length ? tipos.map(tipo => {
+      const ds = tipo ? base.filter(d => this.tipoVendedor(d.vendedor) === tipo) : base;
+      return { tipo, label: this.etiquetaVendedor(tipo), ventas: ds.length, monto: ds.reduce((a, d) => a + d.monto, 0) };
+    }).filter(r => !r.tipo || r.ventas > 0 || r.tipo === this.filtroVendedor) : [];
+    this.rankingSedeTipo = this.calcularRankingSedeTipo(base.filter(d => this.pasaFiltroVendedor(d)));
   }
   private calcularRankingSedeTipo(detalle: DetalleVentaTipo[]): RankingSedeTipo[] {
     return this.TIPOS_RANKING_SEDE.map(tipo => {
@@ -451,6 +495,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   modoFijo = false;  // true cuando el usuario tiene un único modo permitido
 
   ngOnInit(): void {
+    this.cargarTiposVendedor();
     const u = this.auth.getUsuario();
     const sede = this.sedeCfg.normalizar(u?.sede ?? '');
     const esAdmin = !u || u.rol === 'admin' || sede === 'todas' || sede === 'call';
@@ -572,7 +617,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.detalleSeguimiento = []; this.detSeguimiento = null;
     this.porDia = []; this.distribucion = []; this.participacionVenta = []; this.naturalezaVenta = [];
     this.detalleParticipacionVenta = []; this.mostrarDetalleParticipacion = false;
-    this.rankingSedeTipo = []; this.rankingSel = null;
+    this.rankingSedeTipo = []; this.rankingSel = null; this.filtroVendedor = ''; this.resumenVendedor = [];
     this.sedeDetalle = ''; this.sedesDisponiblesDetalle = [];
     this.totalCartera = this.totalGestionados = this.totalContacto = 0;
     this.totalNoContacto = this.totalPendientes = this.avanceGlobal = this.gestionesMes = 0;
@@ -1188,8 +1233,8 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.detalleParticipacionVenta = detalleVenta;
     this.participacionVenta = this.calcularParticipacionVenta(detalleVenta);
     this.naturalezaVenta = this.calcularNaturalezaVenta(detalleVenta);
-    this.rankingSedeTipo = (this.esPiso && !this.sedeDetalle) ? this.calcularRankingSedeTipo(detalleVenta) : [];
     this.rankingSel = null;
+    this.refrescarRanking();
   }
 
   /** Detalle de Intensidad: 1 fila por cliente (DNI) con su # real de gestiones (con
@@ -1518,8 +1563,8 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     this.detalleParticipacionVenta = detalleVenta;
     this.participacionVenta = this.esPiso ? this.calcularParticipacionVenta(detalleVenta) : [];
     this.naturalezaVenta = this.esPiso ? this.calcularNaturalezaVenta(detalleVenta) : [];
-    this.rankingSedeTipo = (this.esPiso && !this.sedeDetalle) ? this.calcularRankingSedeTipo(detalleVenta) : [];
     this.rankingSel = null;
+    this.refrescarRanking();
     this.asesorDesplegado = null;
   }
 
