@@ -400,6 +400,11 @@ export class CargaVentasService {
     const params = tienda ? new HttpParams().set('tienda', tienda) : undefined;
     return this.http.get<{ anio: number; mes: number; ventas: number; nc: number; neto: number }[]>(`${this.root}/ventas-realzza/evolutivo`, { params });
   }
+  /** Clientes que compraron en ese mes y YA tenían un registro de venta anterior (DNI sin
+   *  ceros a la izquierda + fecha del último). Los demás son clientes nuevos de verdad. */
+  obtenerComprasPrevias(anio: number, mes: number): Observable<{ dni: string; ultima: string }[]> {
+    return this.http.get<{ dni: string; ultima: string }[]>(`${this.root}/ventas/compras-previas`, { params: new HttpParams().set('anio', anio).set('mes', mes) });
+  }
   /** Ventas Realzza válidas con DNI del cliente (fechas aaaa-mm-dd), para cruzar agendamientos. */
   obtenerVentasRealzzaCliente(desde: string, hasta: string): Observable<{ corte: string | null; rows: VentaCliente[] }> {
     return this.http.get<{ corte: string | null; rows: VentaCliente[] }>(`${this.root}/ventas-realzza/ventas-cliente`,

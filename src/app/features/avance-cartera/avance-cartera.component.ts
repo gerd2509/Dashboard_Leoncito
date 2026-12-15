@@ -108,6 +108,7 @@ interface DetalleVentaTipo {
   dni: string; asesorAsignado: string; vendedor: string; naturaleza: string;
   grupo: string; sedeNombre: string; monto: number; fecha: string; grupoDias: string;
   cv: string; cliente: string;
+  compraAnterior: string;   // último registro de venta antes del mes ('' = cliente nuevo)
 }
 
 /** Tipo de vendedor según el CANAL del CAP: CAMPAÑA… → CAMPAÑA; receptivo/mixto/etc. → PISO. */
@@ -950,6 +951,9 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     const corte = this.finDeCorte();   // usado en ambos cruces de ventas de abajo
     this.ventasPorDni = new Map();
     this.ventasLista = new Map();
+    this.comprasPrevias = null;
+    const previas = lastValueFrom(this.ventasSrv.obtenerComprasPrevias(anio, mes))
+      .then(r => new Map((r || []).map(x => [x.dni, x.ultima] as [string, string]))).catch(() => null);
     const vistos = new Set<string>();   // codigo_cv ya contados (evita duplicados)
     try {
       const rows = await lastValueFrom(this.ventasSrv.obtenerVentas(anio, { mes }));
@@ -981,6 +985,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
         this.ventasLista.set(dni, listaDni);
       }
     } catch { /* sin ventas → el cuadro muestra 0 */ }
+    this.comprasPrevias = await previas;
     this.ventasCallPorAsesor = new Map();
     try {
       const rowsCall = await lastValueFrom(this.ventasSrv.obtenerVentasCanal('call', { anio, mes }));
@@ -1642,20 +1647,25 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
    *  esa venta puntual vino marcada CLIENTE NUEVO o RECURRENTE) — así R.VIGENTE y
    *  R.DORMIDO calzan con el Total general de esos cuadros (Lover A / Lover B).
    *  AFILIACIONES / REENGANCHE+CANCELADO+LOVER A → R.VIGENTE / DORMIDO+NO
-   *  VIGENTE+LOVER B → R.DORMIDO / NUEVO (cartera) → NUEVO. Solo cuando el DNI NO
-   *  está en ninguna base se usa el flag de la venta: CLIENTE NUEVO → NUEVO (recién
-   *  llegado, nunca estuvo en una base) / si no, R. NO ASIGNADO (compró pero no
-   *  tiene asesor asignado). */
-  private categoriaVentaFinal(ventaTipoCliente: string, baseCartera: string | undefined): string {
+   *  VIGENTE+LOVER B → R.DORMIDO / NUEVO (cartera) → NUEVO. Cuando el DNI NO está en
+   *  ninguna base manda el HISTORIAL de ventas (afectaciones, desde 2011): sin ningún
+   *  registro antes del mes → NUEVO; si ya tenía alguno → R. NO ASIGNADO (recurrente que no
+   *  está en la cartera del mes). El flag CLIENTE NUEVO del Excel no sirve: ~1/3 de esos ya
+   *  había comprado; solo se usa de respaldo si el historial no cargó. Un "NUEVO" de la
+   *  cartera con compras previas es AFILIACIONES (igual que en los cuadros, grupoTipo). */
+  comprasPrevias: Map<string, string> | null = null;
+  private compraAnteriorDe(dni: string): string { return this.comprasPrevias?.get(dni.replace(/^0+/, '')) || ''; }
+  private categoriaVentaFinal(dni: string, ventaTipoCliente: string, baseCartera: string | undefined): string {
+    const esNuevo = this.comprasPrevias ? !this.compraAnteriorDe(dni) : (ventaTipoCliente || '').toUpperCase().includes('NUEVO');
     if (baseCartera) {
       const b = baseCartera.toUpperCase();
       if (/AFILIAC/.test(b)) return 'AFILIACIONES';
       if (/REENGANCHE|CANCELAD|LOVER\s*A/.test(b)) return 'R.VIGENTE';
       if (/DORMIDO|NO\s*VIGENTE|LOVER\s*B/.test(b)) return 'R.DORMIDO';
-      if (/NUEVO/.test(b)) return 'NUEVO';
+      if (/NUEVO/.test(b)) return esNuevo ? 'NUEVO' : 'AFILIACIONES';
       return b;
     }
-    return (ventaTipoCliente || '').toUpperCase().includes('NUEVO') ? 'NUEVO' : 'R. NO ASIGNADO';
+    return esNuevo ? 'NUEVO' : 'R. NO ASIGNADO';
   }
 
   /** "Grupo Días" de una venta: quincena del mes en que se cerró (1 al 13 / 14 al
@@ -1707,9 +1717,9 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
             : (v.vendedor === asesorAsignado ? 'Vendido por el asesor asignado' : 'Vendido por otro asesor');
           out.push({
             dni, asesorAsignado: asesorAsignado || '—', vendedor: v.vendedor || '—', naturaleza,
-            grupo: this.categoriaVentaFinal(v.tipoCliente, info?.tipoClienteCartera),
+            grupo: this.categoriaVentaFinal(dni, v.tipoCliente, info?.tipoClienteCartera),
             sedeNombre: v.sedeNombre, monto: v.monto, fecha: v.fecha, grupoDias: this.grupoDiasDe(v.fecha),
-            cv: v.cv, cliente: v.cliente,
+            cv: v.cv, cliente: v.cliente, compraAnterior: this.compraAnteriorDe(dni),
           });
         }
       }
@@ -1730,7 +1740,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
         out.push({
           dni: c.dni, asesorAsignado: c.asesor, vendedor: c.asesor, naturaleza: 'Vendido por el asesor asignado',
           grupo: 'R.A CONTAC', sedeNombre: 'Call Center', monto: d.monto, fecha: '', grupoDias: '',
-          cv: '', cliente: '',
+          cv: '', cliente: '', compraAnterior: '',
         });
       }
     }
