@@ -537,6 +537,7 @@
 .ag-leyenda span { padding: 3px 10px; border-radius: 12px; font-weight: 600; }
 .ag-leyenda button { margin-left: auto; }
 .ag-exp { margin-left: auto; }
+.obj-tienda-head:has(.ag-exp) { align-items: center; margin-bottom: 14px; }
 .ag-bajar { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #90caf9; background: #fff; color: #0d47a1; border-radius: 6px; padding: 2px 8px; font: inherit; font-weight: 700; cursor: pointer; }
 .ag-bajar:hover:not(:disabled) { background: #e3f2fd; }
 .ag-bajar:disabled { opacity: .5; cursor: default; }
