@@ -527,6 +527,10 @@
 .ag-h.ag-reagendado { background: #fff9c4; color: #7a5a00; }
 .ag-h.ag-noatendido { background: #ffcdd2; color: #b71c1c; }
 .ag-h.ag-programado { background: #bbdefb; color: #0d47a1; }
+.ag-c.ag-venta, .ag-leyenda .ag-venta { background: #1b5e20; color: #fff; font-weight: 700; }
+.ag-c.ag-venta.obj-click:hover { background: #2e7d32; }
+.ag-h.ag-venta { background: #1b5e20; color: #fff; }
+.ag-error { font-size: 12px; color: #b71c1c; background: #ffebee; border-radius: 8px; padding: 6px 10px; margin-bottom: 8px; }
 .ag-leyenda { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; font-size: 12px; }
 .ag-leyenda span { padding: 3px 10px; border-radius: 12px; font-weight: 600; }
 .ag-leyenda button { margin-left: auto; }

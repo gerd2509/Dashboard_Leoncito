@@ -269,7 +269,7 @@ export class EvaluacionVendedorComponent implements OnInit {
     this.sel = f;
     this.form = f.ev ? { ...f.ev } : {
       anio: this.anio, mes: this.mes, tienda: f.tienda, vendedor: f.vendedor,
-      conocimiento_producto: null, tecnica_cierre: null, manejo_objeciones: null, productividad_embudo: null,
+      conocimiento_producto: null, financiamiento: null, tecnica_cierre: null, manejo_objeciones: null, productividad_embudo: null,
       diagnostico: '', plan_accion: '', compromiso_motos: META_MOTOS,
     };
     this.nueva = this.bitacoraVacia(f.vendedor);

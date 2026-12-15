@@ -142,7 +142,7 @@
         </div>
       </div>
 
-      <!-- Evaluación 4 variables -->
+      <!-- Evaluación 5 variables -->
       <div class="f-sec">
         <div class="f-sec-tit"><mat-icon>grade</mat-icon> Calificación (1 = muy bajo · 5 = excelente)
           <span class="sp"></span><span class="prom-form" *ngIf="promForm !== null">Promedio <b>{{ promForm }}</b> / 5</span></div>
@@ -150,6 +150,9 @@
           <div class="var-l">{{ v.label }}</div>
           <div class="estrellas">
             <button type="button" *ngFor="let n of notas" [class.on]="(form[v.k] || 0) >= n" [ngClass]="claseNota(form[v.k])" (click)="setNota(v.k, n)">{{ n }}</button>
+          </div>
+          <div class="var-ref" *ngIf="v.k === 'financiamiento'">
+            Orienta al cliente sobre entidades, requisitos, cuota inicial y cuotas, y le ofrece la opción que más le conviene.
           </div>
           <div class="var-ref" *ngIf="v.k === 'productividad_embudo'">
             Datos del mes: <b>{{ sel.embudo.kommo }}</b> Kommo · <b>{{ sel.embudo.mp }}</b> Market Place · <b>{{ sel.embudo.interesados }}</b> interesados ·

@@ -5,6 +5,7 @@ import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { lastValueFrom } from 'rxjs';
 import { SheetsService } from '../../services/service-google.service';
 import { AuthService } from '../../services/auth.service';
+import { CargaVentasService, VentaCliente } from '../../services/carga-ventas.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { nombreCorto as nombreCortoCompartido } from '../../shared/asesores';
 import { AsesoresPorTienda, NOMBRE_CORTO_PIURA } from '../../shared/asesores-por-tienda';
@@ -57,11 +58,14 @@ interface AgendaDetalle {
   fechaAgendado: string; fechaProgramada: string;
   estado: EstadoAgenda;
   atencionFecha: string; atencionAsesor: string; atencionResultado: string;
+  venta: '' | 'VENTA' | 'EN OTRO AGEND.';   // la venta se cuenta en 1 solo agendamiento
+  ventaFecha: string; ventaProducto: string; ventaMonto: number | null; ventaVendedor: string; ventaCv: string;
 }
 interface AgendaFilaAsesor {
   asesor: string; corto: string;
   agendados: number; atendidos: number; tarde: number; reagendados: number; noAtendidos: number; programados: number;
   pct: number;           // (atendidos + tarde + reagendados) / (agendados - programados)
+  ventas: number;        // agendamientos que terminaron en venta (≤ 31 días)
 }
 interface AgendaTienda { key: string; nombre: string; filas: AgendaFilaAsesor[]; total: AgendaFilaAsesor; }
 
@@ -77,6 +81,7 @@ export class CierreGestionComponent implements OnInit {
   private cap = inject(CapSedesService);
   private tiendas = new AsesoresPorTienda(this.cap);
   private horariosSvc = inject(HorariosService);
+  private ventasSvc = inject(CargaVentasService);
 
   // Sede donde Horarios (rotación de día libre) está implementado — hoy solo Realzza
   // Chiclayo. Se usa para no listar, en las 3 tablas de esa tienda, a un asesor que la
@@ -639,6 +644,7 @@ export class CierreGestionComponent implements OnInit {
 
   abrirReporte(): void {
     this.reporteVisible = true;
+    this.ventasAgenda = null;   // vuelve a traer las ventas al abrir
     this.generarReporte();
     if (this.reporteVista === 'agenda') this.generarAtencion();
   }
@@ -666,6 +672,14 @@ export class CierreGestionComponent implements OnInit {
   // Una gestión cuenta como seguimiento solo si es de otro día o ≥ 60 min después (para no
   // tomar como "atención" el registro de otro teléfono del mismo cliente en la misma llamada).
   // En meses pasados se traen además las gestiones hasta 31 días después del fin de mes.
+  // VENTA: el cliente (DNI) compró en Realzza, a cualquier vendedor, desde el día en que se
+  // agendó hasta 31 días después. Cada venta cuenta UNA vez: va al último agendamiento del
+  // período anterior a la compra; los demás del mismo cliente quedan "EN OTRO AGEND.".
+  private readonly DIAS_VENTA_AGENDA = 31;
+  private ventasAgenda: { clave: string; corte: string; rows: VentaCliente[] } | null = null;
+  ventasAgendaError = false;
+  ventasAgendaCorte = '';
+  private atencionTurno = 0;
   atencionCargando = false;
   atencion: AgendaTienda[] = [];
   atencionDetalle: AgendaDetalle[] = [];
@@ -681,7 +695,7 @@ export class CierreGestionComponent implements OnInit {
   filtrarAtencion(asesor?: string, estado?: string): void {
     this.atencionFiltro = { asesor, estado };
     const f = this.atencionFiltro;
-    this.atencionDetalleVista = this.atencionDetalle.filter(d => (!f.asesor || d.asesor === f.asesor) && (!f.estado || d.estado === f.estado));
+    this.atencionDetalleVista = this.atencionDetalle.filter(d => (!f.asesor || d.asesor === f.asesor) && (!f.estado || (f.estado === 'VENTA' ? d.venta === 'VENTA' : d.estado === f.estado)));
     this.detalleAtencionVisible = true;
   }
 
@@ -701,6 +715,7 @@ export class CierreGestionComponent implements OnInit {
   async generarAtencion(): Promise<void> {
     const f: Date = this.formCierreGestion?.value?.fechaGestion;
     if (!f) { this.atencion = []; this.atencionDetalle = []; return; }
+    const turno = ++this.atencionTurno;   // si cambian de modo mientras carga, gana la última
     const anio = f.getFullYear(), mes = f.getMonth() + 1, diaSel = f.getDate();
     const hoy = new Date();
     const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
@@ -726,6 +741,23 @@ export class CierreGestionComponent implements OnInit {
       realzza = [...realzza, ...this.atencionExtra!.realzza];
       kommo = [...kommo, ...this.atencionExtra!.kommo];
     }
+
+    // Ventas del mes cargado + 31 días (para saber qué agendamientos terminaron en venta).
+    const isoDia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const claveV = `${anio}-${mes}`;
+    if (this.ventasAgenda?.clave !== claveV) {
+      this.atencionCargando = true;
+      try {
+        const r = await lastValueFrom(this.ventasSvc.obtenerVentasRealzzaCliente(
+          isoDia(new Date(anio, mes - 1, 1)), isoDia(new Date(anio, mes, this.DIAS_VENTA_AGENDA))));
+        this.ventasAgenda = { clave: claveV, corte: r.corte || '', rows: r.rows || [] };
+        this.ventasAgendaError = false;
+      } catch { this.ventasAgenda = null; this.ventasAgendaError = true; }
+      finally { this.atencionCargando = false; }
+    }
+    if (turno !== this.atencionTurno) return;
+    const ventasCli: VentaCliente[] = this.ventasAgenda?.rows || [];
+    this.ventasAgendaCorte = (this.ventasAgenda?.corte || '').split('-').reverse().join('/');
 
     const AGENDAR = 'CONSULTARÁ - AGENDAR PARA RESPUESTA (INTERNO)';
     const dig = (v: any) => (v ?? '').toString().replace(/\D/g, '');
@@ -778,8 +810,11 @@ export class CierreGestionComponent implements OnInit {
       { key: 'REALZZA LIMA', nombre: 'REALZZA LIMA', asesores: this.asesoresDeTienda('REALZZA LIMA') },
     ];
     const detalle: AgendaDetalle[] = [];
+    // Para el cruce con ventas: cada agendamiento con su día, DNI(s) y fila de asesor.
+    const paraVenta: { ts: Date; dia: string; tope: string; dnis: Set<string>; det: AgendaDetalle; fila: AgendaFilaAsesor }[] = [];
+    const sinCeros = (d: string) => d.replace(/^0+/, '');
     const vacia = (asesor: string, corto: string): AgendaFilaAsesor =>
-      ({ asesor, corto, agendados: 0, atendidos: 0, tarde: 0, reagendados: 0, noAtendidos: 0, programados: 0, pct: 0 });
+      ({ asesor, corto, agendados: 0, atendidos: 0, tarde: 0, reagendados: 0, noAtendidos: 0, programados: 0, pct: 0, ventas: 0 });
     const cerrar = (x: AgendaFilaAsesor) => {
       const base = x.agendados - x.programados;
       x.pct = base > 0 ? (x.atendidos + x.tarde + x.reagendados) / base : 0;
@@ -821,7 +856,7 @@ export class CierreGestionComponent implements OnInit {
             else if (estado === 'NO ATENDIDO') fila.noAtendidos++;
             else fila.programados++;
 
-            detalle.push({
+            const det: AgendaDetalle = {
               tienda: d.nombre, asesor: nom, asesorCorto: fila.corto, origen: ag.origen,
               cliente: ag.cliente, dni: ag.dni || 'SIN DNI', celular: ag.cel || 'SIN CELULAR',
               fechaAgendado: `${ddmm(ag.ts)} ${hhmm(ag.ts)}`, fechaProgramada: prog ? ddmm(prog) : '—',
@@ -829,7 +864,15 @@ export class CierreGestionComponent implements OnInit {
               atencionFecha: siguiente ? `${ddmm(siguiente.ts)} ${hhmm(siguiente.ts)}` : '',
               atencionAsesor: siguiente ? nombreCortoCompartido(siguiente.asesor) : '',
               atencionResultado: siguiente ? [siguiente.estado, siguiente.resultado].filter(Boolean).join(' · ') : '',
-            });
+              venta: '', ventaFecha: '', ventaProducto: '', ventaMonto: null, ventaVendedor: '', ventaCv: '',
+            };
+            detalle.push(det);
+            // Sin DNI en el agendamiento → el DNI de otra gestión con el mismo celular.
+            const dnis = new Set((ag.dni ? [ag.dni] : [...cand].map(r => r.dni)).filter(Boolean).map(sinCeros));
+            if (dnis.size) {
+              const tope = new Date(ag.ts.getFullYear(), ag.ts.getMonth(), ag.ts.getDate() + this.DIAS_VENTA_AGENDA);
+              paraVenta.push({ ts: ag.ts, dia: isoDia(ag.ts), tope: isoDia(tope), dnis, det, fila });
+            }
           });
         cerrar(fila);
         return fila;
@@ -843,6 +886,32 @@ export class CierreGestionComponent implements OnInit {
       cerrar(total);
       return { key: d.key, nombre: d.nombre, filas, total };
     });
+
+    // Cruce con ventas: cada venta va al último agendamiento previo a la compra.
+    paraVenta.sort((p, q) => q.ts.getTime() - p.ts.getTime());
+    ventasCli.forEach(v => {
+      const dni = sinCeros(v.dni);
+      const posibles = paraVenta.filter(x => x.dnis.has(dni) && x.dia <= v.fecha && v.fecha <= x.tope);
+      posibles.forEach((x, i) => {
+        const y = x.det;
+        if (i === 0 && y.venta !== 'VENTA') {
+          // Si ya traía los datos de otra venta contada en otro agendamiento, se reemplazan.
+          y.venta = 'VENTA'; x.fila.ventas++;
+          y.ventaFecha = y.ventaProducto = y.ventaVendedor = y.ventaCv = ''; y.ventaMonto = null;
+        } else if (i > 0) {
+          if (y.venta === 'VENTA') return;
+          y.venta = 'EN OTRO AGEND.';
+        }
+        const suma = (a: string, b: string) => !b || a.split(' + ').includes(b) ? a : a ? `${a} + ${b}` : b;
+        y.ventaFecha = suma(y.ventaFecha, v.fecha.split('-').reverse().join('/'));
+        y.ventaProducto = suma(y.ventaProducto, (v.productos || '').trim());
+        y.ventaVendedor = suma(y.ventaVendedor, nombreCortoCompartido((v.vendedor || '').toUpperCase().trim()));
+        y.ventaCv = suma(y.ventaCv, String(v.codigo_cv));
+        y.ventaMonto = (y.ventaMonto || 0) + (v.monto || 0);
+        if (!y.cliente) y.cliente = (v.cliente || '').trim();
+      });
+    });
+    this.atencion.forEach(t => t.total.ventas = t.filas.reduce((s, x) => s + x.ventas, 0));
     this.atencionDetalle = detalle;
     this.atencionFiltro = {};
   }
@@ -857,10 +926,11 @@ export class CierreGestionComponent implements OnInit {
   }
 
   onCellAtencion(e: any): void {
-    if (e.rowType !== 'data' || e.column?.dataField !== 'estado') return;
+    if (e.rowType !== 'data' || !['estado', 'venta'].includes(e.column?.dataField) || !e.value) return;
     const c: Record<string, [string, string]> = {
       'ATENDIDO': ['#c8e6c9', '#1b5e20'], 'ATENDIDO TARDE': ['#ffe0b2', '#e65100'], 'REAGENDADO': ['#fff9c4', '#7a5a00'],
       'NO ATENDIDO': ['#ffcdd2', '#b71c1c'], 'PROGRAMADO': ['#bbdefb', '#0d47a1'],
+      'VENTA': ['#1b5e20', '#ffffff'], 'EN OTRO AGEND.': ['#eceff1', '#455a64'],
     };
     const col = c[e.value];
     if (col) {
@@ -877,12 +947,16 @@ export class CierreGestionComponent implements OnInit {
       'TIENDA': t.nombre, 'ASESOR': x === t.total ? 'TOTAL' : x.asesor, 'AGENDADOS': x.agendados,
       'ATENDIDOS': x.atendidos, 'ATENDIDOS TARDE': x.tarde, 'REAGENDADOS': x.reagendados,
       'NO ATENDIDOS': x.noAtendidos, 'PROGRAMADOS': x.programados, '% CON SEGUIMIENTO': Math.round(x.pct * 100),
+      'TERMINARON EN VENTA': this.ventasAgendaError ? '' : x.ventas,
+      '% EN VENTA': this.ventasAgendaError || !x.agendados ? '' : Math.round(x.ventas / x.agendados * 1000) / 10,
     })));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(resumen), 'Resumen');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(this.atencionDetalle.map(d => ({
       'TIENDA': d.tienda, 'ASESOR': d.asesor, 'ORIGEN': d.origen, 'CLIENTE': d.cliente, 'DNI': d.dni, 'CELULAR': d.celular,
       'AGENDADO': d.fechaAgendado, 'DÍA PROGRAMADO': d.fechaProgramada, 'ESTADO': d.estado,
       'SIGUIENTE GESTIÓN': d.atencionFecha, 'POR': d.atencionAsesor, 'RESULTADO': d.atencionResultado,
+      'TERMINÓ EN VENTA': d.venta, 'FECHA VENTA': d.ventaFecha, 'PRODUCTO': d.ventaProducto,
+      'MONTO': d.ventaMonto ?? '', 'VENDEDOR DE LA VENTA': d.ventaVendedor, 'CV': d.ventaCv,
     }))), 'Detalle');
     XLSX.writeFile(wb, `atencion_agendamientos_${this.reportePeriodo.slice(0, 10).replace(/\//g, '-')}.xlsx`);
   }

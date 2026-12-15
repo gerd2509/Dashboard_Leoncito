@@ -19,6 +19,12 @@ export interface ResultadoCargaVentas {
   procesando?: boolean;   // margen: el backend procesa en segundo plano → hay que consultar /estado
 }
 
+/** Venta Realzza con el DNI del cliente (GET /ventas-realzza/ventas-cliente). */
+export interface VentaCliente {
+  codigo_cv: number | string; fecha: string; dni: string; cliente: string | null; vendedor: string | null;
+  sede: string; productos: string | null; monto: number; es_moto: boolean;
+}
+
 /** Estado de la tabla destino (GET .../estado). */
 export interface EstadoVentas {
   success: boolean;
@@ -393,6 +399,11 @@ export class CargaVentasService {
   obtenerVentasRealzzaEvolutivo(tienda?: string): Observable<{ anio: number; mes: number; ventas: number; nc: number; neto: number }[]> {
     const params = tienda ? new HttpParams().set('tienda', tienda) : undefined;
     return this.http.get<{ anio: number; mes: number; ventas: number; nc: number; neto: number }[]>(`${this.root}/ventas-realzza/evolutivo`, { params });
+  }
+  /** Ventas Realzza válidas con DNI del cliente (fechas aaaa-mm-dd), para cruzar agendamientos. */
+  obtenerVentasRealzzaCliente(desde: string, hasta: string): Observable<{ corte: string | null; rows: VentaCliente[] }> {
+    return this.http.get<{ corte: string | null; rows: VentaCliente[] }>(`${this.root}/ventas-realzza/ventas-cliente`,
+      { params: new HttpParams().set('desde', desde).set('hasta', hasta) });
   }
   /** Operaciones netas de solo MOTOS por mes, agrupadas KOMMO / MARKET PLACE. */
   obtenerVentasRealzzaMotosFuente(rango: { anioDesde: number; mesDesde: number; anioHasta: number; mesHasta: number }, tienda?: string):

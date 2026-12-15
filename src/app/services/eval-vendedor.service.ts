@@ -3,9 +3,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 
-/** Las 4 variables de calificación (escala 1 a 5). */
+/** Las 5 variables de calificación (escala 1 a 5). */
 export const VARIABLES_EVAL = [
   { k: 'conocimiento_producto', label: 'Conocimiento de producto', corto: 'Producto' },
+  { k: 'financiamiento', label: 'Manejo de financiamiento', corto: 'Financiam.' },
   { k: 'tecnica_cierre', label: 'Técnica de ventas y cierre', corto: 'Cierre' },
   { k: 'manejo_objeciones', label: 'Manejo de objeciones', corto: 'Objeciones' },
   { k: 'productividad_embudo', label: 'Productividad diaria y embudo', corto: 'Embudo' },
@@ -19,6 +20,7 @@ export interface EvalVendedor {
   tienda?: string | null;
   vendedor: string;
   conocimiento_producto: number | null;
+  financiamiento: number | null;
   tecnica_cierre: number | null;
   manejo_objeciones: number | null;
   productividad_embudo: number | null;
