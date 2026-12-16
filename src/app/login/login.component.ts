@@ -34,6 +34,15 @@ export class LoginComponent implements OnInit, OnDestroy {
   errorCambio = '';
   private datosSesion: any = null;   // datos del login, se guardan tras cambiar la clave
 
+  // ── Olvidé mi contraseña ──
+  recuperar: '' | 'pedir' | 'enviada' | 'codigo' | 'lista' = '';
+  recUsuario = '';
+  recCodigo = '';
+  recNueva = '';
+  recNueva2 = '';
+  recError = '';
+  recCargando = false;
+
   // Marca mostrada en el panel izquierdo (cambia según el usuario que se escribe).
   // brandConocida = false → aún no se identificó al usuario (se ven ambas marcas,
   // como ahora); true → se detectó una sola marca (Leoncito o Realzza), con su tienda
@@ -136,9 +145,9 @@ export class LoginComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.cargando = false;
-        this.error = err.status === 401
-          ? 'Usuario o contraseña incorrectos.'
-          : 'Error de conexión. Intenta de nuevo.';
+        // Bloqueo por intentos, baja en el CAP, etc.: se muestra el motivo que da el servidor.
+        this.error = err?.error?.message
+          || (err.status === 401 ? 'Usuario o contraseña incorrectos.' : 'Error de conexión. Intenta de nuevo.');
       }
     });
   }
@@ -155,17 +164,66 @@ export class LoginComponent implements OnInit, OnDestroy {
     setTimeout(() => this.auth.guardarSesion(datos), 2000);
   }
 
+  /** Mismas reglas que el servidor (que es quien decide). '' = válida. */
+  private claveInvalida(nueva: string, repetida: string): string {
+    const n = nueva || '';
+    if (n.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
+    if (!/[a-zA-ZñÑ]/.test(n) || !/\d/.test(n)) return 'Combina letras y números.';
+    if (n !== repetida) return 'Las contraseñas no coinciden.';
+    return '';
+  }
+
+  // ── Olvidé mi contraseña ──
+  abrirRecuperar(): void {
+    this.recUsuario = this.usuario.trim();
+    this.recCodigo = this.recNueva = this.recNueva2 = this.recError = '';
+    this.recuperar = 'pedir';
+  }
+  cerrarRecuperar(): void {
+    if (this.recuperar === 'lista') { this.usuario = this.recUsuario.trim(); this.password = ''; this.error = ''; this.onUsuarioChange(this.usuario); }
+    this.recCodigo = this.recNueva = this.recNueva2 = '';
+    this.recuperar = '';
+  }
+  irACodigo(): void { this.recError = ''; this.recuperar = 'codigo'; }
+
+  pedirRecuperacion(): void {
+    if (this.recCargando) return;
+    this.recError = '';
+    if (!this.recUsuario.trim()) { this.recError = 'Escribe tu usuario.'; return; }
+    this.recCargando = true;
+    this.auth.solicitarRecuperacion(this.recUsuario.trim()).subscribe({
+      next: () => { this.recCargando = false; this.recuperar = 'enviada'; },
+      error: (err) => { this.recCargando = false; this.recError = err?.error?.message || 'No se pudo enviar. Intenta de nuevo.'; },
+    });
+  }
+
+  cambiarConCodigo(): void {
+    if (this.recCargando) return;
+    this.recError = '';
+    if (!this.recUsuario.trim()) { this.recError = 'Escribe tu usuario.'; return; }
+    if (!this.recCodigo.trim()) { this.recError = 'Escribe el código que te dieron.'; return; }
+    this.recError = this.claveInvalida(this.recNueva, this.recNueva2);
+    if (this.recError) return;
+    this.recCargando = true;
+    this.auth.cambiarConCodigo(this.recUsuario.trim(), this.recCodigo.trim(), this.recNueva).subscribe({
+      next: () => { this.recCargando = false; this.recuperar = 'lista'; },
+      error: (err) => { this.recCargando = false; this.recError = err?.error?.message || 'No se pudo cambiar la contraseña.'; },
+    });
+  }
+
   /** Confirma la nueva contraseña (primer ingreso) y recién ahí entra. */
   confirmarCambio(): void {
     this.errorCambio = '';
-    if ((this.nuevaPass || '').length < 4) { this.errorCambio = 'La contraseña debe tener al menos 4 caracteres.'; return; }
-    if (this.nuevaPass !== this.nuevaPass2) { this.errorCambio = 'Las contraseñas no coinciden.'; return; }
+    this.errorCambio = this.claveInvalida(this.nuevaPass, this.nuevaPass2);
+    if (this.errorCambio) return;
     if (this.nuevaPass === this.password) { this.errorCambio = 'Elige una contraseña distinta a la actual.'; return; }
     this.cambiandoPass = true;
     this.auth.cambiarPassword(this.usuario.trim(), this.password.trim(), this.nuevaPass).subscribe({
-      next: () => {
+      next: (res: any) => {
         this.cambiandoPass = false;
         this.forzarCambio = false;
+        // El cambio cierra las sesiones anteriores: se entra con el token nuevo.
+        if (res?.token) this.datosSesion.token = res.token;
         this.entrar(this.datosSesion?.nombre || '', this.datosSesion);
       },
       error: (err) => {

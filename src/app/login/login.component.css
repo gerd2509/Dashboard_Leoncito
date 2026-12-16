@@ -857,3 +857,22 @@
   .login-page .brand-divider { display: none; }
   .login-page .form-side { align-items: flex-start; padding-top: 12px; }
 }
+
+/* ═══ OLVIDÉ MI CONTRASEÑA ═══ */
+.olvide-btn {
+  display: block; margin: -6px 0 16px auto; padding: 4px 2px; background: none; border: none;
+  color: #f5a06a; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.olvide-btn:hover:not(:disabled), .olvide-btn:focus-visible { text-decoration: underline; }
+.olvide-btn:disabled { opacity: .5; cursor: default; }
+.login-page.es-realzza .olvide-btn { color: #8fc0ff; }
+.fc-card { position: relative; max-height: 92vh; overflow-y: auto; }
+.fc-cerrar {
+  position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; display: grid; place-items: center;
+  background: none; border: none; border-radius: 50%; color: #64778f; cursor: pointer;
+}
+.fc-cerrar:hover { background: #eef3fa; }
+.fc-link { margin-top: 10px; padding: 6px; background: none; border: none; color: #1A5FAD; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fc-link:hover { text-decoration: underline; }
+.fc-card input.fc-codigo { text-transform: uppercase; letter-spacing: 3px; font-weight: 700; text-align: center; }
+.fc-card input.fc-codigo::placeholder { text-transform: none; letter-spacing: normal; font-weight: 400; }

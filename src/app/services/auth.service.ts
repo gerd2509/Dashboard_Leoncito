@@ -57,6 +57,16 @@ export class AuthService {
     return this.http.post(`${this.baseUrl}/auth/cambiar-password`, { usuario, actual, nueva });
   }
 
+  /** "Olvidé mi contraseña": deja la solicitud para el administrador. */
+  solicitarRecuperacion(usuario: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/auth/recuperar`, { usuario });
+  }
+
+  /** Cambia la contraseña con el código que entregó el administrador. */
+  cambiarConCodigo(usuario: string, codigo: string, nueva: string): Observable<any> {
+    return this.http.post(`${this.baseUrl}/auth/recuperar/cambiar`, { usuario, codigo, nueva });
+  }
+
   /**
    * Consulta la marca/sede de un usuario por su nombre de usuario (sin contraseña),
    * para personalizar el branding del login mientras se escribe.

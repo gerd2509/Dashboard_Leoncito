@@ -25,7 +25,7 @@
   <div class="fc-card">
     <div class="fc-icon"><mat-icon>lock_reset</mat-icon></div>
     <h3>Cambia tu contraseña</h3>
-    <p>Es tu primer ingreso. Por seguridad, define una contraseña nueva (distinta a tu DNI).</p>
+    <p>Es tu primer ingreso. Por seguridad, define una contraseña nueva: mínimo 8 caracteres, con letras y números, sin tu usuario ni tu DNI.</p>
     <input type="password" [(ngModel)]="nuevaPass" placeholder="Nueva contraseña" autocomplete="new-password" />
     <input type="password" [(ngModel)]="nuevaPass2" placeholder="Repite la contraseña" autocomplete="new-password"
            (keyup.enter)="confirmarCambio()" />
@@ -33,6 +33,51 @@
     <button class="fc-btn" (click)="confirmarCambio()" [disabled]="cambiandoPass">
       {{ cambiandoPass ? 'Guardando…' : 'Guardar y entrar' }}
     </button>
+  </div>
+</div>
+
+<!-- ═══ OLVIDÉ MI CONTRASEÑA ═══ -->
+<div *ngIf="recuperar" class="fc-overlay">
+  <div class="fc-card" role="dialog" aria-modal="true" aria-label="Recuperar contraseña">
+    <button type="button" class="fc-cerrar" (click)="cerrarRecuperar()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+
+    <ng-container *ngIf="recuperar === 'pedir'">
+      <div class="fc-icon"><mat-icon>key</mat-icon></div>
+      <h3>¿Olvidaste tu contraseña?</h3>
+      <p>Escribe tu usuario. El administrador confirmará que eres tú y te dará un código para crear una nueva.</p>
+      <input type="text" [(ngModel)]="recUsuario" placeholder="Tu usuario" autocomplete="username" (keyup.enter)="pedirRecuperacion()" />
+      <div class="fc-error" *ngIf="recError"><mat-icon>error_outline</mat-icon> {{ recError }}</div>
+      <button type="button" class="fc-btn" (click)="pedirRecuperacion()" [disabled]="recCargando">{{ recCargando ? 'Enviando…' : 'Pedir código' }}</button>
+      <button type="button" class="fc-link" (click)="irACodigo()">Ya tengo un código</button>
+    </ng-container>
+
+    <ng-container *ngIf="recuperar === 'enviada'">
+      <div class="fc-icon"><mat-icon>task_alt</mat-icon></div>
+      <h3>Solicitud enviada</h3>
+      <p>Si el usuario es correcto, el administrador ya la tiene. Avísale para que te dé el código: dura 30 minutos desde que lo genera.</p>
+      <button type="button" class="fc-btn" (click)="irACodigo()">Ya tengo el código</button>
+      <button type="button" class="fc-link" (click)="cerrarRecuperar()">Volver al inicio</button>
+    </ng-container>
+
+    <ng-container *ngIf="recuperar === 'codigo'">
+      <div class="fc-icon"><mat-icon>lock_reset</mat-icon></div>
+      <h3>Crea tu nueva contraseña</h3>
+      <p>Mínimo 8 caracteres, con letras y números, sin tu usuario ni tu DNI.</p>
+      <input type="text" [(ngModel)]="recUsuario" placeholder="Tu usuario" autocomplete="username" />
+      <input type="text" class="fc-codigo" [(ngModel)]="recCodigo" placeholder="Código" maxlength="12" autocomplete="one-time-code" spellcheck="false" />
+      <input type="password" [(ngModel)]="recNueva" placeholder="Nueva contraseña" autocomplete="new-password" />
+      <input type="password" [(ngModel)]="recNueva2" placeholder="Repite la contraseña" autocomplete="new-password" (keyup.enter)="cambiarConCodigo()" />
+      <div class="fc-error" *ngIf="recError"><mat-icon>error_outline</mat-icon> {{ recError }}</div>
+      <button type="button" class="fc-btn" (click)="cambiarConCodigo()" [disabled]="recCargando">{{ recCargando ? 'Guardando…' : 'Cambiar contraseña' }}</button>
+      <button type="button" class="fc-link" (click)="recError=''; recuperar='pedir'">No tengo código</button>
+    </ng-container>
+
+    <ng-container *ngIf="recuperar === 'lista'">
+      <div class="fc-icon"><mat-icon>check_circle</mat-icon></div>
+      <h3>Contraseña cambiada</h3>
+      <p>Ya puedes ingresar con tu nueva contraseña.</p>
+      <button type="button" class="fc-btn" (click)="cerrarRecuperar()">Ingresar</button>
+    </ng-container>
   </div>
 </div>
 
@@ -129,6 +174,8 @@
             </button>
           </div>
         </div>
+
+        <button type="button" class="olvide-btn" (click)="abrirRecuperar()" [disabled]="cargando">¿Olvidaste tu contraseña?</button>
 
         <div class="error-box" *ngIf="error">
           <mat-icon>warning_amber</mat-icon>

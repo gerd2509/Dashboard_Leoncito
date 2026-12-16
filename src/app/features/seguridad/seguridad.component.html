@@ -4,8 +4,12 @@
   <!-- ── Sub-menú lateral ── -->
   <aside class="seg-side">
     <div class="seg-side-brand"><span class="seg-chip"><mat-icon>shield</mat-icon></span> Seguridad</div>
-    <button class="seg-side-item activo">
+    <button class="seg-side-item" [class.activo]="vista === 'usuarios'" (click)="vista = 'usuarios'">
       <mat-icon>group</mat-icon> Usuarios
+    </button>
+    <button class="seg-side-item" [class.activo]="vista === 'claves'" (click)="verClaves()">
+      <mat-icon>lock_reset</mat-icon> Contraseñas
+      <span class="clv-num" *ngIf="pendientesClave.length" title="Solicitudes pendientes">{{ pendientesClave.length }}</span>
     </button>
     <div class="seg-side-nota"><mat-icon>info</mat-icon> Los permisos se asignan por usuario con el botón <mat-icon>key</mat-icon> en la tabla.</div>
   </aside>
@@ -14,7 +18,7 @@
   <section class="seg-main">
 
     <div class="seg-breadcrumb">
-      Seguridad <mat-icon>chevron_right</mat-icon> <b>Usuarios</b>
+      Seguridad <mat-icon>chevron_right</mat-icon> <b>{{ vista === 'claves' ? 'Contraseñas' : 'Usuarios' }}</b>
     </div>
 
     <!-- ═══════════ USUARIOS ═══════════ -->
@@ -74,7 +78,73 @@
       <app-loading-overlay [inline]="true" [visible]="cargandoU" mensaje="Cargando usuarios…" icon="shield"></app-loading-overlay>
     </div>
 
+    <!-- ═══════════ CONTRASEÑAS ═══════════ -->
+    <div *ngIf="vista === 'claves'" class="seg-card">
+      <div class="seg-card-tools">
+        <div class="sct-left">
+          <span class="seg-chip sm"><mat-icon>lock_reset</mat-icon></span>
+          <span>Solicitudes y cambios de contraseña</span>
+          <span class="sct-count" *ngIf="!cargandoC">{{ pendientesClave.length }} pendiente(s)</span>
+        </div>
+        <div class="sct-actions">
+          <button class="tool-btn" (click)="cargarClaves()" title="Recargar"><mat-icon>refresh</mat-icon></button>
+        </div>
+      </div>
+
+      <div class="clv-aviso">
+        <mat-icon>verified_user</mat-icon>
+        <span>Antes de generar un código, confirma con la persona que fue ella quien lo pidió, por llamada o al número que ya conoces.</span>
+      </div>
+      <div class="alerta-error" *ngIf="errorC"><mat-icon>error_outline</mat-icon> {{ errorC }}</div>
+
+      <dx-data-grid *ngIf="!cargandoC && !errorC" [dataSource]="movClaves" class="usr-grid" noDataText="Aún no hay solicitudes ni cambios."
+        [showBorders]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true" [hoverStateEnabled]="true" [wordWrapEnabled]="true">
+        <dxo-search-panel [visible]="true" [width]="240" placeholder="Buscar…"></dxo-search-panel>
+        <dxo-header-filter [visible]="true"></dxo-header-filter>
+        <dxo-paging [pageSize]="20"></dxo-paging>
+        <dxo-pager [visible]="true" [showInfo]="true" [showNavigationButtons]="true"></dxo-pager>
+
+        <dxi-column dataField="solicitado_en" caption="Fecha" dataType="datetime" format="dd/MM/yyyy HH:mm" [width]="135"></dxi-column>
+        <dxi-column dataField="usuario" caption="Usuario" [minWidth]="100"></dxi-column>
+        <dxi-column dataField="nombre" caption="Nombre" [minWidth]="160"></dxi-column>
+        <dxi-column dataField="tipo" caption="Qué pasó" [minWidth]="160" [calculateCellValue]="tipoClaveCell"></dxi-column>
+        <dxi-column dataField="estado" caption="Estado" alignment="center" [minWidth]="130" [calculateCellValue]="estadoClaveCell" cellTemplate="estClvTpl"></dxi-column>
+        <dxi-column dataField="atendido_por" caption="Atendido por" [minWidth]="110"></dxi-column>
+        <dxi-column dataField="completado_en" caption="Cambiada el" dataType="datetime" format="dd/MM/yyyy HH:mm" [width]="135"></dxi-column>
+        <dxi-column dataField="ip" caption="IP" [minWidth]="110"></dxi-column>
+        <dxi-column caption="Acciones" alignment="center" [width]="215" [allowSorting]="false" [allowFiltering]="false" [allowSearch]="false" cellTemplate="accClvTpl"></dxi-column>
+
+        <div *dxTemplate="let d of 'estClvTpl'">
+          <span class="clv-est" [ngClass]="'e-' + d.data.estado">{{ d.value }}</span>
+        </div>
+        <div *dxTemplate="let d of 'accClvTpl'" class="clv-acc">
+          <ng-container *ngIf="puedeAtender(d.data)">
+            <button class="clv-btn" (click)="generarCodigo(d.data)" [disabled]="atendiendoId !== null">
+              {{ d.data.estado === 'PENDIENTE' ? 'Generar código' : 'Nuevo código' }}
+            </button>
+            <button class="clv-btn sec" (click)="rechazarClave(d.data)" [disabled]="atendiendoId !== null">Rechazar</button>
+          </ng-container>
+        </div>
+      </dx-data-grid>
+      <app-loading-overlay [inline]="true" [visible]="cargandoC" mensaje="Cargando solicitudes…" icon="shield"></app-loading-overlay>
+    </div>
+
   </section>
+</div>
+
+<!-- ═══════════ MODAL: CÓDIGO DE RECUPERACIÓN (se muestra una sola vez) ═══════════ -->
+<div class="modal-overlay" *ngIf="codigoGenerado as c">
+  <div class="modal-box del-box">
+    <div class="modal-head">CÓDIGO DE RECUPERACIÓN</div>
+    <div class="modal-body clv-modal">
+      <p>Para <b>{{ c.nombre || c.usuario }}</b> (usuario {{ c.usuario }})</p>
+      <div class="clv-codigo">{{ c.codigo }}</div>
+      <button class="clv-btn" (click)="copiarCodigo()">{{ copiado ? 'Copiado' : 'Copiar código' }}</button>
+      <p class="clv-nota">Vence en {{ c.minutos }} minutos y sirve una sola vez. No se volverá a mostrar: envíalo ahora a un número que ya conozcas.
+        La persona lo usa en el login: <b>¿Olvidaste tu contraseña? → Ya tengo un código</b>.</p>
+    </div>
+    <div class="modal-actions"><button class="btn-salvar" (click)="cerrarCodigo()">Listo</button></div>
+  </div>
 </div>
 
 <!-- ═══════════ MODAL: USUARIO ═══════════ -->

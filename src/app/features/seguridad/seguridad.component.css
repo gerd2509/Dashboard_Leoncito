@@ -799,3 +799,22 @@ td.col-modulo {
 .btn-eliminar { background: linear-gradient(135deg, #E53935, #C62828); color: #fff; border: none; border-radius: 8px; padding: 0 18px; height: 38px; cursor: pointer; font-weight: 800; transition: transform .15s, box-shadow .2s; box-shadow: 0 4px 12px rgba(229,57,53,.3); }
 .btn-eliminar:hover { transform: translateY(-1px); box-shadow: 0 7px 18px rgba(229,57,53,.4); }
 .btn-eliminar:disabled { opacity: .6; cursor: default; transform: none; }
+
+/* ═══ CONTRASEÑAS ═══ */
+.clv-num { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #C62828; color: #fff; font-size: 11px; font-weight: 800; text-align: center; }
+.clv-aviso { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: #eef5fc; color: #1E3A5F; font-size: 13px; }
+.clv-aviso mat-icon { flex: none; color: #1A5FAD; }
+.clv-est { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #eceff1; color: #455a64; }
+.clv-est.e-PENDIENTE { background: #fff3e0; color: #a84300; }
+.clv-est.e-CODIGO_ENVIADO { background: #e3f0fd; color: #17539a; }
+.clv-est.e-COMPLETADO { background: #eafaf0; color: #256b2a; }
+.clv-est.e-RECHAZADO { background: #fdecea; color: #b71c1c; }
+.clv-acc { display: flex; gap: 6px; justify-content: center; }
+.clv-btn { padding: 6px 11px; border: 1px solid #1A5FAD; border-radius: 8px; background: #1A5FAD; color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.clv-btn:hover:not(:disabled) { background: #17539a; }
+.clv-btn.sec { background: #fff; color: #b71c1c; border-color: #e0b4b4; }
+.clv-btn.sec:hover:not(:disabled) { background: #fdecea; }
+.clv-btn:disabled { opacity: .55; cursor: default; }
+.clv-modal { text-align: center; }
+.clv-codigo { margin: 12px 0; padding: 14px; border-radius: 12px; background: #f3f7fc; border: 1px dashed #9fc4e6; color: #1E3A5F; font: 800 28px/1.2 Consolas, monospace; letter-spacing: 5px; user-select: all; }
+.clv-nota { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; color: #546e7a; }

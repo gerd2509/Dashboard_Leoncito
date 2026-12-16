@@ -37,6 +37,24 @@ export interface UsuarioPayload {
   debe_cambiar_password?: boolean;
 }
 
+/** Solicitud de recuperación o cambio de contraseña (tabla usuarios_contrasenas). */
+export interface MovimientoClave {
+  id: number;
+  tipo: 'RECUPERACION' | 'CAMBIO_PROPIO' | 'CAMBIO_ADMIN';
+  estado: 'PENDIENTE' | 'CODIGO_ENVIADO' | 'COMPLETADO' | 'RECHAZADO' | 'VENCIDO';
+  usuario: string;
+  nombre: string | null;
+  rol: string | null;
+  sede: string | null;
+  solicitado_en: string;
+  ip: string | null;
+  navegador: string | null;
+  atendido_por: string | null;
+  atendido_en: string | null;
+  codigo_expira: string | null;
+  completado_en: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class UsuariosService {
   private http = inject(HttpClient);
@@ -77,6 +95,18 @@ export class UsuariosService {
   /** Guarda los permisos (módulos) de un usuario. `null` = usa el default por rol-perfil. */
   guardarModulos(id: number, modulos: string[] | null): Observable<any> {
     return this.http.patch(`${this.base}/${id}/modulos`, { modulos });
+  }
+
+  /** Solicitudes de "olvidé mi contraseña" + historial de cambios (solo admin). */
+  movimientosClave(): Observable<MovimientoClave[]> {
+    return this.http.get<MovimientoClave[]>(`${this.base}/recuperaciones`);
+  }
+  /** Genera el código de un solo uso. El servidor lo devuelve UNA vez (guarda solo el hash). */
+  generarCodigo(id: number): Observable<{ success: boolean; codigo: string; minutos: number; usuario: string; nombre: string }> {
+    return this.http.post<any>(`${this.base}/recuperaciones/${id}/codigo`, {});
+  }
+  rechazarRecuperacion(id: number): Observable<any> {
+    return this.http.post(`${this.base}/recuperaciones/${id}/rechazar`, {});
   }
 
   /** El propio usuario cambia su contraseña (valida la actual). Forzado en 1er login o autoservicio. */

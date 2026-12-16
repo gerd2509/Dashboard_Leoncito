@@ -8,7 +8,7 @@ import {
   COMBINACIONES, ALL_MODULES, PERFILES, Perfil, CALL_MODULES, REALZZA_MODULES,
 } from '../../services/permissions.service';
 import { SedeConfigService } from '../../services/sede-config.service';
-import { UsuariosService, UsuarioDB } from '../../services/usuarios.service';
+import { UsuariosService, UsuarioDB, MovimientoClave } from '../../services/usuarios.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { nombresCall } from '../../shared/asesores';
@@ -56,7 +56,66 @@ export class SeguridadComponent implements OnInit {
   sedesPorPerfil: { perfil: Perfil; sedes: string[] }[] = [];
 
   // ── Pestañas ──
-  vista: 'usuarios' | 'permisos' = 'usuarios';
+  vista: 'usuarios' | 'permisos' | 'claves' = 'usuarios';
+
+  // ── Contraseñas: solicitudes de "olvidé mi contraseña" + historial ──
+  movClaves: MovimientoClave[] = [];
+  pendientesClave: MovimientoClave[] = [];
+  cargandoC = false;
+  errorC = '';
+  atendiendoId: number | null = null;
+  codigoGenerado: { codigo: string; minutos: number; usuario: string; nombre: string } | null = null;
+  copiado = false;
+  private readonly tiposClave: Record<string, string> = {
+    RECUPERACION: 'Olvidó su contraseña', CAMBIO_PROPIO: 'La cambió el usuario', CAMBIO_ADMIN: 'La cambió un administrador',
+  };
+  private readonly estadosClave: Record<string, string> = {
+    PENDIENTE: 'Pendiente', CODIGO_ENVIADO: 'Código generado', COMPLETADO: 'Cambiada', RECHAZADO: 'Rechazada', VENCIDO: 'Código vencido',
+  };
+  tipoClaveCell   = (r: MovimientoClave) => this.tiposClave[r?.tipo] ?? r?.tipo;
+  estadoClaveCell = (r: MovimientoClave) => this.estadosClave[r?.estado] ?? r?.estado;
+
+  verClaves(): void { this.vista = 'claves'; this.cargarClaves(); }
+
+  cargarClaves(): void {
+    this.cargandoC = true;
+    this.errorC = '';
+    this.usuariosSvc.movimientosClave().subscribe({
+      next: (rs) => {
+        this.movClaves = rs;
+        this.pendientesClave = rs.filter(r => r.tipo === 'RECUPERACION' && r.estado === 'PENDIENTE');
+        this.cargandoC = false;
+      },
+      error: (err) => { this.cargandoC = false; this.errorC = err?.error?.message ?? 'No se pudieron cargar las solicitudes.'; },
+    });
+  }
+  /** Se puede generar (o volver a generar) el código mientras no esté cambiada ni rechazada. */
+  puedeAtender(r: MovimientoClave): boolean {
+    return r.tipo === 'RECUPERACION' && ['PENDIENTE', 'CODIGO_ENVIADO', 'VENCIDO'].includes(r.estado);
+  }
+  generarCodigo(r: MovimientoClave): void {
+    if (this.atendiendoId !== null) return;
+    this.atendiendoId = r.id;
+    this.usuariosSvc.generarCodigo(r.id).subscribe({
+      next: (c) => { this.atendiendoId = null; this.copiado = false; this.codigoGenerado = c; this.cargarClaves(); },
+      error: (err) => { this.atendiendoId = null; this.toast(err?.error?.message ?? 'No se pudo generar el código.', 'error'); this.cargarClaves(); },
+    });
+  }
+  rechazarClave(r: MovimientoClave): void {
+    if (this.atendiendoId !== null) return;
+    this.atendiendoId = r.id;
+    this.usuariosSvc.rechazarRecuperacion(r.id).subscribe({
+      next: () => { this.atendiendoId = null; this.toast(`Solicitud de ${r.nombre || r.usuario} rechazada.`); this.cargarClaves(); },
+      error: (err) => { this.atendiendoId = null; this.toast(err?.error?.message ?? 'No se pudo rechazar.', 'error'); this.cargarClaves(); },
+    });
+  }
+  copiarCodigo(): void {
+    if (!this.codigoGenerado) return;
+    navigator.clipboard.writeText(this.codigoGenerado.codigo)
+      .then(() => { this.copiado = true; })
+      .catch(() => this.toast('No se pudo copiar. Escríbelo a mano.', 'error'));
+  }
+  cerrarCodigo(): void { this.codigoGenerado = null; }
 
   // ── Usuarios ──
   usuarios: UsuarioDB[] = [];
@@ -202,6 +261,7 @@ export class SeguridadComponent implements OnInit {
       ...this.sedeCfg.getSedesParaCombo().map(s => ({ value: s.key, label: s.nombre })),
     ];
     this.cargarUsuarios();
+    this.cargarClaves();   // para el contador de solicitudes pendientes
   }
 
   // ── Usuarios: carga y CRUD ──
