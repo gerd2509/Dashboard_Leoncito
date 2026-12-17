@@ -6,6 +6,12 @@
 <div class="vd-shell">
 <!-- ===== ZONA FIJA: filtros + KPIs (no scrollea) ===== -->
 <div class="vd-fixed">
+<div *ngIf="fallosCarga.length && !cargandoBD" role="alert"
+    style="display:flex;align-items:center;gap:10px;margin:6px 0;padding:8px 12px;border-radius:8px;background:#ffebee;color:#b71c1c;font-size:13px;">
+    <mat-icon>error_outline</mat-icon>
+    <span>No se pudo cargar: <b>{{ fallosCarga.join(', ') }}</b>. Lo que ves puede estar incompleto (no es un S/ 0 real).</span>
+    <button mat-stroked-button type="button" (click)="cargarDesdeBD()" style="margin-left:auto">Reintentar</button>
+</div>
 <!-- ===== FILTROS ===== -->
 <form class="form mt-2" [formGroup]="formVentas">
     <dx-date-box formControlName="fechaInicio" type="date" [openOnFieldClick]="true" label="Fecha Inicio"

@@ -104,6 +104,8 @@ export class VentasCampoComponent implements OnInit {
   }
   importando = false;   // overlay animado mientras se procesa el Excel
   cargandoBD = false;   // overlay mientras se trae la data de ventas_realzza (BD)
+  /** Partes que no se pudieron traer en la última carga (se avisa en vez de mostrar S/ 0). */
+  fallosCarga: string[] = [];
 
   formVentas: UntypedFormGroup;
   motosFuenteForm!: UntypedFormGroup;
@@ -381,13 +383,16 @@ export class VentasCampoComponent implements OnInit {
     const yrs = Array.from(anios);
 
     this.cargandoBD = true;
+    this.fallosCarga = [];
+    // Si una parte falla se sigue mostrando el resto, pero se AVISA (antes quedaba en S/ 0 sin explicación).
+    const avisar = (parte: string) => catchError(() => { if (!this.fallosCarga.includes(parte)) this.fallosCarga.push(parte); return of([] as any[]); });
     // Reconstruye los 2 movimientos (venta en su mes CV + NC en su mes de AF), respetando
     // el TipoBase de ventas_realzza (Realzza tal cual; CALL solo si se puso a mano).
-    const ventasReq = yrs.map(a => this.ventasSvc.obtenerVentasRealzzaModulo(a).pipe(catchError(() => of([] as any[]))));
-    const margenReq = yrs.map(a => this.ventasSvc.obtenerMargen(a, { realzza: true }).pipe(catchError(() => of([] as any[]))));
-    const evoReq = this.ventasSvc.obtenerVentasRealzzaEvolutivo(this.tiendaVentas).pipe(catchError(() => of([] as any[])));
+    const ventasReq = yrs.map(a => this.ventasSvc.obtenerVentasRealzzaModulo(a).pipe(avisar('ventas')));
+    const margenReq = yrs.map(a => this.ventasSvc.obtenerMargen(a, { realzza: true }).pipe(avisar('margen')));
+    const evoReq = this.ventasSvc.obtenerVentasRealzzaEvolutivo(this.tiendaVentas).pipe(avisar('evolutivo'));
     // Metas por tipo de base (BD, editables en el maestro) → para la columna Meta/%avance.
-    const metasReq = yrs.map(a => this.ventasSvc.getMetaTipoBaseAnio(a).pipe(catchError(() => of([] as any[]))));
+    const metasReq = yrs.map(a => this.ventasSvc.getMetaTipoBaseAnio(a).pipe(avisar('metas')));
     forkJoin({ ventas: forkJoin(ventasReq), margen: forkJoin(margenReq), evo: evoReq, metas: forkJoin(metasReq) }).subscribe({
       next: ({ ventas, margen, evo, metas }) => {
         this.procesarBD(([] as any[]).concat(...ventas), ([] as any[]).concat(...margen));
@@ -397,7 +402,7 @@ export class VentasCampoComponent implements OnInit {
         this.cargandoBD = false;
         this.actualizarFiltros();
       },
-      error: () => { this.cargandoBD = false; this.actualizarFiltros(); },
+      error: () => { this.cargandoBD = false; this.fallosCarga = ['ventas']; this.actualizarFiltros(); },
     });
   }
 

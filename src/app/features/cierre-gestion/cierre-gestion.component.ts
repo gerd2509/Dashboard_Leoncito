@@ -208,6 +208,7 @@ export class CierreGestionComponent implements OnInit {
   intervaloCincoMin: any = null;
   /** Momento de la última carga COMPLETA del mes (las demás actualizaciones traen solo hoy). */
   private ultimaCargaCompleta = 0;
+  private mesCargado = '';   // 'aaaa-m' del mes que está en memoria (para no re-bajarlo al cambiar de día)
   /** Momento de la última actualización (completa o de hoy). */
   private ultimaActualizacion = 0;
   private readonly onVisibilidad = () => this.alCambiarVisibilidad();
@@ -379,6 +380,11 @@ export class CierreGestionComponent implements OnInit {
 
   // Rango = mes de la fecha de gestión seleccionada (los cálculos filtran por
   // marca_temporal del día/mes) → se traen solo las gestiones de ese mes, no todo.
+  private claveMes(): string {
+    const f: Date = this.formCierreGestion?.value?.fechaGestion || new Date();
+    return `${f.getFullYear()}-${f.getMonth() + 1}`;
+  }
+
   private rangoMes(): { desde: Date; hasta: Date } {
     const f: Date = this.formCierreGestion?.value?.fechaGestion || new Date();
     return { desde: new Date(f.getFullYear(), f.getMonth(), 1), hasta: new Date(f.getFullYear(), f.getMonth() + 1, 0) };
@@ -418,6 +424,7 @@ export class CierreGestionComponent implements OnInit {
       this.dataKOMMO = dataKOMMO;
 
       this.calcularIndicadoresCompletos();
+      this.mesCargado = this.claveMes();
       this.ultimaCargaCompleta = this.ultimaActualizacion = Date.now();
 
     } catch (error) {
@@ -476,8 +483,19 @@ export class CierreGestionComponent implements OnInit {
    *    ya cargado. El mes completo pesa varios MB y se descargaba cada 5 min → era casi
    *    todo el ancho de banda de api-unificada en Render.
    */
-  async actualizar(opciones: { soloHoy?: boolean } = {}) {
+  async actualizar(opciones: { soloHoy?: boolean; completo?: boolean } = {}) {
     if (opciones.soloHoy) return this.actualizarSoloHoy();
+    // Mismo mes ya cargado hace menos de 1 h (p. ej. solo cambió el día): no se vuelve a
+    // bajar el mes entero (call + realzza + kommo). Mes actual → solo lo de hoy; mes pasado
+    // → solo se recalcula. La carga completa horaria sigue recogiendo correcciones.
+    if (!opciones.completo && this.mesCargado === this.claveMes() && Date.now() - this.ultimaCargaCompleta < 60 * 60 * 1000) {
+      this.isLoading = true;
+      try {
+        if (this.viendoMesActual()) await this.actualizarSoloHoy();
+        else this.calcularIndicadoresCompletos();
+      } finally { this.isLoading = false; }
+      return;
+    }
     this.isLoading = true;
     try {
       await this.tiendas.cargar();
@@ -497,6 +515,7 @@ export class CierreGestionComponent implements OnInit {
       this.dataKOMMO = dataKOMMO;
       this.calcularIndicadoresCompletos();
       this.ultimaCargaCompleta = this.ultimaActualizacion = Date.now();
+      this.mesCargado = this.claveMes();
     } catch (error) {
       console.error('Error al actualizar datos:', error);
     } finally {
@@ -539,7 +558,7 @@ export class CierreGestionComponent implements OnInit {
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     if (!this.viendoMesActual()) return;
     const unaHora = 60 * 60 * 1000;
-    if (Date.now() - this.ultimaCargaCompleta >= unaHora) await this.actualizar();
+    if (Date.now() - this.ultimaCargaCompleta >= unaHora) await this.actualizar({ completo: true });
     else await this.actualizar({ soloHoy: true });
   }
 
