@@ -86,8 +86,9 @@ export class CargaVentasService {
    * Trae las ventas (tabla ventas) filtradas por año y, opcionalmente, mes y sede.
    * Usado por ventas-sedes y pizarra-metas.
    */
-  obtenerVentas(anio: number, opts?: { mes?: number; sede?: string; sedekeys?: string[] }): Observable<any[]> {
+  obtenerVentas(anio: number, opts?: { mes?: number; sede?: string; sedekeys?: string[]; lite?: boolean }): Observable<any[]> {
     let params = new HttpParams().set('anio', anio);
+    if (opts?.lite) params = params.set('campos', 'lite');   // solo columnas de Ventas Sedes
     if (opts?.mes) params = params.set('mes', opts.mes);
     if (opts?.sede) params = params.set('sede', opts.sede);
     if (opts?.sedekeys?.length) params = params.set('sedekeys', opts.sedekeys.join(','));
@@ -99,8 +100,9 @@ export class CargaVentasService {
    * por año y, opcionalmente, mes y sede. Usado por ventas-sedes (Ventas por Línea
    * Real) y pizarra-metas (KPI Margen %).
    */
-  obtenerMargen(anio: number, opts?: { mes?: number; sede?: string; sedekeys?: string[]; realzza?: boolean }): Observable<any[]> {
+  obtenerMargen(anio: number, opts?: { mes?: number; sede?: string; sedekeys?: string[]; realzza?: boolean; lite?: boolean }): Observable<any[]> {
     let params = new HttpParams().set('anio', anio);
+    if (opts?.lite) params = params.set('lite', 1);
     if (opts?.mes) params = params.set('mes', opts.mes);
     if (opts?.sede) params = params.set('sede', opts.sede);
     if (opts?.realzza) params = params.set('realzza', 1);   // solo filas/columnas de Realzza (mucho más liviano)

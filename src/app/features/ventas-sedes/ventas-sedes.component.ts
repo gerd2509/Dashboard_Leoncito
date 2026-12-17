@@ -252,8 +252,8 @@ export class VentasSedesComponent implements OnInit {
     this.cargando = true;
     this.errorCarga = '';
     forkJoin({
-      ventas: this.ventasSvc.obtenerVentas(y, { sedekeys: sk }),
-      margen: this.ventasSvc.obtenerMargen(y, { sedekeys: sk }),
+      ventas: this.ventasSvc.obtenerVentas(y, { sedekeys: sk, lite: true }),   // solo columnas usadas
+      margen: this.ventasSvc.obtenerMargen(y, { sedekeys: sk, lite: true }),
       evo: this.ventasSvc.obtenerEvolutivoSedes(),
     }).subscribe({
       next: ({ ventas, margen, evo }) => {
