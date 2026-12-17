@@ -95,6 +95,10 @@ export class CierreDiarioService {
   }
 
   /** Guarda en el servidor los checks del cronograma (los ve el administrador en Pulso). */
+  /** Marcas propias del día guardadas en el servidor (para verlas en cualquier equipo). */
+  leerMarcasCronograma(fecha: string): Observable<{ corte: string; item: number; hecho: boolean }[]> {
+    return this.http.get<{ corte: string; item: number; hecho: boolean }[]>(`${environment.gestionBase}/cronograma/marcas`, { params: new HttpParams().set('fecha', fecha) });
+  }
   marcasCronograma(fecha: string, marcas: { corte: string; item: number; hecho: boolean }[]): Observable<{ success: boolean }> {
     return this.http.post<{ success: boolean }>(`${environment.gestionBase}/cronograma/marcas`, { fecha, marcas });
   }

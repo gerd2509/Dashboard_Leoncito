@@ -249,7 +249,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
     if (!this.aplica) return;
     this.push.refrescar();
     this.push.estado().then(e => this.estadoPush = e).catch(() => {});
-    this.sincronizarMarcas();
+    this.traerMarcas();
     // Al entrar en el día: cronograma completo (una vez por día)
     setTimeout(() => { if (!this.estadoDia.visto) this.panel = true; this.revisar(); }, 3000);
     this.zone.runOutsideAngular(() => {
@@ -265,7 +265,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
   private abrirAviso(id: string | null): void {
     if (!this.auth.getUsuario()) return;
     if (id === 'h20') { this.irACierre(); return; }
-    this.cargarEstado(); this.ahora = new Date();
+    this.cargarEstado(); this.traerMarcas(); this.ahora = new Date();
     if (!this.aplica) this.forzado = true;
     const c = id ? this.cortes.find(x => x.id === id) : null;
     this.panel = false; this.aviso = null;
@@ -287,7 +287,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
   }
 
   @HostListener('document:visibilitychange')
-  alVolver(): void { if (document.visibilityState === 'visible' && this.aplica) this.revisar(); }
+  alVolver(): void { if (document.visibilityState === 'visible' && this.aplica) { this.traerMarcas(); this.revisar(); } }
 
   // ───────── estado por día (localStorage) ─────────
   private get clave(): string {
@@ -309,7 +309,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
   private revisar(): void {
     const antes = this.clave;
     this.ahora = new Date();
-    if (this.clave !== antes) this.cargarEstado();     // cambió el día
+    if (this.clave !== antes) { this.cargarEstado(); this.traerMarcas(); }    // cambió el día
     if (this.aviso || this.panel) return;
     const m = this.minAhora;
     // El corte vigente = el último cuya hora ya pasó (y no han pasado más de 60 min).
@@ -376,6 +376,31 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
     if (!this.aplica || !marcas.length) return;
     this.srv.marcasCronograma(this.fechaHoy, marcas).subscribe({ error: () => { /* queda en el navegador; se reintenta al volver a entrar */ } });
   }
+  /** Trae del servidor lo marcado hoy (en cualquier equipo/celular) y lo junta con lo de este
+   *  navegador: el servidor manda; lo marcado aquí que aún no subió se conserva y se sube. */
+  private traerMarcas(): void {
+    if (!this.aplica) return;
+    const clave = this.clave;
+    this.srv.leerMarcasCronograma(this.fechaHoy).subscribe({
+      next: rows => {
+        if (this.clave !== clave) return;   // cambió el día mientras llegaba
+        const enServidor = new Set((rows || []).map(r => `${r.corte}|${r.item}`));
+        const hechos: Record<string, number[]> = {};
+        const agregar = (c: string, i: number) => { const l = (hechos[c] ||= []); if (!l.includes(i)) l.push(i); };
+        (rows || []).forEach(r => { if (r.hecho) agregar(r.corte, Number(r.item)); });
+        const pendientes: { corte: string; item: number; hecho: boolean }[] = [];
+        Object.entries(this.estadoDia.hechos || {}).forEach(([c, items]) => (items || []).forEach(i => {
+          if (!enServidor.has(`${c}|${i}`)) { agregar(c, i); pendientes.push({ corte: c, item: i, hecho: true }); }
+        }));
+        this.estadoDia.hechos = hechos;
+        this.guardar();
+        this.subirMarcas(pendientes);
+        if (this.aviso && !this.forzado && this.completo(this.aviso)) this.aviso = null;   // ya lo marcó en otro equipo
+      },
+      error: () => this.sincronizarMarcas(),
+    });
+  }
+
   /** Al entrar: sube lo que ya estaba marcado hoy en este navegador (por si se marcó sin conexión). */
   private sincronizarMarcas(): void {
     const marcas = Object.entries(this.estadoDia.hechos || {})
@@ -384,7 +409,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
   }
 
   // ───────── acciones ─────────
-  abrirPanel(): void { this.cargarEstado(); this.ahora = new Date(); this.panel = true; }
+  abrirPanel(): void { this.cargarEstado(); this.traerMarcas(); this.ahora = new Date(); this.panel = true; }
   cerrarPanel(): void {
     this.panel = false;
     if (this.aplica && !this.estadoDia.visto) { this.estadoDia.visto = true; this.guardar(); }
