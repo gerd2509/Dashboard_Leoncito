@@ -384,7 +384,7 @@ export class VentasCampoComponent implements OnInit {
     // Reconstruye los 2 movimientos (venta en su mes CV + NC en su mes de AF), respetando
     // el TipoBase de ventas_realzza (Realzza tal cual; CALL solo si se puso a mano).
     const ventasReq = yrs.map(a => this.ventasSvc.obtenerVentasRealzzaModulo(a).pipe(catchError(() => of([] as any[]))));
-    const margenReq = yrs.map(a => this.ventasSvc.obtenerMargen(a).pipe(catchError(() => of([] as any[]))));
+    const margenReq = yrs.map(a => this.ventasSvc.obtenerMargen(a, { realzza: true }).pipe(catchError(() => of([] as any[]))));
     const evoReq = this.ventasSvc.obtenerVentasRealzzaEvolutivo(this.tiendaVentas).pipe(catchError(() => of([] as any[])));
     // Metas por tipo de base (BD, editables en el maestro) → para la columna Meta/%avance.
     const metasReq = yrs.map(a => this.ventasSvc.getMetaTipoBaseAnio(a).pipe(catchError(() => of([] as any[]))));
