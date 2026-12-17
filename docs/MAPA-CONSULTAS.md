@@ -61,7 +61,7 @@
 | DELETE | `/sheets/cap/:id` | control-supervisor, gestion-supervisor, gestion-kommo, logistica, maestro-cap, pago-bonos, seguridad |  |  |  |  |  |  |
 | GET | `/sheets/gestion-sedes-deriv/live` | — | ✘ |  | 1.2 s | 351 ms | 38KB | 185 |
 | POST | `/sheets/gestion-realzza` ⚠️ | registro-gestion |  |  | 18.2 s | 40.0 s | 33704KB | 37128 |
-| GET | `/sheets/gestion-realzza` ⚠️ | agendamientos-campo, gestion-campo-realzza | ✔ |  | 18.2 s | 40.0 s | 33704KB | 37128 |
+| GET | `/sheets/gestion-realzza` ⚠️ | agendamientos-campo, control-supervisor, gestion-campo-realzza | ✔ |  | 18.2 s | 40.0 s | 33704KB | 37128 |
 | PUT | `/sheets/gestion-realzza/:id` | gestion-campo-realzza |  |  |  |  |  |  |
 | DELETE | `/sheets/gestion-realzza/:id` | gestion-campo-realzza |  |  |  |  |  |  |
 | POST | `/sheets/gestion-realzza/match` | — |  |  |  |  |  |  |
@@ -130,7 +130,7 @@
 | POST | `/ventas/margen-ventas/import` | — |  |  |  |  |  |  |
 | GET | `/ventas/margen-ventas/estado` ⚠️ | — | ✘ |  | 9.3 s | 514 ms | 0KB |  |
 | GET | `/ventas/margen-ventas` | pizarra-metas, ventas-campo, ventas-sedes | ✔ | ✔ | 947 ms | 9 ms | 226KB | 482 |
-| GET | `/ventas/productos` ⚠️ | — | ✘ |  | 16.1 s | 7 ms | 3KB | 50 |
+| GET | `/ventas/productos` ⚠️ | — | ✘ | ✔ | 16.1 s | 7 ms | 3KB | 50 |
 | GET | `/ventas/avance-sedes` | avance-metas | ✔ | ✔ | 2.2 s | 6 ms | 2KB | 22 |
 | GET | `/ventas/avance-vendedor` | avance-metas | ✔ | ✔ | 2.1 s | 10 ms | 8KB | 76 |
 | GET | `/ventas/reporte-global` | reporte-global | ✔ | ✔ | 2.4 s | 8 ms | 5KB | 30 |

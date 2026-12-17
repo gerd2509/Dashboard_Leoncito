@@ -91,18 +91,27 @@ Los índices de la BD están bien: `marca_temporal`, DNI, sede, año/mes. La len
 - Cierre de Gestión → Atención de agendamientos: indicador de carga visible durante la descarga y el cruce; la tabla anterior se oculta mientras carga.
 - Cronograma: los checks se leen del servidor y se ven en cualquier equipo.
 
-### Pendientes (priorizadas)
+### Hechas (17/12/2026, segunda tanda)
 
-| # | Mejora | Impacto | Esfuerzo |
-|---|---|---|---|
-| P1 | **Control Supervisor**: hacer el cruce en el servidor. Recibe los DNI de los controles del rango y devuelve la última gestión Realzza/KOMMO anterior a cada control, en vez de bajar 90 días (~43 MB). | Alto | Medio |
-| P2 | **Gestión de sedes (`/gestion/gestion`)**: filtrar por sede en el servidor y devolver solo las columnas usadas (hoy, 17 días = 22 mil filas / 11,6 MB para todas las sedes). | Alto | Bajo–medio |
-| P3 | **Ventas Sedes**: pedir el rango elegido o totales por mes en SQL, no el año completo de las sedes (18,5 MB, 42 s en frío). | Alto | Medio |
-| P4 | **Ventas Realzza `/modulo`**: limitar al rango elegido y precalcular el cruce con gestión (hoy usa LATERAL sobre 2 tablas). | Medio | Medio |
-| P5 | **Cierre de Gestión**: los KPI se calculan en el navegador sobre la gestión completa del mes. Moverlos a SQL (conteos por asesor/día). | Medio | Alto |
-| P6 | **`/ventas/productos`** (16 s en frío): usar una tabla o vista de productos distintos en vez de `DISTINCT` sobre todas las ventas. | Bajo | Bajo |
-| P7 | **Post-venta**: lee una hoja de Google completa (7,5 MB). Migrarla a una tabla, como ya se hizo con la gestión. | Medio | Medio |
-| P8 | **Precalentar la caché** al arrancar el servidor (tras cada despliegue): Ventas Realzza del año, margen Realzza, CAP. Así el primer usuario no espera. | Medio | Bajo |
-| P9 | **Uniformar los errores**: en los módulos con `forkJoin` + `catchError(() => of([]))`, mostrar "no se pudo cargar, reintentar" en vez de dejar todo en 0. | Medio | Bajo (por módulo) |
-| P10 | **Formato "hoja"** en gestión (cabeceras largas por cada fila, ~0,9 KB/fila): ofrecer una variante compacta con solo las columnas necesarias. | Medio | Medio |
-| P11 | Índice duplicado `gestion.sede` (`idx_gestion_sede` e `ix_gestion_sede`): borrar uno. | Bajo | Bajo |
+| # | Mejora | Resultado |
+|---|---|---|
+| P1 | Control Supervisor: `?ctrlDesde/ctrlHasta` → el servidor trae solo la gestión (Realzza + KOMMO) de los DNI controlados en el rango, con todo su historial | ~43 MB → 2,8 MB |
+| P2 | Gestión de sedes: `?sedekeys=` en `/gestion/gestion`; Gestión Sede y Cierre Gestión Sedes piden solo la sede elegida | 1 sede: 11,7 MB → 1,4 MB |
+| P3 | Ventas Sedes: `?campos=lite` en `/ventas` y `?lite=1` en `/margen-ventas` (solo columnas usadas) | ventas 18,5 → 11,4 MB · margen 13,5 → 5,4 MB (gzip: ~1,2 MB) |
+| P4 | CTE `per`/`nc_orig` como `MATERIALIZED`. Postgres re-escaneaba ventas por cada NC. Afecta a todos los reportes con refacturación | SQL de `/ventas-realzza/modulo`: 19 s → 0,25 s |
+| P5 | Cierre de Gestión: si el mes ya está cargado (< 1 h), "Actualizar" trae solo lo de hoy o recalcula; no vuelve a bajar el mes | Cambiar de día ya no descarga el mes |
+| P6 | `/ventas/productos`: con la lista fría responde la búsqueda en SQL (~1 s) y calienta la lista en segundo plano | 16 s → ~1 s |
+| P8 | Precalentado de caché al arrancar y cada 4 min (Lima 8:00–21:00), solo en Render (`RENDER`/`PRECALENTAR`) | 1ª visita tras desplegar ya no espera (16,8 s al arrancar) |
+| P9 | Ventas Realzza: si una parte no carga, muestra aviso + "Reintentar" en vez de S/ 0 | — |
+| — | La caché de ventas pasó de 60 s a 5 min | — |
+
+**Medición en producción:** Render (Oregon) y Supabase (us-west-2) están en la misma región. Los tiempos medidos desde local exageran el traslado BD→servidor. Las consultas en sí tardan milisegundos; lo que pesaba era el volumen.
+
+### Pendientes / por decidir
+
+| # | Tema | Estado |
+|---|---|---|
+| P7 | **Post-venta**: lee la hoja Google completa (14.486 filas). La hoja **no recibe respuestas desde el 31/08/2026**, y su fecha viene en formato mes/día/año. | Decidir si el módulo sigue en uso antes de migrarlo |
+| P10 | Formato compacto en gestión: con gzip la respuesta ya viaja ~25× más chica (7 MB → 254 KB); poco beneficio extra. | Descartado por ahora |
+| P11 | Índice duplicado `idx_gestion_sede` (el código crea `ix_gestion_sede`): `DROP INDEX IF EXISTS public.idx_gestion_sede;` | Falta la confirmación del usuario para ejecutarlo en producción |
+| — | Otros módulos con `.catch(() => [])` silencioso (patrón P9) | Aplicar el aviso a medida que se toquen |
