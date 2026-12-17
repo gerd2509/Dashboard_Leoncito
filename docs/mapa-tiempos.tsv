@@ -1,0 +1,95 @@
+200	279	208	0KB	0	/sheets/usuarios/recuperaciones
+200	449	212	36KB	84	/sheets/usuarios
+400	205	6	0KB		/sheets/usuarios/bulk-cap
+200	199	193	1KB		/sheets/permisos
+200	482	193	62KB	131	/sheets/gestion-sedes-deriv?desde=2026-12-01&hasta=2026-12-17
+200	967	220	26KB	116	/sheets/cap
+200	585	603	2KB		/sheets/cap/meta
+200	178	191	2KB	13	/sheets/cap/sedes
+200	449	195	31KB	117	/sheets/asistencia?desde=2026-12-01&hasta=2026-12-17
+200	210	201	1KB	19	/sheets/cap/supervisores
+200	181	187	1KB	13	/sheets/cap/gerentes
+400	206	5	0KB		/sheets/horarios/reglas?anio=2026&mes=12
+400	7	6	0KB		/sheets/horarios/cambios?anio=2026&mes=12
+200	1156	351	38KB	185	/sheets/gestion-sedes-deriv/live
+200	2692	2048	6989KB	7719	/sheets/gestion-realzza?desde=2026-12-01&hasta=2026-12-17
+200	1512	1011	479KB	510	/sheets/gestion-call?desde=2026-12-01&hasta=2026-12-17
+200	4732	1013	0KB		/ventas/ventas/estado
+200	904	21	563KB	669	/ventas/ventas?anio=2026&mes=12
+200	1489	4	14KB	347	/ventas/ventas/compras-previas?anio=2026&mes=12
+200	1766	11	235KB	2497	/ventas/ventas/evolutivo
+200	1428	400	0KB		/ventas/ventas-call/estado
+200	1419	391	0KB		/ventas/ventas-realzza/estado
+404	7	8	0KB		/ventas/ventas-sedes/estado
+200	208	8	1KB	2	/ventas/ventas-call?anio=2026&mes=12
+200	668	6	62KB	102	/ventas/ventas-realzza?anio=2026&mes=12
+404	2	3	0KB		/ventas/ventas-sedes?anio=2026&mes=12
+200	2	2	0KB	0	/ventas/ventas-call/buscar?anio=2026&mes=12
+200	619	208	1KB	2	/ventas/ventas-call/atribucion?anio=2026&mes=12
+200	3878	322	58KB	73	/ventas/ventas-realzza/atribucion?anio=2026&mes=12
+200	3	2	0KB	0	/ventas/ventas-realzza/buscar?anio=2026&mes=12
+200	1	2	0KB	0	/ventas/ventas-realzza/por-cc
+400	380	4	0KB		/ventas/ventas-sedes/atribucion?anio=2026&mes=12
+200	3	3	0KB	0	/ventas/ventas-sedes/buscar?anio=2026&mes=12
+400	2	3	0KB		/ventas/ventas-sedes/sueldo?anio=2026&mes=12
+200	3095	2859	1KB	13	/ventas/meta-sede?anio=2026&mes=12
+200	589	392	1KB	12	/ventas/meta-tipo-base?anio=2026&mes=12
+200	23462	45	1489KB	2310	/ventas/ventas-realzza/modulo?anio=2026
+200	1294	8	7KB	87	/ventas/ventas-realzza/motos-vendedor?anio=2026&mes=12
+200	690	525	21KB	71	/ventas/ventas-realzza/ventas-cliente?desde=2026-12-01&hasta=2026-12-17
+200	5583	10	1KB	18	/ventas/ventas-realzza/motos-fuente
+200	2344	1970	1KB	19	/ventas/ventas-realzza/evolutivo
+200	639	5	0KB		/ventas/leads-kommo-realzza/inicio-cuenta
+404	4	3	0KB		/ventas/leads-kommo-call/inicio-cuenta
+200	3487	1252	1042KB	4159	/ventas/leads-kommo-realzza/listado?anio=2026&mes=12
+404	5	9	0KB		/ventas/leads-kommo-call/listado?anio=2026&mes=12
+200	1327	247	0KB	12	/ventas/leads-kommo-realzza?anio=2026
+200	958	199	0KB	10	/ventas/leads-kommo-call?anio=2026
+200	879	523	441KB	4159	/ventas/leads-kommo-realzza/detalle?anio=2026&mes=12
+200	250	175	0KB	0	/ventas/leads-kommo-call/detalle?anio=2026&mes=12
+200	2311	258	1KB	22	/ventas/leads-kommo-realzza/por-asesor
+200	1217	232	1KB	18	/ventas/leads-kommo-call/por-asesor
+200	469	208	0KB	0	/ventas/leads-kommo-realzza/auditoria/lotes?anio=2026&mes=12
+200	9260	514	0KB		/ventas/margen-ventas/estado
+200	947	9	226KB	482	/ventas/margen-ventas?anio=2026&mes=12
+200	16147	7	3KB	50	/ventas/productos
+200	2197	6	2KB	22	/ventas/avance-sedes?anio=2026&mes=12
+200	2059	10	8KB	76	/ventas/avance-vendedor?anio=2026&mes=12
+200	2408	8	5KB	30	/ventas/reporte-global?anio=2026&mes=12&dia=17
+200	7	5	0KB	0	/ventas/reporte-global-detalle?anio=2026&mes=12&dia=17
+200	1094	4	7KB	42	/ventas/reporte-global-motos?anio=2026&mes=12&dia=17
+200	213	8	5KB	58	/ventas/margen-linea-sede?dia=17&anio=2026&mes=12
+200	2433	13	44KB	281	/ventas/margen-producto?anio=2026&mes=12
+200	1521	205	15KB	188	/ventas/ventas-linea-asesor
+200	438	206	11KB		/ventas/metas-avance
+200	979	218	0KB	6	/ventas/cartera-mensual/meses
+200	2784	7404	2299KB	18387	/ventas/cartera-mensual?anio=2026&mes=12
+200	212	193	0KB	0	/ventas/cartera-mensual/snapshot?anio=2026&mes=12
+200	8557	4735	11661KB	22465	/gestion/gestion?desde=2026-12-01&hasta=2026-12-17
+200	1462	296	9KB		/gestion/evolucion?desde=2026-12-01&hasta=2026-12-17
+200	469	212	34KB	40	/gestion/call-sedes?desde=2026-12-01&hasta=2026-12-17
+200	4456	2787	401KB	941	/gestion/control-supervisor?desde=2026-12-01&hasta=2026-12-17
+200	1833	947	2368KB	2339	/gestion/gestion-kommo?desde=2026-12-01&hasta=2026-12-17
+200	515	412	0KB		/gestion/cierre-diario/sugerido?fecha=2026-12-17
+200	828	187	19KB	32	/gestion/cierre-diario?desde=2026-12-01&hasta=2026-12-17
+400	6	4	0KB		/gestion/cronograma/marcas?fecha=2026-12-17
+200	1832	1875	609KB	1227	/gestion/gestion-kommo/embudo-mp?desde=2026-12-01&hasta=2026-12-17
+200	2466	1681	9KB	18	/gestion/gestion-kommo/ventas-mp?desde=2026-12-01&hasta=2026-12-17
+500	347	1414	0KB		/gestion/gestion-cobranza?desde=2026-12-01&hasta=2026-12-17
+200	1728	186	0KB	0	/gestion/entregas?desde=2026-12-01&hasta=2026-12-17
+200	422	209	24KB	390	/gestion/productos-inventario
+200	374	201	0KB	0	/gestion/bonos-manuales?anio=2026&mes=12
+200	5	3	0KB		/gestion/recordatorios/mios
+200	394	208	1KB	6	/gestion/cartera-piso/meses
+200	2867	1505	3KB		/gestion/eval-vendedor?anio=2026&mes=12
+200	203	195	0KB	0	/gestion/eval-soporte?desde=2026-12-01&hasta=2026-12-17
+200	1905	206	0KB	1	/aula/admin/cursos
+200	412	490	0KB	1	/aula/cursos
+400	3	3	0KB		/aula/mi-progreso
+200	194	203	0KB	1	/aula/ranking
+200	425	410	0KB	1	/aula/admin/progreso
+200	16901	5501	9136KB	9841	/sheets/gestion-call
+200	18241	40002	33704KB	37128	/sheets/gestion-realzza
+200	16381	12749	9567KB	9062	/gestion/gestion-kommo?shape=sheet
+200	3374	137	7566KB	14486	/sheets/data/postVenta
+200	41877	500	18566KB	22165	/ventas/ventas?anio=2026
