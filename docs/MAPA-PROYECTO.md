@@ -113,5 +113,5 @@ Los índices de la BD están bien: `marca_temporal`, DNI, sede, año/mes. La len
 |---|---|---|
 | P7 | **Post-venta**: lee la hoja Google completa (14.486 filas). La hoja **no recibe respuestas desde el 31/08/2026**, y su fecha viene en formato mes/día/año. | Decidir si el módulo sigue en uso antes de migrarlo |
 | P10 | Formato compacto en gestión: con gzip la respuesta ya viaja ~25× más chica (7 MB → 254 KB); poco beneficio extra. | Descartado por ahora |
-| P11 | Índice duplicado `idx_gestion_sede` (el código crea `ix_gestion_sede`): `DROP INDEX IF EXISTS public.idx_gestion_sede;` | Falta la confirmación del usuario para ejecutarlo en producción |
+| P11 | Índice duplicado `idx_gestion_sede` borrado; queda `ix_gestion_sede`, que es el que crea el código | ✅ Hecho (17/12/2026) |
 | — | Otros módulos con `.catch(() => [])` silencioso (patrón P9) | Aplicar el aviso a medida que se toquen |
