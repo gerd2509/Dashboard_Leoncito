@@ -19,48 +19,34 @@ GIF = (124, 10, 292, 520); BASE = (85, 10, 370, 520); MOTO = (0, 236, 540, 304)
 
 def ops_at(t, m, v):
     """Lista de capas para el instante t (s). Cada capa: k(imagen), f(cuadro o -1), rect, a, tx, ty, r, s."""
-    o = []; casco = m in ('aceleracion', 'turbo') or v
+    o = []
     fi = int(t * FPS) % 30
     def L(k, f, rect, a=1.0, tx=0, ty=0, r=0, s=1.0):
         if a > 0.01: o.append(dict(k=k, f=f, x=rect[0], y=rect[1], w=rect[2], h=rect[3], a=a, tx=tx, ty=ty, r=r, s=s))
     def fade_in(t0, d=0.3): return min(1.0, max(0.0, (t - t0) / d))
     def fade_out(t0, d=0.3): return 1.0 - min(1.0, max(0.0, (t - t0) / d))
-    if casco:
-        # 1) león inicial (corona animada en combo, león base con casco en la palma si no)
-        a0 = fade_out(3.2, 0.2) if t < 9.0 else fade_in(9.0, 0.4)
-        if v: L(f'leon-corona-{v}', fi, GIF, a0)
-        else: L('leon-base', -1, BASE, a0)
-        # 2) casco: en la palma (o entra volando en combo) -> vuela a la cabeza
-        if v:
-            if 2.2 <= t < 3.35:
-                u = seg(t, 2.3, 3.3)
-                L(f'casco-{m}', -1, (540, 60, 110, 110), fade_in(2.2, 0.15), tx=lerp(0, -325, u), ty=lerp(0, 54, u), r=-360 * u, s=lerp(1, 1.2, u))
-        elif t < 3.35 or t >= 9.0:
-            bob = -8 * math.sin(math.pi * min(1, max(0, (t - 1.2) / 1.2))) if 1.2 <= t < 2.4 else 0
-            u = seg(t, 2.4, 3.3) if t < 9.0 else 0
-            L(f'casco-{m}', -1, (325, 190, 110, 110), 1.0 if t < 9.0 else fade_in(9.0, 0.4),
-              tx=lerp(0, -136, u), ty=bob + lerp(0, -135, u), r=-360 * u, s=lerp(1, 1.25, u))
-        # 3) destello
-        if 3.1 <= t < 4.0:
-            u = (t - 3.1) / 0.9
-            L('poof', -1, (134, 0, 220, 220), min(1, u * 3) * (1 - u), s=lerp(0.3, 1.6, u))
-        # 4) león con el casco puesto (GIF) -> salta
-        if 3.2 <= t < 6.2:
-            u = seg(t, 5.5, 6.1)
-            L(f'leon-casco-{m}', fi, GIF, fade_in(3.2, 0.2) * (1 - u), ty=-0.22 * 520 * math.sin(math.pi * min(1, u)) , s=lerp(1, 0.92, u))
-        t_in = 5.7
+    # 1) inicio: corona animada (combo) o el león mostrando su casco en la mano (GIF)
+    a0 = fade_out(3.2, 0.2) if t < 9.0 else fade_in(9.0, 0.4)
+    if v:
+        L(f'leon-corona-{v}', fi, GIF, a0)
+        if 2.2 <= t < 3.35:  # el casco llega volando desde la derecha
+            u = seg(t, 2.3, 3.3)
+            L(f'casco-{m}', -1, (540, 60, 110, 110), fade_in(2.2, 0.15), tx=lerp(0, -325, u), ty=lerp(0, 54, u), r=-360 * u, s=lerp(1, 1.2, u))
     else:
-        # Arranque: muestra el casco (GIF) -> león base con el casco -> casco a la cabeza -> moto
-        if t < 2.4: L('leon-mano-arranque', fi, GIF, 1.0)
-        elif t < 3.4:
+        if t < 2.4 or t >= 9.0: L(f'leon-mano-{m}', fi, GIF, 1.0 if t < 2.4 else fade_in(9.0, 0.4))
+        elif t < 3.4:  # lanza el casco de la palma a la cabeza
             L('leon-base', -1, BASE, fade_out(3.2, 0.2))
             u = seg(t, 2.5, 3.3)
             L(f'casco-{m}', -1, (325, 190, 110, 110), 1.0, tx=lerp(0, -136, u), ty=lerp(0, -135, u), r=-360 * u, s=lerp(1, 1.25, u))
-        elif t >= 9.0: L('leon-mano-arranque', fi, GIF, fade_in(9.0, 0.4))
-        if 3.1 <= t < 4.0:
-            u = (t - 3.1) / 0.9
-            L('poof', -1, (134, 0, 220, 220), min(1, u * 3) * (1 - u), s=lerp(0.3, 1.6, u))
-        t_in = 3.4
+    # 2) destello
+    if 3.1 <= t < 4.0:
+        u = (t - 3.1) / 0.9
+        L('poof', -1, (134, 0, 220, 220), min(1, u * 3) * (1 - u), s=lerp(0.3, 1.6, u))
+    # 3) león con el casco puesto (GIF) -> salta a la moto
+    if 3.2 <= t < 6.2:
+        u = seg(t, 5.5, 6.1)
+        L(f'leon-casco-{m}', fi, GIF, fade_in(3.2, 0.2) * (1 - u), ty=-0.22 * 520 * math.sin(math.pi * min(1, u)), s=lerp(1, 0.92, u))
+    t_in = 5.7
     # 5) moto: entra desde la izquierda, se queda andando, sale por la derecha
     if t_in <= t < 9.3:
         if t < t_in + 0.7: x = lerp(-1.1, 0, seg(t, t_in, t_in + 0.7)) * 540; a = fade_in(t_in, 0.2)
