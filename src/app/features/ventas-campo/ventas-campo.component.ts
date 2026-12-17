@@ -13,7 +13,7 @@ import { CapSedesService } from '../../services/cap-sedes.service';
 import { AsesoresPorTienda, NOMBRE_CORTO_PIURA } from '../../shared/asesores-por-tienda';
 import { ASESORES_CALL_CENTER_CARTERA } from '../../shared/asesores';
 import { VentaBonoRz, ventaBonoDesdeFila, calcularBonosRealzza, bonoRealzza, proyeccionRealzza, esOrfanaRz } from '../../shared/bonos-realzza';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, OperatorFunction } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 @Component({
@@ -385,7 +385,7 @@ export class VentasCampoComponent implements OnInit {
     this.cargandoBD = true;
     this.fallosCarga = [];
     // Si una parte falla se sigue mostrando el resto, pero se AVISA (antes quedaba en S/ 0 sin explicación).
-    const avisar = (parte: string) => catchError(() => { if (!this.fallosCarga.includes(parte)) this.fallosCarga.push(parte); return of([] as any[]); });
+    const avisar = (parte: string): OperatorFunction<any, any> => catchError(() => { if (!this.fallosCarga.includes(parte)) this.fallosCarga.push(parte); return of([] as any[]); });
     // Reconstruye los 2 movimientos (venta en su mes CV + NC en su mes de AF), respetando
     // el TipoBase de ventas_realzza (Realzza tal cual; CALL solo si se puso a mano).
     const ventasReq = yrs.map(a => this.ventasSvc.obtenerVentasRealzzaModulo(a).pipe(avisar('ventas')));
