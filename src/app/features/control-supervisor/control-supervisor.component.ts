@@ -187,8 +187,9 @@ export class ControlSupervisorComponent implements OnInit {
 
       const [controles, gestion, kommo] = await Promise.all([
         lastValueFrom(this.srv.listar({ desde, hasta })),
-        lastValueFrom(this.sheets.getSheetDataCampo()),   // gestión Realzza (Google Form)
-        lastValueFrom(this.sheets.getSheetKOMMO()),        // gestión Kommo (Realzza + Call)
+        // Solo las gestiones de los DNI controlados en el rango (el servidor hace el cruce).
+        lastValueFrom(this.sheets.getGestionRealzza({ ctrlDesde: desde, ctrlHasta: hasta })),   // gestión Realzza
+        lastValueFrom(this.sheets.getGestionKommo({ ctrlDesde: desde, ctrlHasta: hasta })),     // gestión Kommo (Realzza + Call)
       ]);
 
       // Índice de gestiones Realzza por DNI → lista de {celular, estado, asesor, fecha}

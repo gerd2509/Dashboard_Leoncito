@@ -44,8 +44,9 @@ export class SheetsService {
 
   // 🆕 Gestión KOMMO desde PostgreSQL (tabla gestion_kommo, en gestion-service).
   // ?shape=sheet devuelve las mismas cabeceras del sheet KOMMO → drop-in de getSheetKOMMO().
-  getGestionKommo(rango?: { desde?: Date; hasta?: Date; leadMes?: number; leadAnio?: number; sede?: string; canal?: string }): Observable<any[]> {
+  getGestionKommo(rango?: { desde?: Date; hasta?: Date; leadMes?: number; leadAnio?: number; sede?: string; canal?: string; ctrlDesde?: Date; ctrlHasta?: Date }): Observable<any[]> {
     let params = new HttpParams().set('shape', 'sheet');
+    if (rango?.ctrlDesde && rango?.ctrlHasta) params = params.set('ctrlDesde', this.fechaISO(rango.ctrlDesde)).set('ctrlHasta', this.fechaISO(rango.ctrlHasta));
     if (rango?.canal) params = params.set('canal', rango.canal);
     if (rango?.desde) params = params.set('desde', this.fechaISO(rango.desde));
     if (rango?.hasta) params = params.set('hasta', this.fechaISO(rango.hasta));
@@ -63,8 +64,10 @@ export class SheetsService {
 
   // 🆕 Gestión Realzza desde PostgreSQL (reemplaza el Google Form de campo).
   // Devuelve las MISMAS cabeceras que la hoja, así que es drop-in de getSheetDataCampo().
-  getGestionRealzza(rango?: { desde?: Date; hasta?: Date; sede?: string; agendaDia?: Date }): Observable<any[]> {
+  getGestionRealzza(rango?: { desde?: Date; hasta?: Date; sede?: string; agendaDia?: Date; ctrlDesde?: Date; ctrlHasta?: Date }): Observable<any[]> {
     let params = new HttpParams();
+    // ctrlDesde/ctrlHasta: solo gestiones de los DNI controlados por el supervisor en ese rango.
+    if (rango?.ctrlDesde && rango?.ctrlHasta) params = params.set('ctrlDesde', this.fechaISO(rango.ctrlDesde)).set('ctrlHasta', this.fechaISO(rango.ctrlHasta));
     // agendaDia: solo agendamientos de ese día + gestiones posteriores de esos DNI (Agendamientos).
     if (rango?.agendaDia) params = params.set('agendaDia', this.fechaISO(rango.agendaDia));
     if (rango?.desde) params = params.set('desde', this.fechaISO(rango.desde));
@@ -206,9 +209,11 @@ export class SheetsService {
     'DETALLE(COMENTARIO) POLITICA FEM': r.detalle_politica_fem,
     _origen: r.origen,
   });
-  getGestionSedesDB(rango?: { desde?: Date; hasta?: Date }): Observable<any[]> {
+  getGestionSedesDB(rango?: { desde?: Date; hasta?: Date; sedekeys?: string[] }): Observable<any[]> {
     const base = environment.gestionBase || environment.apiBase;
     let params = new HttpParams();
+    // sedekeys: claves normalizadas (sedeConfig.normalizar) → el servidor filtra la sede.
+    if (rango?.sedekeys?.length) params = params.set('sedekeys', rango.sedekeys.join(','));
     if (rango?.desde) params = params.set('desde', this.fechaISO(rango.desde));
     if (rango?.hasta) params = params.set('hasta', this.fechaISO(rango.hasta));
     return this.http.get<any[]>(`${base}/gestion`, { params }).pipe(map(rows => (rows || []).map(this.mapGestionDbToSheet)));

@@ -136,7 +136,8 @@ export class CierreGestionSedesComponent implements OnInit {
     try {
       const r = this.rango();
       const [g, m, d] = await Promise.all([
-        lastValueFrom(this.service.getGestionSedesDB(r)),
+        // Con una sede elegida, el servidor manda solo esa sede (antes, todas).
+        lastValueFrom(this.service.getGestionSedesDB({ ...r, sedekeys: this.esVistaSede ? [this.sedeConfig.normalizar(this.form.value.sede)] : [] })),
         lastValueFrom(this.service.getCallSedesDB(r)),
         lastValueFrom(this.service.getDerivacionesDB(r)),
       ]);
@@ -159,7 +160,7 @@ export class CierreGestionSedesComponent implements OnInit {
     }
   }
 
-  onSedeChanged(): void { this.aplicar(); }
+  onSedeChanged(): void { this.cargar(); }   // la gestión se pide por sede al servidor
 
   private esContacto(resultado: any): boolean {
     const r = (resultado || '').toString().toUpperCase();

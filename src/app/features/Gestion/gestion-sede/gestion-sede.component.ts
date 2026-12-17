@@ -85,7 +85,10 @@ export class GestionSedeComponent implements OnInit {
       const desde = fechaInicio || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
       const hasta = fechaFin || new Date();
       // Fuente única = BD (tabla gestion), ya mapeada a la forma del sheet (+ id + ASESOR).
-      this.listData = await lastValueFrom(this.service.getGestionSedesDB({ desde, hasta }));
+      // Solo las sedes elegidas (filtra el servidor; antes se bajaban todas las sedes).
+      const sedekeys: string[] = (this.formGestion.value.sedes || [])
+        .map((k: string) => this.sedeConfig.normalizar(this.sedeConfig.getConfig(k)?.valorSede || k));
+      this.listData = await lastValueFrom(this.service.getGestionSedesDB({ desde, hasta, sedekeys }));
       this.aplicarFiltros();
     } catch (e) {
       console.error('Error al cargar datos de sedes:', e);
@@ -158,7 +161,7 @@ export class GestionSedeComponent implements OnInit {
     const sedes: string[] = event.value || [];
     this.actualizarComboAsesores(sedes);
     this.formGestion.patchValue({ asesor: '' });
-    this.aplicarFiltros();
+    this.cargarData();   // vuelve a pedir solo las sedes elegidas
   }
 
   onAsesorChanged(event: any): void {
