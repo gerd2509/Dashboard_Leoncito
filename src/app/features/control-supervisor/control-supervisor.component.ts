@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, AfterViewInit, ElementRef, ViewChild, inject } from '@angular/core';
+import { DxSchedulerComponent } from 'devextreme-angular';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
@@ -90,7 +91,33 @@ import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-ov
   templateUrl: './control-supervisor.component.html',
   styleUrl: './control-supervisor.component.css'
 })
-export class ControlSupervisorComponent implements OnInit {
+export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDestroy {
+  // El dx-scheduler mide sus celdas una sola vez: si su ancho/alto cambia después
+  // (menú lateral que se colapsa, carga de datos, ventana) las citas quedan mal
+  // ubicadas o escondidas en "N más". Lo redibujamos cuando cambia su tamaño.
+  @ViewChild(DxSchedulerComponent) private scheduler?: DxSchedulerComponent;
+  @ViewChild(DxSchedulerComponent, { read: ElementRef }) private schedulerEl?: ElementRef<HTMLElement>;
+  private resizeObs?: ResizeObserver;
+  private repaintTimer: any = null;
+
+  ngAfterViewInit(): void {
+    const host = this.schedulerEl?.nativeElement?.parentElement;
+    if (host && typeof ResizeObserver !== 'undefined') {
+      this.resizeObs = new ResizeObserver(() => this.redibujarCalendario());
+      this.resizeObs.observe(host);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.resizeObs?.disconnect();
+    clearTimeout(this.repaintTimer);
+  }
+
+  private redibujarCalendario(): void {
+    clearTimeout(this.repaintTimer);
+    this.repaintTimer = setTimeout(() => this.scheduler?.instance?.repaint(), 120);
+  }
+
   private srv = inject(ControlSupervisorService);
   private sheets = inject(SheetsService);
   private snack = inject(MatSnackBar);
@@ -119,7 +146,7 @@ export class ControlSupervisorComponent implements OnInit {
 
   // Vista del calendario controlada por botones propios (Día/Semana/Mes).
   vistaActual: 'day' | 'week' | 'month' = 'month';
-  setVista(v: 'day' | 'week' | 'month'): void { this.vistaActual = v; }
+  setVista(v: 'day' | 'week' | 'month'): void { this.vistaActual = v; this.redibujarCalendario(); }
 
   // KPIs de gestión.
   kTotal = 0; kCoincide = 0; kDiscrepancia = 0; kSinGestion = 0;
@@ -391,6 +418,7 @@ export class ControlSupervisorComponent implements OnInit {
       this.tiendas.pertenece(c.asesor, this.tiendaFiltro) &&
       (this.vista === 'TODO' || c.tipo === this.vista));
     this.recalcularKpis();
+    this.redibujarCalendario();
   }
 
   setTiendaFiltro(t: string): void {
