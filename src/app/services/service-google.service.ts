@@ -63,8 +63,10 @@ export class SheetsService {
 
   // 🆕 Gestión Realzza desde PostgreSQL (reemplaza el Google Form de campo).
   // Devuelve las MISMAS cabeceras que la hoja, así que es drop-in de getSheetDataCampo().
-  getGestionRealzza(rango?: { desde?: Date; hasta?: Date; sede?: string }): Observable<any[]> {
+  getGestionRealzza(rango?: { desde?: Date; hasta?: Date; sede?: string; agendaDia?: Date }): Observable<any[]> {
     let params = new HttpParams();
+    // agendaDia: solo agendamientos de ese día + gestiones posteriores de esos DNI (Agendamientos).
+    if (rango?.agendaDia) params = params.set('agendaDia', this.fechaISO(rango.agendaDia));
     if (rango?.desde) params = params.set('desde', this.fechaISO(rango.desde));
     if (rango?.hasta) params = params.set('hasta', this.fechaISO(rango.hasta));
     if (rango?.sede) params = params.set('sede', rango.sede);   // tienda Realzza: REALZZA/REALZZA PIURA/REALZZA LIMA
@@ -73,8 +75,9 @@ export class SheetsService {
 
   // 🆕 Gestión Call Center desde PostgreSQL (reemplaza el Google Form de call).
   // Drop-in de getSheetData() / getSheetDataCallRango(): mismas cabeceras de la hoja.
-  getGestionCall(rango?: { desde?: Date; hasta?: Date }): Observable<any[]> {
+  getGestionCall(rango?: { desde?: Date; hasta?: Date; agendaDia?: Date }): Observable<any[]> {
     let params = new HttpParams();
+    if (rango?.agendaDia) params = params.set('agendaDia', this.fechaISO(rango.agendaDia));
     if (rango?.desde) params = params.set('desde', this.fechaISO(rango.desde));
     if (rango?.hasta) params = params.set('hasta', this.fechaISO(rango.hasta));
     return this.http.get<any[]>(`${environment.apiBase}/gestion-call`, { params });

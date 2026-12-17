@@ -121,7 +121,7 @@ export class AgendamientosCampoComponent {
     this.isLoading = true;
 
     try {
-      this.datosOriginales = await lastValueFrom(this.service.getSheetDataCampo()); // Google Form campo/realzza
+      this.datosOriginales = await lastValueFrom(this.service.getGestionRealzza({ agendaDia: fechaSeleccionada })); // solo lo del día + seguimientos
 
       const dia = fechaSeleccionada.getDate().toString().padStart(2, '0');
       const mes = (fechaSeleccionada.getMonth() + 1).toString().padStart(2, '0');

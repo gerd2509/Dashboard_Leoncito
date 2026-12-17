@@ -111,7 +111,7 @@ export class AgendamientosComponent {
     this.isLoading = true;
 
     try {
-      this.datosOriginales = await lastValueFrom(this.service.getSheetData()) /* Google Form call */;
+      this.datosOriginales = await lastValueFrom(this.service.getGestionCall({ agendaDia: fechaSeleccionada })) /* solo lo del día + seguimientos */;
 
       const dia = fechaSeleccionada.getDate().toString().padStart(2, '0');
       const mes = (fechaSeleccionada.getMonth() + 1).toString().padStart(2, '0');

@@ -118,7 +118,7 @@ export class AgendamientosKommoComponent {
           canal: 'REALZZA', desde, hasta: new Date(Math.max(Date.now(), fechaGestion.getTime())),
         }));
       } else {
-        this.datosOriginales = await lastValueFrom(this.service.getSheetData()) /* Google Form call */;
+        this.datosOriginales = await lastValueFrom(this.service.getGestionCall({ agendaDia: fechaGestion })) /* solo lo del día + seguimientos */;
       }
 
       const dia = fechaGestion.getDate().toString().padStart(2, '0');

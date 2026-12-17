@@ -131,7 +131,8 @@
                 <b>Pendientes</b>: no atendidos + programados, sin los clientes que ya compraron; es lo que se descarga para cada asesor.
                 Haz clic en un número para ver el detalle.
             </p>
-            <div class="obj-cargando" *ngIf="atencionCargando">Trayendo gestiones y ventas…</div>
+            <app-loading-overlay [inline]="true" [visible]="atencionCargando" mensaje="Cargando agendamientos…"
+                submensaje="Trayendo gestiones y ventas y cruzando por cliente" icon="event_available"></app-loading-overlay>
             <div class="ag-error" *ngIf="ventasAgendaError">No se pudieron traer las ventas, por eso esa columna sale con «—». Cierra y vuelve a abrir el reporte para reintentar.</div>
             <div class="ag-leyenda">
                 <span class="ag-atendido">Atendido</span><span class="ag-tarde">Atendido tarde</span>
@@ -143,7 +144,7 @@
                 </button>
             </div>
 
-            <div class="obj-tienda" *ngFor="let t of atencion">
+            <div class="obj-tienda" *ngFor="let t of (atencionCargando ? [] : atencion)">
                 <div class="obj-tienda-head"><h3>🏢 {{ t.nombre }}</h3>
                     <button mat-stroked-button type="button" class="ag-exp" *ngIf="t.total.pendientes > 0" [disabled]="exportandoPendientes || atencionCargando"
                         (click)="exportarPendientes(t)" title="Un Excel por asesor con sus no atendidos y programados">

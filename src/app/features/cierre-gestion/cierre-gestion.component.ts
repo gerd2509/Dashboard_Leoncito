@@ -715,10 +715,22 @@ export class CierreGestionComponent implements OnInit {
     return [corto, f.estado].filter(Boolean).join(' · ');
   }
 
+  /** Muestra el indicador de carga DESDE el primer momento (traer datos + cruzar) y lo quita
+   *  solo cuando la última petición terminó: antes el cruce corría sin ningún aviso. */
   async generarAtencion(): Promise<void> {
+    const turno = ++this.atencionTurno;   // si cambian de modo mientras carga, gana la última
+    this.atencionCargando = true;
+    try {
+      await new Promise(r => setTimeout(r, 30));   // deja pintar el indicador antes del cruce
+      await this.calcularAtencion(turno);
+    } finally {
+      if (turno === this.atencionTurno) this.atencionCargando = false;
+    }
+  }
+
+  private async calcularAtencion(turno: number): Promise<void> {
     const f: Date = this.formCierreGestion?.value?.fechaGestion;
     if (!f) { this.atencion = []; this.atencionDetalle = []; return; }
-    const turno = ++this.atencionTurno;   // si cambian de modo mientras carga, gana la última
     const anio = f.getFullYear(), mes = f.getMonth() + 1, diaSel = f.getDate();
     const hoy = new Date();
     const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
@@ -729,8 +741,7 @@ export class CierreGestionComponent implements OnInit {
     if (!esMesActual) {
       const clave = `${anio}-${mes}`;
       if (this.atencionExtra?.clave !== clave) {
-        this.atencionCargando = true;
-        try {
+        {
           const desde = new Date(anio, mes, 1);
           const finExtra = new Date(anio, mes, 31);
           const hasta = finExtra > hoy ? hoy : finExtra;
@@ -739,7 +750,7 @@ export class CierreGestionComponent implements OnInit {
             lastValueFrom(this.service.getSheetKOMMORango({ desde, hasta })).catch(() => [] as any[]),
           ]) : [[] as any[], [] as any[]];
           this.atencionExtra = { clave, realzza: r || [], kommo: k || [] };
-        } finally { this.atencionCargando = false; }
+        }
       }
       realzza = [...realzza, ...this.atencionExtra!.realzza];
       kommo = [...kommo, ...this.atencionExtra!.kommo];
@@ -749,14 +760,12 @@ export class CierreGestionComponent implements OnInit {
     const isoDia = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const claveV = `${anio}-${mes}`;
     if (this.ventasAgenda?.clave !== claveV) {
-      this.atencionCargando = true;
       try {
         const r = await lastValueFrom(this.ventasSvc.obtenerVentasRealzzaCliente(
           isoDia(new Date(anio, mes - 1, 1)), isoDia(new Date(anio, mes, this.DIAS_VENTA_AGENDA))));
         this.ventasAgenda = { clave: claveV, corte: r.corte || '', rows: r.rows || [] };
         this.ventasAgendaError = false;
       } catch { this.ventasAgenda = null; this.ventasAgendaError = true; }
-      finally { this.atencionCargando = false; }
     }
     if (turno !== this.atencionTurno) return;
     const ventasCli: VentaCliente[] = this.ventasAgenda?.rows || [];
