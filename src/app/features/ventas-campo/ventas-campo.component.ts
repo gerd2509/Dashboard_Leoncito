@@ -5,6 +5,7 @@ import { ExcelExportService } from '../../services/excel/excel.service';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
 import { DxDataGridComponent } from 'devextreme-angular';
+import { formatNumber } from 'devextreme/localization';
 import * as XLSX from 'xlsx';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
 import { AuthService } from '../../services/auth.service';
@@ -154,9 +155,16 @@ export class VentasCampoComponent implements OnInit {
   chartMontoSemanal: any[] = [];
   chartMontoMensual: { Mes: string; MontoTotal: number }[] = [];
 
-  // Global GO motos detalle
-  detalleMotosGlobalGo: any[] = [];
-  tiposProductoGlobalGo: string[] = [];
+  // Motos con aliados (Global GO / Alfin / Efectiva) por vendedor: columnas agrupadas por entidad
+  motosAliados: any[] = [];
+  motosAliadosColumnas: any[] = [];
+  motosAliadosResumen: any = {};
+  // Motos por marca (todas las entidades, incl. crédito propio): general y por asesor
+  motosPorMarca: any[] = [];
+  maxMontoMotoMarca = 1;
+  motosMarcaAsesor: any[] = [];
+  motosMarcaAsesorColumnas: any[] = [];
+  motosMarcaAsesorResumen: any = {};
 
   // Data Tablas
   ventasPorDiaMesActual: any[] = [];
@@ -931,7 +939,8 @@ export class VentasCampoComponent implements OnInit {
     this.generarMotosPorEntidad();
     this.generarMotosPorTipoProducto();
     this.generarMotosPorTipoBase();
-    this.generarDetalleMotosGlobalGo();
+    this.generarMotosAliados();
+    this.generarMotosPorMarca();
     this.generarVentasPorTipoCredito();
     this.generarVentasPorTipoBase();
     this.generarVentasPorAsesorTipoBase();
@@ -1764,43 +1773,145 @@ export class VentasCampoComponent implements OnInit {
     }
   }
 
-  generarDetalleMotosGlobalGo(): void {
-    const fechaInicio = new Date(this.formVentas.value.fechaInicio);
-    const fechaFin    = new Date(this.formVentas.value.fechaFin);
-    fechaInicio.setHours(0, 0, 0, 0);
-    fechaFin.setHours(23, 59, 59, 999);
+  /** Clase de moto. Las trimotos de carga vienen en la BD como 'MOTO TAXI': se separan
+   *  por el nombre del producto (p. ej. "TRIMOTO DE CARGA SS250ZH…"). */
+  private claseMoto(v: any): 'LINEAL' | 'TAXI' | 'CARGA' {
+    if (/\bCARG(A|UER[AO]S?)\b/.test((v.Productos || '').toString().toUpperCase())) return 'CARGA';
+    return (v.TipoProducto || '').toString().toUpperCase().includes('TAXI') ? 'TAXI' : 'LINEAL';
+  }
 
-    const tiposSet = new Set<string>();
-    const mapVendedor = new Map<string, Map<string, { monto: number; ops: number }>>();
+  /** Marca = última palabra del producto ("… NEGRO SSENDA SSENDA" → SSENDA). */
+  private marcaMoto(v: any): string {
+    const palabras = (v.Productos || '').toString().toUpperCase().split(/[^A-ZÑ0-9]+/).filter(Boolean);
+    return palabras.length ? palabras[palabras.length - 1] : 'SIN MARCA';
+  }
 
-    this.dataGlobalGo
-      .filter(v => { const f = v.FECHAVENTA as Date; return f >= fechaInicio && f <= fechaFin; })
-      // Esta tabla cuenta TODAS las motos (incl. las no derivadas). La no-derivación solo
-      // se descuenta del "monto de ventas por asesor" (avance/bonos), no de aquí.
-      .forEach(v => {
-        const nombre = this.resolverNombreVendedor(v.Vendedor, v.TipoBase, v.FECHAVENTA);
-        const tipo   = (v.TipoProducto || 'SIN TIPO').toString().trim().toUpperCase();
-        tiposSet.add(tipo);
-        if (!mapVendedor.has(nombre)) mapVendedor.set(nombre, new Map());
-        const inner = mapVendedor.get(nombre)!;
-        const cur   = inner.get(tipo) || { monto: 0, ops: 0 };
-        // # motos sin refacturaciones (misma moto re-facturada tras una NC: no es otra moto).
-        inner.set(tipo, { monto: cur.monto + (v.MontoConsolidado || 0), ops: cur.ops + (v.NoCuenta ? 0 : 1) });
-      });
+  private readonly textoSoles = (c: any) => c.value ? 'S/ ' + formatNumber(Math.round(c.value), '#,##0') : '–';
+  private readonly textoUnidades = (c: any) => c.value ? String(c.value) : '–';
 
-    this.tiposProductoGlobalGo = Array.from(tiposSet).sort();
+  /** Motos vendidas con aliados por vendedor. Incluye las no derivadas. Monto NETO
+   *  (− NC/incautaciones en su mes de afectación) y N° sin anuladas ni refacturaciones:
+   *  mismo criterio que "Motos por Entidad", con la que debe cuadrar. */
+  generarMotosAliados(): void {
+    const ENTIDADES = ['GLOBAL GO', 'ALFIN', 'EFECTIVA'];
+    const CLASES = [
+      { id: 'LINEAL', caption: 'MOTO LINEAL' },
+      { id: 'TAXI',   caption: 'MOTOTAXI' },
+      { id: 'CARGA',  caption: 'MOTO CARGUERA' },
+    ];
+    const filas = new Map<string, any>();
+    const sumar = (v: any, signo: 1 | -1) => {
+      const ent = ENTIDADES.indexOf((v.Entidad || '').toString().trim().toUpperCase());
+      if (ent < 0 || !this.esProductoMoto(v.TipoProducto)) return;
+      const nombre = this.resolverNombreVendedor(v.Vendedor, v.TipoBase, v.FECHAVENTA);
+      let fila = filas.get(nombre);
+      if (!fila) {
+        fila = { Vendedor: nombre, Total: 0, TotalOps: 0 };
+        ENTIDADES.forEach((_, e) => { fila[`ops${e}`] = 0; CLASES.forEach(c => fila[`m${e}${c.id}`] = 0); });
+        filas.set(nombre, fila);
+      }
+      const monto = signo * (v.MontoConsolidado || 0), op = signo > 0 && !v.NoCuenta ? 1 : 0;
+      fila[`m${ent}${this.claseMoto(v)}`] += monto; fila.Total += monto;
+      fila[`ops${ent}`] += op; fila.TotalOps += op;
+    };
+    this.filtroVentas.forEach(v => sumar(v, 1));
+    this.filtroNotasCredito.forEach(nc => sumar(nc, -1));
+    this.motosAliados = Array.from(filas.values())
+      .filter(f => f.TotalOps || Math.round(f.Total))
+      .sort((a, b) => b.Total - a.Total);
+    const usadas = new Set<string>();
+    ENTIDADES.forEach((_, e) => CLASES.forEach(c => {
+      if (this.motosAliados.some(f => Math.round(f[`m${e}${c.id}`]))) usadas.add(`m${e}${c.id}`);
+    }));
 
-    this.detalleMotosGlobalGo = Array.from(mapVendedor.entries()).map(([nombre, tiposMap]) => {
-      const row: any = { Vendedor: nombre, Total: 0, TotalOps: 0 };
-      this.tiposProductoGlobalGo.forEach(tipo => {
-        const data = tiposMap.get(tipo) || { monto: 0, ops: 0 };
-        row[tipo]    = Math.round(data.monto);
-        row.Total   += data.monto;
-        row.TotalOps += data.ops;
-      });
-      row.Total = Math.round(row.Total);
-      return row;
+    const soles = (dataField: string, caption: string, extra: any = {}) => ({
+      dataField, caption, alignment: 'center', dataType: 'number', customizeText: this.textoSoles, ...extra });
+    const unidades = (dataField: string, caption: string, extra: any = {}) => ({
+      dataField, caption, alignment: 'center', dataType: 'number', width: 75, customizeText: this.textoUnidades, ...extra });
+
+    // Solo las clases que se vendieron con cada entidad, para no llenar la tabla de vacíos.
+    this.motosAliadosColumnas = [
+      { dataField: 'Vendedor', caption: 'VENDEDOR', alignment: 'left', minWidth: 110 },
+      ...ENTIDADES.map((entidad, e) => ({
+        caption: entidad, alignment: 'center', name: `ent${e}`,
+        columns: [
+          ...CLASES.filter(c => usadas.has(`m${e}${c.id}`)).map(c => soles(`m${e}${c.id}`, c.caption)),
+          unidades(`ops${e}`, 'N° OPS', { cssClass: 'moto-ops' }),
+        ],
+      })),
+      { caption: 'TOTAL', alignment: 'center', name: 'entTotal', columns: [
+        unidades('TotalOps', 'N° OPS', { cssClass: 'moto-ops' }),
+        soles('Total', 'MONTO NETO', { cssClass: 'moto-total' }),
+      ] },
+    ];
+    this.motosAliadosResumen = { totalItems: [
+      { column: 'Vendedor', displayFormat: 'TOTAL', alignment: 'left' },
+      ...[...usadas, 'Total'].map(column => ({ column, summaryType: 'sum', customizeText: this.textoSoles })),
+      ...[...ENTIDADES.map((_, e) => `ops${e}`), 'TotalOps'].map(column => ({ column, summaryType: 'sum', customizeText: this.textoUnidades })),
+    ] };
+  }
+
+  /** Motos por MARCA (todas las entidades). Monto neto y N° con el mismo criterio que
+   *  "Motos por Entidad", para que los totales cuadren entre sí. */
+  generarMotosPorMarca(): void {
+    const marcas = new Map<string, any>();
+    const asesores = new Map<string, any>();
+    const marcaDe = (m: string) => {
+      if (!marcas.has(m)) marcas.set(m, { Marca: m, Lineal: 0, Taxi: 0, Carga: 0, NroOps: 0, Monto: 0, Participacion: 0 });
+      return marcas.get(m);
+    };
+    this.filtroVentas.filter(v => this.esProductoMoto(v.TipoProducto)).forEach(v => {
+      const marca = this.marcaMoto(v);
+      const fila = marcaDe(marca);
+      fila.Monto += v.MontoConsolidado || 0;
+      if (v.NoCuenta) return;
+      fila.NroOps++;
+      const clase = this.claseMoto(v);
+      fila[clase === 'LINEAL' ? 'Lineal' : clase === 'TAXI' ? 'Taxi' : 'Carga']++;
+      const nombre = this.resolverNombreVendedor(v.Vendedor, v.TipoBase, v.FECHAVENTA);
+      const a = asesores.get(nombre) || { Vendedor: nombre, Total: 0, porMarca: new Map<string, number>() };
+      a.Total++;
+      a.porMarca.set(marca, (a.porMarca.get(marca) || 0) + 1);
+      asesores.set(nombre, a);
+    });
+    this.filtroNotasCredito.filter(nc => this.esProductoMoto(nc.TipoProducto))
+      .forEach(nc => marcaDe(this.marcaMoto(nc)).Monto -= nc.MontoConsolidado || 0);
+
+    const totalOps = Array.from(marcas.values()).reduce((s, m) => s + m.NroOps, 0);
+    this.motosPorMarca = Array.from(marcas.values())
+      .map(m => ({ ...m, Monto: Math.round(m.Monto), Participacion: totalOps ? m.NroOps / totalOps * 100 : 0 }))
+      .filter(m => m.NroOps || m.Monto)
+      .sort((a, b) => b.NroOps - a.NroOps || b.Monto - a.Monto);
+    this.maxMontoMotoMarca = Math.max(1, ...this.motosPorMarca.map(m => m.Monto));
+
+    const conVentas = this.motosPorMarca.filter(m => m.NroOps).map(m => m.Marca as string);
+    this.motosMarcaAsesorColumnas = [
+      { dataField: 'Vendedor', caption: 'ASESOR', alignment: 'left', minWidth: 110 },
+      ...conVentas.map((marca, i) => ({
+        dataField: `marca${i}`, caption: marca, alignment: 'center', dataType: 'number', customizeText: this.textoUnidades })),
+      { dataField: 'Total', caption: 'TOTAL', alignment: 'center', dataType: 'number', width: 80, cssClass: 'moto-total' },
+    ];
+    this.motosMarcaAsesorResumen = { totalItems: [
+      { column: 'Vendedor', displayFormat: 'TOTAL', alignment: 'left' },
+      ...[...conVentas.map((_, i) => `marca${i}`), 'Total'].map(column => ({ column, summaryType: 'sum', displayFormat: '{0}' })),
+    ] };
+    this.motosMarcaAsesor = Array.from(asesores.values()).map(a => {
+      const fila: any = { Vendedor: a.Vendedor, Total: a.Total };
+      conVentas.forEach((marca, i) => fila[`marca${i}`] = a.porMarca.get(marca) || 0);
+      return fila;
     }).sort((a, b) => b.Total - a.Total);
+  }
+
+  /** Cabecera de Motos con aliados: cada entidad con su color para ubicarla de un vistazo. */
+  onCellPreparedAliados(e: any) {
+    this.onCellPreparedResumen(e);
+    if (e.rowType !== 'header') return;
+    const COLORES: Record<string, string> = { ent0: '#1A5FAD', ent1: '#C2560C', ent2: '#2F7D32', entTotal: '#293964' };
+    const campo = (e.column?.dataField || '').toString();
+    const m = /^(?:m|ops)(\d)/.exec(campo);
+    const color = COLORES[e.column?.name] || (m ? COLORES[`ent${m[1]}`] : COLORES['entTotal']);
+    e.cellElement.style.setProperty('background-color', color, 'important');
+    e.cellElement.style.setProperty('color', '#fff', 'important');
   }
 
   generarMesesGlobalGo(): void {

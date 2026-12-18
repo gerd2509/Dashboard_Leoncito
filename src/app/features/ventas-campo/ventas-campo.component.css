@@ -393,3 +393,8 @@
 .bonos-cuadre mat-icon { font-size: 18px; width: 18px; height: 18px; }
 .bonos-cuadre mat-icon.ok { color: #2E7D32; }
 .bonos-cuadre mat-icon.bad { color: #B3261E; }
+
+/* Motos con aliados / por marca */
+.moto-nota { margin-left: auto; font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: #6b7a90; }
+:host ::ng-deep .grid-motos .dx-data-row .moto-ops { font-weight: 700; background: #EDF3FB !important; }
+:host ::ng-deep .grid-motos .dx-data-row .moto-total { font-weight: 800; color: #1A5FAD !important; }

@@ -627,30 +627,77 @@
             </dxo-summary>
         </dx-data-grid>
     </div>
+</div>
+
+<!-- ===== MOTOS CON ALIADOS (GLOBAL GO / ALFIN / EFECTIVA) ===== -->
+<div class="section-header section-header-moto">
+    <mat-icon>two_wheeler</mat-icon>
+    Ventas Motos / Mototaxis / Moto Cargueras
+    <span class="moto-nota">Global GO · Alfin · Efectiva</span>
+</div>
+<dx-data-grid class="grid-motos" [dataSource]="motosAliados" [columns]="motosAliadosColumnas" [summary]="motosAliadosResumen"
+    [showBorders]="true" [showColumnLines]="true" [showRowLines]="true" [rowAlternationEnabled]="true"
+    [columnAutoWidth]="true" [hoverStateEnabled]="true" noDataText="Sin motos con aliados en el periodo"
+    (onCellPrepared)="onCellPreparedAliados($event)">
+    <dxo-paging [enabled]="false"></dxo-paging>
+</dx-data-grid>
+
+<!-- ===== MOTOS POR MARCA: GENERAL + POR ASESOR ===== -->
+<div class="tabla-row-2">
+    <div>
+        <div class="section-header section-header-moto">
+            <mat-icon>sell</mat-icon>
+            Motos por Marca
+            <span class="moto-nota">Todas las entidades, incluido crédito propio</span>
+        </div>
+        <dx-data-grid class="grid-motos" [dataSource]="motosPorMarca" [showBorders]="true" [showColumnLines]="true"
+            [showRowLines]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true"
+            noDataText="Sin motos en el periodo"
+            (onCellPrepared)="onCellPreparedMoto($event)" [hoverStateEnabled]="true">
+            <dxo-paging [enabled]="false"></dxo-paging>
+            <dxi-column dataField="Marca" caption="MARCA" alignment="left" />
+            <dxi-column dataField="Lineal" caption="LINEAL" alignment="center" dataType="number" />
+            <dxi-column dataField="Taxi" caption="MOTOTAXI" alignment="center" dataType="number" />
+            <dxi-column dataField="Carga" caption="CARGUERA" alignment="center" dataType="number" />
+            <dxi-column dataField="NroOps" caption="N° OPS" alignment="center" dataType="number" [width]="75" cssClass="moto-ops" />
+            <dxi-column dataField="Participacion" caption="% PART." alignment="center" dataType="number"
+                [width]="85" cellTemplate="partMarcaTemplate" />
+            <dxi-column dataField="Monto" caption="MONTO NETO" alignment="center" dataType="number"
+                [minWidth]="120" cellTemplate="montoMarcaBarTemplate" />
+            <div *dxTemplate="let cell of 'partMarcaTemplate'" style="text-align:center; font-weight:700;">
+                {{ cell.data.Participacion | number:'1.1-1' }}%
+            </div>
+            <div *dxTemplate="let cell of 'montoMarcaBarTemplate'"
+                style="position:relative; text-align:right; padding:2px 8px 2px 4px; min-height:20px;">
+                <div style="position:absolute; left:0; top:2px; bottom:2px; border-radius:3px;
+                    background:linear-gradient(90deg, rgba(249,115,22,0.15), rgba(249,115,22,0.35));"
+                    [style.width.%]="cell.data.Monto > 0 ? cell.data.Monto / maxMontoMotoMarca * 100 : 0"></div>
+                <span style="position:relative; font-weight:600; font-size:13px;">
+                    S/. {{ cell.data.Monto | number:'1.0-0' }}
+                </span>
+            </div>
+            <dxo-summary>
+                <dxi-total-item alignment="left" column="Marca" displayFormat="TOTAL"></dxi-total-item>
+                <dxi-total-item column="Lineal" summaryType="sum" displayFormat="{0}"></dxi-total-item>
+                <dxi-total-item column="Taxi" summaryType="sum" displayFormat="{0}"></dxi-total-item>
+                <dxi-total-item column="Carga" summaryType="sum" displayFormat="{0}"></dxi-total-item>
+                <dxi-total-item column="NroOps" summaryType="sum" displayFormat="{0}"></dxi-total-item>
+                <dxi-total-item column="Monto" summaryType="sum" displayFormat="S/ {0}" [valueFormat]="'#,##0'"></dxi-total-item>
+            </dxo-summary>
+        </dx-data-grid>
+    </div>
 
     <div>
-        <div class="section-header">
-            <mat-icon>two_wheeler</mat-icon>
-            Ventas Motos / Mototaxis — Global GO
+        <div class="section-header section-header-moto">
+            <mat-icon>groups</mat-icon>
+            Motos por Marca y Asesor
+            <span class="moto-nota">N° de motos</span>
         </div>
-        <dx-data-grid [dataSource]="detalleMotosGlobalGo" [showBorders]="true" [showColumnLines]="true"
-            [showRowLines]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true"
-            (onCellPrepared)="onCellPreparedResumen($event)" [hoverStateEnabled]="true">
+        <dx-data-grid class="grid-motos" [dataSource]="motosMarcaAsesor" [columns]="motosMarcaAsesorColumnas"
+            [summary]="motosMarcaAsesorResumen" [showBorders]="true" [showColumnLines]="true" [showRowLines]="true"
+            [rowAlternationEnabled]="true" [columnAutoWidth]="true" [hoverStateEnabled]="true"
+            noDataText="Sin motos en el periodo" (onCellPrepared)="onCellPreparedMoto($event)">
             <dxo-paging [enabled]="false"></dxo-paging>
-            <dxi-column dataField="Vendedor" caption="VENDEDOR" alignment="left" [minWidth]="110" />
-            <dxi-column *ngFor="let tipo of tiposProductoGlobalGo"
-                [dataField]="tipo" [caption]="tipo" alignment="center"
-                dataType="number" [format]="'S/ #,##0'" />
-            <dxi-column dataField="TotalOps" caption="N° OPS" alignment="center"
-                dataType="number" [width]="80" />
-            <dxi-column dataField="Total" caption="TOTAL" alignment="center"
-                dataType="number" [format]="'S/ #,##0'" />
-            <dxo-summary>
-                <dxi-total-item alignment="left" column="Vendedor" displayFormat="TOTAL"></dxi-total-item>
-                <dxi-total-item column="Total" summaryType="sum" displayFormat="S/ {0}"
-                    [valueFormat]="'#,##0'"></dxi-total-item>
-                <dxi-total-item column="TotalOps" summaryType="sum" displayFormat="{0}"></dxi-total-item>
-            </dxo-summary>
         </dx-data-grid>
     </div>
 </div>
