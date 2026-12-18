@@ -1,0 +1,129 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   CAPA CELULAR / TABLET (global, para TODOS los módulos)
+   Se carga después de styles.css. En laptop/PC no aplica nada de esto.
+     · Tablet + celular: ≤1024px o pantalla táctil sin mouse.
+     · Celular: ≤768px.
+   Regla principal: en pantalla chica NADA queda fijo arriba (filtros/KPIs); la
+   página entera se desliza, así el contenido usa toda la pantalla.
+   Módulo nuevo: usa las clases de siempre (.vd-shell, .form, .kpi-grid,
+   .card-resumen, .tabla-row-2) y queda adaptado solo.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ───────── Tablet y celular ───────── */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  /* Un solo scroll: el de la página */
+  .contenido > * { height: auto !important; }
+  .contenido .vd-shell { display: block; height: auto; }
+  .contenido .vd-scroll { overflow: visible; padding-right: 0; }
+  .contenido .vd-view { display: block; }
+  .contenido .rg-scroll { max-height: none !important; overflow: visible !important; padding-right: 0 !important; }
+
+  /* Los íconos de cabecera no se aplastan */
+  .contenido :is(.vl-ico, .sg-ico, .aa-head-ico, .lh-ico, .ea-ico, .lk-ico, .vtp-ico, .modo-ico),
+  .contenido mat-icon { flex-shrink: 0 !important; }
+
+  /* Post Venta: 4 gráficos → 2 por fila */
+  .contenido .charts-box.dx-box-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto !important; }
+  .contenido .charts-box.dx-box-flex > .dx-item { min-width: 0; }
+
+  /* Textos de ayuda: se leen como párrafo, no en columnitas */
+  .contenido :is(.sg-nota, .mp-aviso) { display: block !important; }
+  .contenido :is(.sg-nota, .mp-aviso) mat-icon { vertical-align: middle; }
+  .contenido .cs-cal-leyenda { flex-wrap: wrap; white-space: normal; }
+}
+
+/* ───────── Tablet: filtros en columnas parejas ───────── */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .contenido .kpi-container { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .contenido .firstContainer { flex-wrap: wrap; }
+  .contenido .firstContainer > * { flex: 1 1 320px; min-width: 0; max-width: 100%; }
+}
+
+/* ───────── Celular ───────── */
+@media (max-width: 768px) {
+  /* Filtros: 2 por fila y a lo ancho, en vez de uno por fila con espacio vacío */
+  .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
+    .lk-form, .lk-form-row, .vtp-form, .vtp-form-row, .cgs-filtros, .ev-form, .pz-controls, .cs-form, .gs-form, .ar-filtros,
+    .cd-filtros, .cc-form, .ml-fechas, .logi-filtros, .gps-acciones, .mp-form) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px !important;
+    align-items: center;
+    width: 100% !important;
+    max-width: none !important;
+    margin-left: 0 !important;
+  }
+  .contenido :is(form.form, .cs-form, .gs-form, .cc-form, .cgs-filtros, .logi-filtros) { padding: 10px 12px !important; margin-bottom: 10px !important; }
+  .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
+    .lk-form, .lk-form-row, .vtp-form, .vtp-form-row, .cgs-filtros, .ev-form, .pz-controls, .cs-form, .gs-form, .ar-filtros,
+    .cd-filtros, .cc-form, .ml-fechas, .logi-filtros, .gps-acciones, .mp-form) > *:not(input[type='file'], mat-icon) {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+  /* Los campos largos (listas de varios, pestañas, notas) toman la fila completa */
+  .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
+    .lk-form, .lk-form-row, .vtp-form, .vtp-form-row, .cgs-filtros, .ev-form, .pz-controls, .cs-form, .gs-form, .ar-filtros,
+    .cd-filtros, .cc-form, .ml-fechas, .gps-acciones, .mp-form) > :is(dx-tag-box, div:not([class*='campo']):not([class*='field']):not(.lf), span, form, p, small) {
+    grid-column: 1 / -1;
+  }
+  .contenido .logi-filtros > div > :is(dx-date-box, dx-select-box) { width: 100% !important; }
+  /* Botones de los filtros: el texto largo baja de línea en vez de salirse */
+  .contenido :is(form.form, .ra-filtros, .ac-row, .pb-barra, .lk-form, .lk-form-row, .cs-form, .gs-form, .cc-form, .logi-filtros) > button {
+    height: auto !important; min-height: 36px; padding: 6px 10px !important; line-height: 1.2; justify-content: center; }
+  .contenido form.form > .d-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; }
+  .contenido form.form > .d-flex > * { width: auto !important; min-width: 0 !important; }
+  .contenido .cc-form { padding: 0 !important; }
+  .contenido .cal-leyenda { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  /* Más sitio para el texto de la fecha/lista: botón desplegable angosto */
+  .contenido :is(dx-date-box, dx-select-box) .dx-dropdowneditor-button { width: 28px; min-width: 28px; }
+  .contenido :is(dx-date-box, dx-select-box) .dx-dropdowneditor-button .dx-button-content { padding: 0 !important; }
+  .contenido :is(dx-date-box, dx-select-box).dx-editor-outlined .dx-texteditor-input { padding-left: 8px; padding-right: 2px; }
+
+  /* Cabecera del módulo: más corta */
+  .contenido :is(h1, h2) { font-size: 17px !important; line-height: 1.25 !important; }
+
+  /* KPIs: tarjetas compactas */
+  .contenido .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; margin: 10px 0 !important; }
+  .contenido .kpi-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .contenido :is(.cs-kpis, .rg-kpis) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .contenido .cs-kpis { width: 100%; }
+  .contenido :is(.cs-kpis, .rg-kpis) > * { min-width: 0 !important; width: auto !important; }
+  .contenido .grafico-card { box-sizing: border-box; min-width: 0 !important; max-width: 100%; }
+  .contenido .card-resumen { padding: 9px 6px !important; display: flex; flex-direction: column; justify-content: space-between; }
+  .contenido .card-resumen .titulo { font-size: 10px !important; letter-spacing: 0 !important; margin-bottom: 5px !important; line-height: 1.2; }
+  .contenido .card-resumen .valor { font-size: 15.5px !important; white-space: nowrap; }
+
+  /* Cierre de Gestión: KPIs 2 por fila (antes se salían por el costado) y tablas una debajo de otra */
+  .contenido .kpi-container { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
+  .contenido .kpi-container > .kpi-card { min-width: 0 !important; padding: 10px 12px !important; }
+  .contenido .kpi-container .kpi-value { font-size: 1.5rem !important; }
+  .contenido .kpi-container .kpi-icon { display: none; }
+  .contenido .kpi-container .kpi-title { font-size: 10.5px; letter-spacing: .4px; }
+  .contenido .kpi-container .kpi-sub { flex-wrap: wrap; gap: 2px 8px; }
+  .contenido .firstContainer { flex-direction: column !important; gap: 14px !important; }
+  .contenido .firstContainer > * { width: 100% !important; min-width: 0; }
+
+  /* Tablas que iban lado a lado: una por fila, a todo el ancho */
+  .contenido .tabla-row-2 { flex-direction: column !important; gap: 10px !important; }
+  .contenido .tabla-row-2 > div { flex: none !important; width: 100%; }
+  .contenido .section-header { margin: 14px 0 8px !important; padding: 8px 12px !important; font-size: 12px !important; }
+
+  /* Post Venta */
+  .contenido .charts-box.dx-box-flex { grid-template-columns: minmax(0, 1fr); }
+  .contenido .dashboard-box.dx-box-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto !important; gap: 4px; }
+  .contenido .dashboard-box .metric-card { border-right: 0; padding: 6px; }
+
+  /* Pizarra de metas: una tarjeta por fila (las cifras se cortaban) */
+  .contenido .pz-kpis { grid-template-columns: minmax(0, 1fr) !important; gap: 8px !important; }
+
+  /* Campos: con menos de 16px el iPhone hace zoom solo al tocar y descuadra la pantalla */
+  .contenido :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+  .dx-overlay-wrapper :is(.dx-texteditor-input, select, textarea) { font-size: 16px !important; }
+  .contenido .dx-datagrid :is(.dx-texteditor-input, input) { font-size: 14px !important; }
+
+  /* Deslizar una tabla de costado no mueve la página */
+  .contenido .dx-scrollable-container { overscroll-behavior-x: contain; }
+}

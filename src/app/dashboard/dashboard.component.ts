@@ -474,18 +474,22 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return nombres.length ? nombres.join(', ') : (u.sede || '—');
   }
 
-  // Ajusta el layout a móvil (≤768px): el sidebar pasa a ser un cajón (drawer)
+  // Ajusta el layout a celular/tablet (≤1024px): el sidebar pasa a ser un cajón (drawer)
   // que arranca cerrado; en escritorio queda visible.
   @HostListener('window:resize')
   onResize(): void { this.aplicarViewport(); }
 
   private aplicarViewport(): void {
-    const mobile = window.innerWidth <= 768;
+    const mobile = window.innerWidth <= 1024;
     if (mobile !== this.isMobile) {
       this.isMobile = mobile;
       this.sidebarVisible = !mobile;
     }
   }
+
+  // Botón "subir" (celular/tablet): aparece al bajar una pantalla completa
+  mostrarSubir = false;
+  onScrollContenido(el: HTMLElement): void { this.mostrarSubir = this.isMobile && el.scrollTop > el.clientHeight; }
 
   toggleSidebar() { this.sidebarVisible = !this.sidebarVisible; }
 
@@ -506,6 +510,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   selectModule(modulo?: string) {
     this.moduloSeleccionado = modulo ?? '';
+    this.mostrarSubir = false;
     this.celebrar();
     if (this.isMobile) this.sidebarVisible = false;   // cierra el drawer al elegir
   }

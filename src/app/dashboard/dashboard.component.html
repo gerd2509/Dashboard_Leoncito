@@ -130,7 +130,7 @@
       </div>
     </header>
 
-    <section class="contenido">
+    <section class="contenido" #contenido (scroll)="onScrollContenido(contenido)">
       @switch (moduloSeleccionado) {
                 @case ('agendamientos') { @defer (on immediate) { <app-agendamientos></app-agendamientos> } }
                 @case ('agendamientos-campo') { @defer (on immediate) { <app-agendamientos-campo></app-agendamientos-campo> } }
@@ -203,6 +203,8 @@
                 @case ('seguridad') { @defer (on immediate) { <app-seguridad></app-seguridad> } }
       }
     </section>
+    <button class="btn-subir" *ngIf="mostrarSubir" type="button" aria-label="Volver arriba"
+      (click)="contenido.scrollTo({ top: 0, behavior: 'smooth' })"><mat-icon>arrow_upward</mat-icon></button>
   </div>
 </div>
 

@@ -776,7 +776,7 @@
 .hamburger { display: none; }
 .sidebar-backdrop { display: none; }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   /* El chevron de escritorio no aplica en móvil */
   .toggle-panel { display: none !important; }
 
@@ -811,9 +811,9 @@
     transform: translateX(-100%);
     transition: transform 0.28s ease;
     z-index: 1200;
-    box-shadow: 4px 0 26px rgba(15, 25, 50, 0.35);
+    box-shadow: none;   /* cerrado no deja sombra en el borde de la pantalla */
   }
-  .dashboard-container:not(.menu-hidden) .sidebar { transform: translateX(0); }
+  .dashboard-container:not(.menu-hidden) .sidebar { transform: translateX(0); box-shadow: 4px 0 26px rgba(15, 25, 50, 0.35); }
 
   /* En móvil no existe el modo "colapsado" (64px): siempre ancho completo */
   .sidebar.collapsed { width: 84%; min-width: 0; }
@@ -840,6 +840,16 @@
   .contenido { padding: 12px 12px; }
   .topbar-user .user-nombre { display: none; }
   .topbar-user .user-sede { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* Alto real de la pantalla: 100vh en el celular incluye la barra del navegador y tapaba el final */
+@supports (height: 100dvh) { .dashboard-container { height: 100dvh; } }
+
+/* Botón flotante para volver arriba (celular/tablet) */
+.btn-subir {
+  position: fixed; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 50;
+  display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%;
+  background: #1A5FAD; color: #fff; box-shadow: 0 6px 18px rgba(26, 95, 173, .45); cursor: pointer;
 }
 
 /* Pantallas muy chicas: menú aún más ancho */
