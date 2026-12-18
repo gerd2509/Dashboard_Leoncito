@@ -20,7 +20,7 @@
     </div>
 
     <p class="ma-nota">
-      <ng-container *ngIf="vista === 'atrasados' && !verAnteriores">Atrasados de los últimos 7 días. </ng-container>
+      <ng-container *ngIf="vista === 'atrasados' && !verAnteriores">Atrasados de los últimos 7 días, solo de este mes. </ng-container>
       El cliente sale de la lista cuando registras su gestión.
     </p>
 
@@ -30,21 +30,21 @@
     <div class="ma-vacio" *ngIf="!error && !cargando && !filas.length">
       <mat-icon>task_alt</mat-icon>
       {{ vista === 'hoy' ? 'No tienes agendamientos pendientes para hoy.'
-        : vista === 'proximos' ? 'No tienes agendamientos próximos.' : 'No tienes atrasados de los últimos 7 días.' }}
+        : vista === 'proximos' ? 'No tienes agendamientos próximos.' : 'No tienes atrasados de los últimos 7 días en este mes.' }}
     </div>
 
     <div class="ma-lista" *ngIf="!error">
       <article class="ma-item" *ngFor="let a of visibles; trackBy: porId" [class.atrasado]="a.dias > 0" [class.prox]="a.dias < 0">
         <div class="ma-cuando">{{ cuando(a) }}<small *ngIf="a.dias > 0">de atraso</small></div>
         <div class="ma-info">
-          <div class="ma-nom">{{ a.cliente || 'Cliente sin nombre' }} <span class="ma-org" [attr.data-o]="a.fuente">{{ a.fuente }}</span></div>
+          <div class="ma-nom">{{ a.cliente || 'Cliente sin nombre' }} <span class="ma-org" [attr.data-o]="a.fuente">{{ a.fuente }}</span>
+            <span class="ma-prod" *ngIf="a.producto || a.motivo">{{ a.producto }}<ng-container *ngIf="a.producto && a.motivo"> · </ng-container>{{ a.motivo }}</span></div>
           <div class="ma-datos">
             <span><mat-icon>event</mat-icon>{{ pactado(a) }}</span>
             <span *ngIf="a.celular"><mat-icon>call</mat-icon>{{ a.celular }}</span>
             <span *ngIf="a.dni"><mat-icon>badge</mat-icon>{{ a.dni }}</span>
           </div>
-          <div class="ma-prod" *ngIf="a.producto || a.motivo">{{ a.producto }}<ng-container *ngIf="a.producto && a.motivo"> · </ng-container>{{ a.motivo }}</div>
-          <div class="ma-com" *ngIf="a.comentario">“{{ a.comentario }}”</div>
+          <div class="ma-com" *ngIf="a.comentario" [title]="a.comentario">“{{ a.comentario }}”</div>
         </div>
         <div class="ma-acc">
           <!-- Teléfono: llama. Laptop: copia el número, porque ahí "tel:" no marca -->
@@ -53,7 +53,7 @@
             <mat-icon>{{ copiado === a.id ? 'check' : 'content_copy' }}</mat-icon> {{ copiado === a.id ? 'Copiado' : 'Copiar n.º' }}
           </button>
           <a *ngIf="a.celular" class="ma-btn wsp" [href]="'https://wa.me/51' + a.celular" target="_blank" rel="noopener"><mat-icon>chat</mat-icon> WhatsApp</a>
-          <button *ngIf="puedeAtender(a)" type="button" class="ma-btn reg" (click)="atender(a)"><mat-icon>edit_note</mat-icon> Registrar gestión</button>
+          <button *ngIf="puedeAtender(a)" type="button" class="ma-btn reg" (click)="atender(a)"><mat-icon>edit_note</mat-icon> Registrar<span class="ma-largo">gestión</span></button>
         </div>
       </article>
     </div>
@@ -61,7 +61,7 @@
     <div class="ma-pie" *ngIf="!error && !cargando">
       <button type="button" class="ma-link" *ngIf="filas.length > limite" (click)="mas()">Mostrar más ({{ filas.length - limite }} restantes)</button>
       <button type="button" class="ma-link" *ngIf="vista === 'atrasados' && anteriores.length" (click)="verAnteriores = !verAnteriores">
-        {{ verAnteriores ? 'Ocultar anteriores' : 'Ver anteriores, de más de 7 días (' + anteriores.length + ')' }}</button>
+        {{ verAnteriores ? 'Ver solo los últimos 7 días' : 'Ver los demás de este mes (' + anteriores.length + ')' }}</button>
     </div>
   </div>
 </section>

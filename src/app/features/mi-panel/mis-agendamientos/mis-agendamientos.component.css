@@ -29,7 +29,7 @@
 .ma-vacio { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 26px 12px; color: #5d748b; font-size: 14px; background: #f7fafd; border-radius: 12px; }
 
 .ma-lista { display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow-y: auto; }
-.ma-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #e1eaf5; border-radius: 12px; flex: none; }
+.ma-item { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border: 1px solid #e1eaf5; border-radius: 12px; flex: none; }
 .ma-cuando { flex: 0 0 88px; text-align: center; padding: 8px 4px; border-radius: 10px; font-size: 13.5px; font-weight: 800; color: #1A5FAD; background: #e8f1fb; }
 .ma-cuando small { display: block; font-size: 10.5px; font-weight: 600; }
 .atrasado .ma-cuando { color: #b32020; background: #fdecec; }
@@ -39,17 +39,17 @@
 .ma-org { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #e8f1fb; color: #1A5FAD; vertical-align: middle; white-space: nowrap; }
 .ma-org[data-o='KOMMO'] { background: #ece7fb; color: #5a36b0; }
 .ma-org[data-o='MARKET PLACE'] { background: #fff0e0; color: #a84c00; }
-.ma-datos { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 4px 0; }
+.ma-datos { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 2px 0; }
 .ma-datos span { display: inline-flex; align-items: center; gap: 4px; }
 .ma-datos mat-icon { font-size: 15px; width: 15px; height: 15px; color: #7f95ab; }
-.ma-prod { font-weight: 700; font-size: 12.5px; }
-.ma-com { font-style: italic; color: #5d748b; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ma-acc { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 218px; }
-.ma-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 11px; border-radius: 9px; border: 1px solid #cfdff1; background: #fff; color: #1A5FAD; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer; flex: 1 1 auto; }
+.ma-prod { margin-left: 6px; font-weight: 700; font-size: 12px; color: #40566f; }
+.ma-com { font-style: italic; color: #5d748b; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.ma-acc { display: flex; justify-content: flex-end; gap: 6px; flex: none; }
+.ma-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 11px; border-radius: 9px; border: 1px solid #cfdff1; background: #fff; color: #1A5FAD; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer; white-space: nowrap; }
 .ma-btn mat-icon { font-size: 17px; width: 17px; height: 17px; }
 .ma-btn.copiar { min-width: 104px; } .ma-btn.copiar.ok { color: #1b7a3d; border-color: #bfe3cb; background: #eef9f1; }
 .ma-btn.wsp { color: #1b7a3d; border-color: #bfe3cb; }
-.ma-btn.reg { background: #1A5FAD; border-color: #1A5FAD; color: #fff; flex-basis: 100%; }
+.ma-btn.reg { background: #1A5FAD; border-color: #1A5FAD; color: #fff; }
 .ma-btn:hover { filter: brightness(.96); }
 .ma-pie { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin-top: 10px; }
 .ma-link { border: 0; background: none; padding: 6px; color: #1A5FAD; font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
@@ -58,6 +58,7 @@
 .ma-previo .ma-org[data-o='KOMMO'] { background: #ece7fb; } .ma-previo .ma-org[data-o='MARKET PLACE'] { background: #fff0e0; }
 .ma-previo div { margin-top: 3px; font-style: italic; color: #4a6079; }
 
+@media (max-width: 1100px) { .ma-largo { display: none; } }
 @media (max-width: 760px) {
   .ma-body { padding: 0 12px 14px; }
   .ma-head { padding: 12px; gap: 9px; flex-wrap: wrap; }
@@ -67,6 +68,8 @@
   .ma-xls { flex: 1; justify-content: center; }
   .ma-item { flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 12px; }
   .ma-cuando { flex-basis: 80px; font-size: 12.5px; white-space: nowrap; } .ma-info { flex: 1 1 0; }
-  .ma-acc { flex: 1 1 100%; } .ma-btn { height: 40px; }
+  .ma-acc { flex: 1 1 100%; } .ma-btn { height: 38px; flex: 1 1 auto; padding: 0 8px; }
+  .ma-largo { display: none; } .ma-prod { display: block; margin: 2px 0 0; }
+  .ma-com { -webkit-line-clamp: 2; line-clamp: 2; }
   .ma-lista { max-height: none; }
 }

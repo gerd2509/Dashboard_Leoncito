@@ -21,7 +21,7 @@ export interface AgendaPendiente {
 export interface ResumenAgenda { hoy: number; atrasados: number; anteriores: number; }
 type Vista = 'hoy' | 'atrasados' | 'proximos';
 
-/** Atrasados que se muestran primero; los más antiguos quedan en "Ver anteriores". */
+/** Atrasados que se muestran primero; los más antiguos del mes quedan en "Ver los demás". */
 const DIAS_RECIENTES = 7;
 const POR_PAGINA = 30;
 
@@ -81,7 +81,9 @@ export class MisAgendamientosComponent implements OnInit {
         const filas = (r?.rows || []).map(x => ({ ...x, hora: this.horaLaboral(x.hora) }));
         const porHora = (a: AgendaPendiente, b: AgendaPendiente) => (a.hora || '99').localeCompare(b.hora || '99');
         this.hoy = filas.filter(x => x.dias === 0).sort(porHora);
-        const atrasados = filas.filter(x => x.dias > 0).sort((a, b) => a.dias - b.dias || porHora(a, b));
+        // Atrasados: solo los pactados para el mes en curso (pedido del usuario).
+        const mes = r.hoy.slice(0, 7);
+        const atrasados = filas.filter(x => x.dias > 0 && x.fecha.slice(0, 7) === mes).sort((a, b) => a.dias - b.dias || porHora(a, b));
         this.recientes = atrasados.filter(x => x.dias <= DIAS_RECIENTES);
         this.anteriores = atrasados.filter(x => x.dias > DIAS_RECIENTES);
         this.proximos = filas.filter(x => x.dias < 0).sort((a, b) => b.dias - a.dias || porHora(a, b));
