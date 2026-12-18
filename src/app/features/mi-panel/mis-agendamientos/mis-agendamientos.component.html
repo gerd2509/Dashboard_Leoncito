@@ -1,0 +1,79 @@
+<section class="ma-panel" id="mis-agendamientos" [class.open]="abierto">
+  <button class="ma-head" type="button" (click)="abierto = !abierto" [attr.aria-expanded]="abierto">
+    <span class="ma-ico"><mat-icon>event_available</mat-icon></span>
+    <span class="ma-title">Mis agendamientos</span>
+    <span class="ma-sum" *ngIf="!error && !(cargando && !hoy.length && !atrasadosTotal)">
+      <b>{{ hoy.length }}</b> hoy · <b class="rojo">{{ atrasadosTotal }}</b> atrasados</span>
+    <mat-icon class="ma-chev">expand_more</mat-icon>
+  </button>
+
+  <div class="ma-body" *ngIf="abierto">
+    <div class="ma-barra">
+      <div class="ma-tabs">
+        <button type="button" [class.on]="vista === 'hoy'" (click)="ver('hoy')">Hoy <i>{{ hoy.length }}</i></button>
+        <button type="button" class="venc" [class.on]="vista === 'atrasados'" (click)="ver('atrasados')">Atrasados <i>{{ atrasadosTotal }}</i></button>
+        <button type="button" [class.on]="vista === 'proximos'" (click)="ver('proximos')">Próximos <i>{{ proximos.length }}</i></button>
+      </div>
+      <button type="button" class="ma-xls" [disabled]="!filas.length" (click)="exportar()"><mat-icon>file_download</mat-icon> Descargar Excel</button>
+      <button type="button" class="ma-ref" [disabled]="cargando" (click)="cargar()" title="Actualizar" aria-label="Actualizar">
+        <mat-icon [class.gira]="cargando">refresh</mat-icon></button>
+    </div>
+
+    <p class="ma-nota">
+      <ng-container *ngIf="vista === 'atrasados' && !verAnteriores">Atrasados de los últimos 7 días. </ng-container>
+      El cliente sale de la lista cuando registras su gestión.
+    </p>
+
+    <div class="ma-vacio" *ngIf="error"><mat-icon>cloud_off</mat-icon> No se pudieron cargar tus agendamientos.
+      <button type="button" class="ma-link" (click)="cargar()">Reintentar</button></div>
+    <div class="ma-vacio" *ngIf="!error && cargando && !filas.length">Cargando tus agendamientos…</div>
+    <div class="ma-vacio" *ngIf="!error && !cargando && !filas.length">
+      <mat-icon>task_alt</mat-icon>
+      {{ vista === 'hoy' ? 'No tienes agendamientos pendientes para hoy.'
+        : vista === 'proximos' ? 'No tienes agendamientos próximos.' : 'No tienes atrasados de los últimos 7 días.' }}
+    </div>
+
+    <div class="ma-lista" *ngIf="!error">
+      <article class="ma-item" *ngFor="let a of visibles; trackBy: porId" [class.atrasado]="a.dias > 0" [class.prox]="a.dias < 0">
+        <div class="ma-cuando">{{ cuando(a) }}<small *ngIf="a.dias > 0">de atraso</small></div>
+        <div class="ma-info">
+          <div class="ma-nom">{{ a.cliente || 'Cliente sin nombre' }} <span class="ma-org" [attr.data-o]="a.fuente">{{ a.fuente }}</span></div>
+          <div class="ma-datos">
+            <span><mat-icon>event</mat-icon>{{ pactado(a) }}</span>
+            <span *ngIf="a.celular"><mat-icon>call</mat-icon>{{ a.celular }}</span>
+            <span *ngIf="a.dni"><mat-icon>badge</mat-icon>{{ a.dni }}</span>
+          </div>
+          <div class="ma-prod" *ngIf="a.producto || a.motivo">{{ a.producto }}<ng-container *ngIf="a.producto && a.motivo"> · </ng-container>{{ a.motivo }}</div>
+          <div class="ma-com" *ngIf="a.comentario">“{{ a.comentario }}”</div>
+        </div>
+        <div class="ma-acc">
+          <a *ngIf="a.celular" class="ma-btn llamar" [href]="'tel:+51' + a.celular"><mat-icon>call</mat-icon> Llamar</a>
+          <a *ngIf="a.celular" class="ma-btn wsp" [href]="'https://wa.me/51' + a.celular" target="_blank" rel="noopener"><mat-icon>chat</mat-icon> WhatsApp</a>
+          <button *ngIf="puedeAtender(a)" type="button" class="ma-btn reg" (click)="atender(a)"><mat-icon>edit_note</mat-icon> Registrar gestión</button>
+        </div>
+      </article>
+    </div>
+
+    <div class="ma-pie" *ngIf="!error && !cargando">
+      <button type="button" class="ma-link" *ngIf="filas.length > limite" (click)="mas()">Mostrar más ({{ filas.length - limite }} restantes)</button>
+      <button type="button" class="ma-link" *ngIf="vista === 'atrasados' && anteriores.length" (click)="verAnteriores = !verAnteriores">
+        {{ verAnteriores ? 'Ocultar anteriores' : 'Ver anteriores, de más de 7 días (' + anteriores.length + ')' }}</button>
+    </div>
+  </div>
+</section>
+
+<dx-popup [visible]="!!atendiendo" (onHiding)="atendiendo = null" [showTitle]="true" title="Registrar gestión del agendamiento"
+  [dragEnabled]="false" [hideOnOutsideClick]="false" [showCloseButton]="true" width="96%" height="92%" [maxWidth]="980">
+  <div *dxTemplate="let d of 'content'">
+    <div class="ma-scroll">
+      <ng-container *ngIf="atendiendo as a">
+        <div class="ma-previo">
+          <b>{{ a.cliente || 'Cliente sin nombre' }}</b> · {{ pactado(a) }}<ng-container *ngIf="a.producto"> · {{ a.producto }}</ng-container>
+          <div *ngIf="a.comentario">“{{ a.comentario }}”</div>
+        </div>
+        <app-registro-gestion *ngIf="a.fuente === 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()"></app-registro-gestion>
+        <app-registro-kommo *ngIf="a.fuente !== 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()"></app-registro-kommo>
+      </ng-container>
+    </div>
+  </div>
+</dx-popup>

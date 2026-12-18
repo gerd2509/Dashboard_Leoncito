@@ -472,3 +472,7 @@ mat-icon.girando { animation: mp-spin .8s linear infinite; }
 .mm-pres span { font-size: 11px; font-weight: 800; border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
 .mm-pres .pres-si { background: #E5F5EE; color: #17845F; }
 .mm-pres .pres-no { background: #FFF1E0; color: #B35C00; }
+
+/* Agendamientos dentro de la alerta de inicio */
+.msm-agenda { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: #e8f1fb; color: #1E3A5F; font-size: 14px; text-align: left; }
+.msm-agenda mat-icon { color: #1A5FAD; flex: none; }

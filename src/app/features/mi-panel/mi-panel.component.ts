@@ -27,10 +27,11 @@ interface HistMes {
 
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
 import { LionIconComponent } from '../../shared/lion-icon/lion-icon.component';
+import { MisAgendamientosComponent, ResumenAgenda } from './mis-agendamientos/mis-agendamientos.component';
 
 @Component({
   selector: 'app-mi-panel',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, LionIconComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, LionIconComponent, MisAgendamientosComponent],
   templateUrl: './mi-panel.component.html',
   styleUrl: './mi-panel.component.css',
 })
@@ -190,7 +191,19 @@ export class MiPanelComponent implements OnInit, OnDestroy {
   private segHablando = false;
   private segAudio: HTMLAudioElement | null = null;
   cerrarSegBanner(): void { this.segBannerVisible = false; }
-  cerrarSegModal(): void { this.segModal = false; this.detenerAlarma(); }
+  cerrarSegModal(): void { this.segModal = false; this.segModalCerrado = true; this.detenerAlarma(); }
+  private segModalCerrado = false;   // la alerta sale una sola vez por entrada al panel
+  /** Agendamientos por atender (Realzza y Call), para la misma alerta de inicio. */
+  agenda: ResumenAgenda = { hoy: 0, atrasados: 0, anteriores: 0 };
+  onResumenAgenda(r: ResumenAgenda): void {
+    this.agenda = r;
+    if (r.hoy || r.atrasados) this.abrirAlerta();
+  }
+  private abrirAlerta(): void {
+    if (this.segModal || this.segModalCerrado) return;
+    this.segModal = true;
+    this.reproducirAlarma();
+  }
   get segVencidos(): number { return this.segAlertas.filter((x) => x.vencido).length; }
 
   ngOnDestroy(): void { this.detenerAlarma(); }
@@ -608,7 +621,7 @@ export class MiPanelComponent implements OnInit, OnDestroy {
         this.segAlertas = alertas.sort((a, b) => b.dias - a.dias);
         this.segCargando = false;
         // Modal bloqueante al centro + alarma (se cierra con OK).
-        if (this.segAlertas.length) { this.segModal = true; this.reproducirAlarma(); }
+        if (this.segAlertas.length) this.abrirAlerta();
       },
       error: () => { this.segAlertas = []; this.segCargando = false; },
     });

@@ -36,6 +36,11 @@
       <div class="mp-seg-modal">
         <div class="msm-ico"><mat-icon>notifications_active</mat-icon></div>
         <h3>¡Tienes clientes por llamar!</h3>
+        <div class="msm-agenda" *ngIf="agenda.hoy || agenda.atrasados">
+          <mat-icon>event_available</mat-icon>
+          <span>Agendamientos: <b>{{ agenda.hoy }}</b> para hoy · <b>{{ agenda.atrasados }}</b> atrasado(s) de los últimos 7 días</span>
+        </div>
+        <ng-container *ngIf="segAlertas.length">
         <div class="msm-num">{{ segAlertas.length }}</div>
         <p class="msm-txt">
           Sin contacto hace <b>3 días o más</b><span *ngIf="segVencidos"> · <b>{{ segVencidos }}</b> atrasado(s) (≥7 días)</span>.
@@ -50,6 +55,7 @@
           </li>
         </ul>
         <p class="msm-mas" *ngIf="segAlertas.length > 5">y {{ segAlertas.length - 5 }} más… (ver lista completa abajo)</p>
+        </ng-container>
         <button class="msm-ok" type="button" (click)="cerrarSegModal()"><mat-icon>check_circle</mat-icon> OK, entendido</button>
       </div>
     </div>
@@ -60,6 +66,9 @@
       <span>Tienes <b>{{ segAlertas.length }}</b> cliente(s) sin contacto hace 3 días o más. Vuelve a llamarlos — revisa la lista abajo.</span>
       <button class="mp-seg-x" type="button" (click)="cerrarSegBanner()"><mat-icon>close</mat-icon></button>
     </div>
+
+    <!-- ══════════ MIS AGENDAMIENTOS — hoy / atrasados / próximos (Realzza y Call) ══════════ -->
+    <app-mis-agendamientos *ngIf="esRealzza || esCall" (resumen)="onResumenAgenda($event)" (registrado)="cargarGestiones()"></app-mis-agendamientos>
 
     <!-- Tarjeta con el detalle -->
     <section class="mp-panel seg" *ngIf="esRealzza && (segAlertas.length || segCargando)" [class.open]="abiertos['seg']">

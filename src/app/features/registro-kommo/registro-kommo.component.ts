@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, inject } from '@angular/core';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -7,6 +7,7 @@ import { GestionKommoService, GestionKommo } from '../../services/gestion-kommo.
 import { ASESORES_CALL } from '../../shared/asesores';
 import { canalDeUsuario, asesorGestion, esGestorTiendaRealzza, sedeRealzzaDeUsuario, Canal } from '../../shared/canal-usuario';
 import { CapSedesService } from '../../services/cap-sedes.service';
+import type { AgendaPendiente } from '../mi-panel/mis-agendamientos/mis-agendamientos.component';
 
 // Modelo del formulario (todos string para el binding de DevExtreme).
 interface FormKommo {
@@ -49,6 +50,10 @@ export class RegistroKommoComponent implements OnInit {
   private srv = inject(GestionKommoService);
   private snack = inject(MatSnackBar);
   private cap = inject(CapSedesService);
+
+  /** Atender un agendamiento desde Mi Panel: precarga al cliente y avisa al guardar. */
+  @Input() agendamiento: AgendaPendiente | null = null;
+  @Output() registrado = new EventEmitter<void>();
 
   // Opciones (valores reales de la data KOMMO).
   readonly estados = ['CONTACTO', 'NO CONTACTO'];
@@ -110,6 +115,7 @@ export class RegistroKommoComponent implements OnInit {
   ngOnInit(): void {
     this.canal = this.canalesPermitidos[0];
     this.resetForm();
+    if (this.agendamiento) this.precargar(this.agendamiento);
     if (this.gestorTienda) this.cap.vendedoresActivos(sedeRealzzaDeUsuario(this.auth.getUsuario())).then(l => this.asesoresGestor = l);
     else if (this.canalesPermitidos.includes('REALZZA')) this.cap.vendedoresActivos('REALZZA CHICLAYO').then(l => this.asesoresChiclayo = l.slice().sort());
   }
@@ -128,6 +134,18 @@ export class RegistroKommoComponent implements OnInit {
     if (this.canal === 'REALZZA' && this.sedeFijoRealzza) this.f.sede = this.sedeFijoRealzza;
     this.fechaLead = this.fechaAgend = this.horaAgend = this.fechaDeriv = this.horaDeriv = null;
     this.intento = false;   // form limpio → sin marcas rojas hasta la próxima interacción
+  }
+
+  /** Datos del cliente del agendamiento; el estado y el resultado los pone el asesor. */
+  private precargar(a: AgendaPendiente): void {
+    const p = a.previo;
+    Object.assign(this.f, {
+      dni_cliente: a.dni, celular_gestionado: a.celular, nombre_cliente: a.cliente, producto_interes: a.producto,
+      tipo_cliente: p['tipo_cliente'] || '', market_place: p['market_place'] || 'NO', mk_presupuesto: p['mk_presupuesto'] || 'NO',
+      sede: this.f.sede || p['sede'] || '',
+    });
+    const m = (p['fecha_lead_asignado'] || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) this.fechaLead = new Date(+m[3], +m[2] - 1, +m[1]);
   }
 
   private fmtFecha(d: Date | null): string {
@@ -202,12 +220,15 @@ export class RegistroKommoComponent implements OnInit {
     this.f.hora_interes_agend = this.fmtHora(this.horaAgend);
     this.f.fecha_interes_deriv = this.fmtFecha(this.fechaDeriv);
     this.f.hora_interes_deriv = this.fmtHora(this.horaDeriv);
+    // El producto precargado solo se guarda si el cliente sigue interesado.
+    if (this.agendamiento && !this.esInteresado) this.f.producto_interes = '';
     this.guardando = true;
     const payload: Partial<GestionKommo> = { ...(this.f as any), canal: this.canal, tienda: this.canal, registrado_por: this.registrador };
     this.srv.registrar(payload).subscribe({
       next: () => {
         this.guardando = false;
         this.toast('✔ Gestión registrada correctamente.');
+        if (this.agendamiento) { this.registrado.emit(); return; }
         const asesor = this.f.asesor, sede = this.f.sede;   // conserva para el siguiente
         this.resetForm();
         this.f.asesor = asesor; this.f.sede = sede;

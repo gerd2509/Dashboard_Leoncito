@@ -1,0 +1,71 @@
+:host { display: block; margin-top: 16px; }
+.ma-panel { background: #fff; border: 1px solid #e1eaf5; border-radius: 16px; box-shadow: 0 4px 14px rgba(20,49,90,.07); margin-bottom: 16px; overflow: hidden; }
+.ma-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px; border: 0; background: none; cursor: pointer; color: #1E3A5F; font: inherit; text-align: left; }
+.ma-head:hover { background: #f5f9fe; }
+.ma-ico { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #1A5FAD, #3b82d6); box-shadow: 0 5px 12px rgba(26,95,173,.3); }
+.ma-title { font-size: 16px; font-weight: 800; text-transform: uppercase; }
+.ma-sum { margin-left: auto; font-size: 13px; color: #5d748b; }
+.ma-sum b { color: #1E3A5F; } .ma-sum b.rojo { color: #C62828; }
+.ma-chev { color: #90a4ae; transition: transform .25s; flex: none; }
+.ma-sum + .ma-chev { margin-left: 0; } .ma-title + .ma-chev { margin-left: auto; }
+.ma-panel.open .ma-chev { transform: rotate(180deg); }
+.ma-body { padding: 0 18px 18px; }
+
+.ma-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ma-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #eef3fa; margin-right: auto; }
+.ma-tabs button { display: flex; align-items: center; gap: 7px; border: 0; border-radius: 9px; padding: 8px 14px; background: none; color: #4a6079; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.ma-tabs button.on { background: #fff; color: #1A5FAD; box-shadow: 0 1px 5px rgba(20,49,90,.16); }
+.ma-tabs button.venc.on { color: #C62828; }
+.ma-tabs i { font-style: normal; font-size: 12px; min-width: 22px; padding: 1px 6px; border-radius: 99px; text-align: center; background: #dbe6f4; color: #1E3A5F; }
+.ma-tabs .venc i { background: #fbdede; color: #a31f1f; }
+.ma-xls, .ma-ref { display: inline-flex; align-items: center; gap: 6px; height: 38px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ma-xls { padding: 0 14px; border: 0; background: #2E7D32; color: #fff; }
+.ma-ref { width: 38px; justify-content: center; border: 1px solid #d3e0ef; background: #fff; color: #1A5FAD; }
+.ma-xls:disabled, .ma-ref:disabled { opacity: .5; cursor: default; }
+.ma-xls mat-icon, .ma-ref mat-icon { font-size: 20px; width: 20px; height: 20px; }
+.gira { animation: ma-gira 1s linear infinite; }
+@keyframes ma-gira { to { transform: rotate(360deg); } }
+.ma-nota { margin: 10px 2px; font-size: 12.5px; color: #5d748b; }
+.ma-vacio { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 26px 12px; color: #5d748b; font-size: 14px; background: #f7fafd; border-radius: 12px; }
+
+.ma-lista { display: flex; flex-direction: column; gap: 8px; max-height: 560px; overflow-y: auto; }
+.ma-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #e1eaf5; border-radius: 12px; flex: none; }
+.ma-cuando { flex: 0 0 88px; text-align: center; padding: 8px 4px; border-radius: 10px; font-size: 13.5px; font-weight: 800; color: #1A5FAD; background: #e8f1fb; }
+.ma-cuando small { display: block; font-size: 10.5px; font-weight: 600; }
+.atrasado .ma-cuando { color: #b32020; background: #fdecec; }
+.prox .ma-cuando { color: #4a6079; background: #eef2f7; }
+.ma-info { flex: 1 1 auto; min-width: 0; font-size: 13px; color: #40566f; }
+.ma-nom { font-size: 14.5px; font-weight: 800; color: #1E3A5F; }
+.ma-org { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 700; background: #e8f1fb; color: #1A5FAD; vertical-align: middle; white-space: nowrap; }
+.ma-org[data-o='KOMMO'] { background: #ece7fb; color: #5a36b0; }
+.ma-org[data-o='MARKET PLACE'] { background: #fff0e0; color: #a84c00; }
+.ma-datos { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 4px 0; }
+.ma-datos span { display: inline-flex; align-items: center; gap: 4px; }
+.ma-datos mat-icon { font-size: 15px; width: 15px; height: 15px; color: #7f95ab; }
+.ma-prod { font-weight: 700; font-size: 12.5px; }
+.ma-com { font-style: italic; color: #5d748b; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ma-acc { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 218px; }
+.ma-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 11px; border-radius: 9px; border: 1px solid #cfdff1; background: #fff; color: #1A5FAD; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer; flex: 1 1 auto; }
+.ma-btn mat-icon { font-size: 17px; width: 17px; height: 17px; }
+.ma-btn.wsp { color: #1b7a3d; border-color: #bfe3cb; }
+.ma-btn.reg { background: #1A5FAD; border-color: #1A5FAD; color: #fff; flex-basis: 100%; }
+.ma-btn:hover { filter: brightness(.96); }
+.ma-pie { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px; margin-top: 10px; }
+.ma-link { border: 0; background: none; padding: 6px; color: #1A5FAD; font: inherit; font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.ma-previo { margin: 0 4px 12px; padding: 10px 14px; border-radius: 10px; background: #eef5fd; color: #1E3A5F; font-size: 13.5px; }
+.ma-previo div { margin-top: 3px; font-style: italic; color: #4a6079; }
+
+@media (max-width: 760px) {
+  .ma-body { padding: 0 12px 14px; }
+  .ma-head { padding: 12px; gap: 9px; flex-wrap: wrap; }
+  .ma-title { font-size: 14.5px; flex: 1; }
+  .ma-sum { order: 5; flex-basis: 100%; margin: 0; }
+  .ma-tabs { width: 100%; margin: 0; } .ma-tabs button { flex: 1; justify-content: center; padding: 8px 4px; gap: 5px; font-size: 13px; }
+  .ma-xls { flex: 1; justify-content: center; }
+  .ma-item { flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 12px; }
+  .ma-cuando { flex-basis: 80px; font-size: 12.5px; white-space: nowrap; } .ma-info { flex: 1 1 0; }
+  .ma-acc { flex: 1 1 100%; } .ma-btn { height: 40px; }
+  .ma-lista { max-height: none; }
+}
+.ma-scroll { height: 100%; overflow-y: auto; }
+.ma-scroll app-registro-gestion { display: block; }

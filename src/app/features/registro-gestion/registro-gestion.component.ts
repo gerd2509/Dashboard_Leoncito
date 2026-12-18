@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, EventEmitter, inject, Input, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,6 +9,7 @@ import { RegistroGestionService, GestionPayload, GestionRealzzaPayload, GestionC
 import { ASESORES_CALL } from '../../shared/asesores';
 import { asesorGestion, esGestorTiendaRealzza, sedeRealzzaDeUsuario, tiendaFijaRealzza } from '../../shared/canal-usuario';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
+import type { AgendaPendiente } from '../mi-panel/mis-agendamientos/mis-agendamientos.component';
 
 // ── Catálogos (fáciles de editar) ──────────────────────────────────────────────
 const TIPOS_GESTION = ['ENTREGA DE CARTA', 'LLAMADA TELEFONICA'];
@@ -152,6 +153,10 @@ export class RegistroGestionComponent implements OnInit {
   private cap = inject(CapSedesService);
   private api = inject(RegistroGestionService);
 
+  /** Atender un agendamiento desde Mi Panel: precarga al cliente y avisa al guardar. */
+  @Input() agendamiento: AgendaPendiente | null = null;
+  @Output() registrado = new EventEmitter<void>();
+
   readonly tipos = TIPOS_GESTION;
   readonly motivosContacto = MOTIVOS_CONTACTO;
   readonly motivosNoContacto = MOTIVOS_NO_CONTACTO;
@@ -213,6 +218,27 @@ export class RegistroGestionComponent implements OnInit {
   asesorFijo = false; // true cuando el asesor sale del login (vendedor de sede) → no se elige
 
   ngOnInit(): void {
+    this.iniciar();
+    if (this.agendamiento) this.precargar(this.agendamiento);
+  }
+
+  /** Datos del cliente del agendamiento; el estado y el resultado los pone el asesor. */
+  private precargar(a: AgendaPendiente): void {
+    const p = a.previo, cliente = { dni_cliente: a.dni, celular_gestionado: a.celular };
+    if (this.canal === 'call') {
+      Object.assign(this.call, cliente, { sede: p['sede'] || '', kommo: p['kommo'] || '', tipo_cliente: p['tipo_cliente'] || '' });
+    } else {
+      Object.assign(this.rz, cliente, { tipo_base: p['tipo_base'] || '' });
+    }
+  }
+
+  private alGuardar(): void {
+    this.guardando = false;
+    if (this.agendamiento) this.registrado.emit();
+    else this.guardado = true;
+  }
+
+  private iniciar(): void {
     this.sedes = this.sedeCfg.getSedesConGestionCall().sort((a, b) => a.nombre.localeCompare(b.nombre));
     const u = this.auth.getUsuario();
     const key = this.sedeCfg.normalizar(u?.sede ?? '');
@@ -766,7 +792,7 @@ export class RegistroGestionComponent implements OnInit {
       detalle_politica_fem: m.detalle_politica_fem || '',
     };
     this.api.registrar(payload).subscribe({
-      next: () => { this.guardando = false; this.guardado = true; },
+      next: () => this.alGuardar(),
       error: () => { this.guardando = false; this.error = 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
     });
   }
@@ -809,7 +835,7 @@ export class RegistroGestionComponent implements OnInit {
       comentario_venta_no_concretada: m.comentario_venta_no_concretada,
     };
     this.api.registrarRealzza(payload).subscribe({
-      next: () => { this.guardando = false; this.guardado = true; },
+      next: () => this.alGuardar(),
       error: () => { this.guardando = false; this.error = 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
     });
   }
@@ -859,7 +885,7 @@ export class RegistroGestionComponent implements OnInit {
       comentario_venta_no_concretada: m.comentario_venta_no_concretada,
     };
     this.api.registrarCall(payload).subscribe({
-      next: () => { this.guardando = false; this.guardado = true; },
+      next: () => this.alGuardar(),
       error: () => { this.guardando = false; this.error = 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
     });
   }
