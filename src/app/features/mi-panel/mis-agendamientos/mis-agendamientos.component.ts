@@ -61,6 +61,16 @@ export class MisAgendamientosComponent implements OnInit {
 
   atendiendo: AgendaPendiente | null = null;
 
+  /** Pantalla táctil sin mouse (celular/tablet): solo ahí sirve el enlace de llamada. */
+  readonly esTelefono = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+  copiado = '';   // id del agendamiento cuyo número se acaba de copiar
+  async copiar(a: AgendaPendiente): Promise<void> {
+    try { await navigator.clipboard.writeText(a.celular); }
+    catch { window.prompt('Copia el número:', a.celular); return; }
+    this.copiado = a.id;
+    setTimeout(() => { if (this.copiado === a.id) this.copiado = ''; }, 2000);
+  }
+
   ngOnInit(): void { this.cargar(true); }
 
   cargar(inicial = false): void {

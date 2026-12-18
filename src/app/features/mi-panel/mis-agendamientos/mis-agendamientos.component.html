@@ -47,7 +47,11 @@
           <div class="ma-com" *ngIf="a.comentario">“{{ a.comentario }}”</div>
         </div>
         <div class="ma-acc">
-          <a *ngIf="a.celular" class="ma-btn llamar" [href]="'tel:+51' + a.celular"><mat-icon>call</mat-icon> Llamar</a>
+          <!-- Teléfono: llama. Laptop: copia el número, porque ahí "tel:" no marca -->
+          <a *ngIf="a.celular && esTelefono" class="ma-btn llamar" [href]="'tel:+51' + a.celular"><mat-icon>call</mat-icon> Llamar</a>
+          <button *ngIf="a.celular && !esTelefono" type="button" class="ma-btn copiar" [class.ok]="copiado === a.id" (click)="copiar(a)">
+            <mat-icon>{{ copiado === a.id ? 'check' : 'content_copy' }}</mat-icon> {{ copiado === a.id ? 'Copiado' : 'Copiar n.º' }}
+          </button>
           <a *ngIf="a.celular" class="ma-btn wsp" [href]="'https://wa.me/51' + a.celular" target="_blank" rel="noopener"><mat-icon>chat</mat-icon> WhatsApp</a>
           <button *ngIf="puedeAtender(a)" type="button" class="ma-btn reg" (click)="atender(a)"><mat-icon>edit_note</mat-icon> Registrar gestión</button>
         </div>

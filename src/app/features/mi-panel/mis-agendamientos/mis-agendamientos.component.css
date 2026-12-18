@@ -47,6 +47,7 @@
 .ma-acc { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 218px; }
 .ma-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 34px; padding: 0 11px; border-radius: 9px; border: 1px solid #cfdff1; background: #fff; color: #1A5FAD; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: none; cursor: pointer; flex: 1 1 auto; }
 .ma-btn mat-icon { font-size: 17px; width: 17px; height: 17px; }
+.ma-btn.copiar { min-width: 104px; } .ma-btn.copiar.ok { color: #1b7a3d; border-color: #bfe3cb; background: #eef9f1; }
 .ma-btn.wsp { color: #1b7a3d; border-color: #bfe3cb; }
 .ma-btn.reg { background: #1A5FAD; border-color: #1A5FAD; color: #fff; flex-basis: 100%; }
 .ma-btn:hover { filter: brightness(.96); }
