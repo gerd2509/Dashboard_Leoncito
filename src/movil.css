@@ -5,6 +5,7 @@
      · Celular: ≤768px.
    Regla principal: en pantalla chica NADA queda fijo arriba (filtros/KPIs); la
    página entera se desliza, así el contenido usa toda la pantalla.
+   El prefijo .dashboard-container hace que estas reglas ganen a las del módulo.
    Módulo nuevo: usa las clases de siempre (.vd-shell, .form, .kpi-grid,
    .card-resumen, .tabla-row-2) y queda adaptado solo.
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -12,37 +13,50 @@
 /* ───────── Tablet y celular ───────── */
 @media (max-width: 1024px), (hover: none) and (pointer: coarse) {
   /* Un solo scroll: el de la página */
-  .contenido > * { height: auto !important; }
-  .contenido .vd-shell { display: block; height: auto; }
-  .contenido .vd-scroll { overflow: visible; padding-right: 0; }
-  .contenido .vd-view { display: block; }
-  .contenido .rg-scroll { max-height: none !important; overflow: visible !important; padding-right: 0 !important; }
+  .dashboard-container .contenido > * { height: auto !important; }
+  .dashboard-container .contenido .vd-shell { display: block; height: auto; }
+  .dashboard-container .contenido .vd-scroll { overflow: visible; padding-right: 0; }
+  .dashboard-container .contenido .vd-view { display: block; }
+  .dashboard-container .contenido .rg-scroll { max-height: none !important; overflow: visible !important; padding-right: 0 !important; }
 
   /* Los íconos de cabecera no se aplastan */
-  .contenido :is(.vl-ico, .sg-ico, .aa-head-ico, .lh-ico, .ea-ico, .lk-ico, .vtp-ico, .modo-ico),
-  .contenido mat-icon { flex-shrink: 0 !important; }
+  .dashboard-container .contenido :is(.vl-ico, .sg-ico, .aa-head-ico, .lh-ico, .ea-ico, .lk-ico, .vtp-ico, .modo-ico, .mms-ico),
+  .dashboard-container .contenido mat-icon { flex-shrink: 0 !important; }
 
   /* Post Venta: 4 gráficos → 2 por fila */
-  .contenido .charts-box.dx-box-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto !important; }
-  .contenido .charts-box.dx-box-flex > .dx-item { min-width: 0; }
+  .dashboard-container .contenido .charts-box.dx-box-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto !important; }
+  .dashboard-container .contenido .charts-box.dx-box-flex > .dx-item { min-width: 0; }
 
   /* Textos de ayuda: se leen como párrafo, no en columnitas */
-  .contenido :is(.sg-nota, .mp-aviso) { display: block !important; }
-  .contenido :is(.sg-nota, .mp-aviso) mat-icon { vertical-align: middle; }
-  .contenido .cs-cal-leyenda { flex-wrap: wrap; white-space: normal; }
+  .dashboard-container .contenido :is(.sg-nota, .mp-aviso) { display: block !important; }
+  .dashboard-container .contenido :is(.sg-nota, .mp-aviso) mat-icon { vertical-align: middle; }
+  .dashboard-container .contenido .cs-cal-leyenda { flex-wrap: wrap; white-space: normal; }
+}
+
+/* ───────── Primera columna fija en las tablas HTML (las grillas: dx_common_modules.ts) ───────── */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  :is(.am-table, .ar-table, .obj-tabla, .mp-tabla, .ev-tabla, .ak-tabla, .ba-tabla, .pb-tabla, .ml-table, .aa-tabla-prog) :is(thead tr:first-child > th, tbody > tr > td, tfoot > tr > td):first-child:not([colspan]) {
+    position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 #d5e0ee; }
+  :is(.am-table, .ar-table, .obj-tabla, .mp-tabla, .ev-tabla, .ak-tabla, .ba-tabla, .pb-tabla, .ml-table, .aa-tabla-prog) thead tr:first-child > th:first-child { z-index: 3; }
+  /* Fondo opaco solo si la tabla no define el suyo (especificidad 0) */
+  :where(.am-table, .ar-table, .obj-tabla, .mp-tabla, .ev-tabla, .ak-tabla, .ba-tabla, .pb-tabla, .ml-table, .aa-tabla-prog) :where(tbody > tr > td:first-child) { background-color: #fff; }
+}
+@media (max-width: 768px) {
+  :is(.am-table, .ar-table, .obj-tabla, .mp-tabla, .ev-tabla, .ak-tabla, .ba-tabla, .pb-tabla, .ml-table, .aa-tabla-prog) :is(thead tr:first-child > th, tbody > tr > td, tfoot > tr > td):first-child:not([colspan]) { min-width: 96px; max-width: 132px; white-space: normal !important; }
+  .dx-datagrid .mv-fija { white-space: normal !important; overflow-wrap: anywhere; line-height: 1.2; }
 }
 
 /* ───────── Tablet: filtros en columnas parejas ───────── */
 @media (min-width: 769px) and (max-width: 1024px) {
-  .contenido .kpi-container { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .contenido .firstContainer { flex-wrap: wrap; }
-  .contenido .firstContainer > * { flex: 1 1 320px; min-width: 0; max-width: 100%; }
+  .dashboard-container .contenido .kpi-container { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dashboard-container .contenido .firstContainer { flex-wrap: wrap; }
+  .dashboard-container .contenido .firstContainer > * { flex: 1 1 320px; min-width: 0; max-width: 100%; }
 }
 
 /* ───────── Celular ───────── */
 @media (max-width: 768px) {
   /* Filtros: 2 por fila y a lo ancho, en vez de uno por fila con espacio vacío */
-  .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
+  .dashboard-container .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
     .lk-form, .lk-form-row, .vtp-form, .vtp-form-row, .cgs-filtros, .ev-form, .pz-controls, .cs-form, .gs-form, .ar-filtros,
     .cd-filtros, .cc-form, .ml-fechas, .logi-filtros, .gps-acciones, .mp-form) {
     display: grid !important;
@@ -53,8 +67,8 @@
     max-width: none !important;
     margin-left: 0 !important;
   }
-  .contenido :is(form.form, .cs-form, .gs-form, .cc-form, .cgs-filtros, .logi-filtros) { padding: 10px 12px !important; margin-bottom: 10px !important; }
-  .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
+  .dashboard-container .contenido :is(form.form, .cs-form, .gs-form, .cc-form, .cgs-filtros, .logi-filtros) { padding: 10px 12px !important; margin-bottom: 10px !important; }
+  .dashboard-container .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
     .lk-form, .lk-form-row, .vtp-form, .vtp-form-row, .cgs-filtros, .ev-form, .pz-controls, .cs-form, .gs-form, .ar-filtros,
     .cd-filtros, .cc-form, .ml-fechas, .logi-filtros, .gps-acciones, .mp-form) > *:not(input[type='file'], mat-icon) {
     width: auto !important;
@@ -64,66 +78,81 @@
     margin-right: 0 !important;
   }
   /* Los campos largos (listas de varios, pestañas, notas) toman la fila completa */
-  .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
+  .dashboard-container .contenido :is(form.form, .gk-filtros, .ra-filtros, .ac-row, .pb-barra, .am-filtros, .vl-form, .vl-form-row, .ea-form,
     .lk-form, .lk-form-row, .vtp-form, .vtp-form-row, .cgs-filtros, .ev-form, .pz-controls, .cs-form, .gs-form, .ar-filtros,
     .cd-filtros, .cc-form, .ml-fechas, .gps-acciones, .mp-form) > :is(dx-tag-box, div:not([class*='campo']):not([class*='field']):not(.lf), span, form, p, small) {
     grid-column: 1 / -1;
   }
-  .contenido .logi-filtros > div > :is(dx-date-box, dx-select-box) { width: 100% !important; }
+  .dashboard-container .contenido .logi-filtros > div > :is(dx-date-box, dx-select-box) { width: 100% !important; }
   /* Botones de los filtros: el texto largo baja de línea en vez de salirse */
-  .contenido :is(form.form, .ra-filtros, .ac-row, .pb-barra, .lk-form, .lk-form-row, .cs-form, .gs-form, .cc-form, .logi-filtros) > button {
+  .dashboard-container .contenido :is(form.form, .ra-filtros, .ac-row, .pb-barra, .lk-form, .lk-form-row, .cs-form, .gs-form, .cc-form, .logi-filtros) > button {
     height: auto !important; min-height: 36px; padding: 6px 10px !important; line-height: 1.2; justify-content: center; }
-  .contenido form.form > .d-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; }
-  .contenido form.form > .d-flex > * { width: auto !important; min-width: 0 !important; }
-  .contenido .cc-form { padding: 0 !important; }
-  .contenido .cal-leyenda { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .dashboard-container .contenido form.form > .d-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px !important; }
+  .dashboard-container .contenido form.form > .d-flex > * { width: auto !important; min-width: 0 !important; }
+  .dashboard-container .contenido .cc-form { padding: 0 !important; }
+  .dashboard-container .contenido .cal-leyenda { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; }
   /* Más sitio para el texto de la fecha/lista: botón desplegable angosto */
-  .contenido :is(dx-date-box, dx-select-box) .dx-dropdowneditor-button { width: 28px; min-width: 28px; }
-  .contenido :is(dx-date-box, dx-select-box) .dx-dropdowneditor-button .dx-button-content { padding: 0 !important; }
-  .contenido :is(dx-date-box, dx-select-box).dx-editor-outlined .dx-texteditor-input { padding-left: 8px; padding-right: 2px; }
+  .dashboard-container .contenido :is(dx-date-box, dx-select-box) .dx-dropdowneditor-button { width: 28px; min-width: 28px; }
+  .dashboard-container .contenido :is(dx-date-box, dx-select-box) .dx-dropdowneditor-button .dx-button-content { padding: 0 !important; }
+  .dashboard-container .contenido :is(dx-date-box, dx-select-box).dx-editor-outlined .dx-texteditor-input { padding-left: 8px; padding-right: 2px; }
 
   /* Cabecera del módulo: más corta */
-  .contenido :is(h1, h2) { font-size: 17px !important; line-height: 1.25 !important; }
+  .dashboard-container .contenido :is(h1, h2) { font-size: 17px !important; line-height: 1.25 !important; }
 
   /* KPIs: tarjetas compactas */
-  .contenido .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; margin: 10px 0 !important; }
-  .contenido .kpi-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-  .contenido :is(.cs-kpis, .rg-kpis) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
-  .contenido .cs-kpis { width: 100%; }
-  .contenido :is(.cs-kpis, .rg-kpis) > * { min-width: 0 !important; width: auto !important; }
-  .contenido .grafico-card { box-sizing: border-box; min-width: 0 !important; max-width: 100%; }
-  .contenido .card-resumen { padding: 9px 6px !important; display: flex; flex-direction: column; justify-content: space-between; }
-  .contenido .card-resumen .titulo { font-size: 10px !important; letter-spacing: 0 !important; margin-bottom: 5px !important; line-height: 1.2; }
-  .contenido .card-resumen .valor { font-size: 15.5px !important; white-space: nowrap; }
+  .dashboard-container .contenido .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; margin: 10px 0 !important; }
+  .dashboard-container .contenido .kpi-grid:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .dashboard-container .contenido :is(.cs-kpis, .rg-kpis) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .dashboard-container .contenido .cs-kpis { width: 100%; }
+  .dashboard-container .contenido :is(.cs-kpis, .rg-kpis) > * { min-width: 0 !important; width: auto !important; }
+  .dashboard-container .contenido .grafico-card { box-sizing: border-box; min-width: 0 !important; max-width: 100%; }
+  .dashboard-container .contenido .card-resumen { padding: 9px 6px !important; display: flex; flex-direction: column; justify-content: space-between; }
+  .dashboard-container .contenido .card-resumen .titulo { font-size: 10px !important; letter-spacing: 0 !important; margin-bottom: 5px !important; line-height: 1.2; }
+  .dashboard-container .contenido .card-resumen .valor { font-size: 15.5px !important; white-space: nowrap; }
 
   /* Cierre de Gestión: KPIs 2 por fila (antes se salían por el costado) y tablas una debajo de otra */
-  .contenido .kpi-container { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
-  .contenido .kpi-container > .kpi-card { min-width: 0 !important; padding: 10px 12px !important; }
-  .contenido .kpi-container .kpi-value { font-size: 1.5rem !important; }
-  .contenido .kpi-container .kpi-icon { display: none; }
-  .contenido .kpi-container .kpi-title { font-size: 10.5px; letter-spacing: .4px; }
-  .contenido .kpi-container .kpi-sub { flex-wrap: wrap; gap: 2px 8px; }
-  .contenido .firstContainer { flex-direction: column !important; gap: 14px !important; }
-  .contenido .firstContainer > * { width: 100% !important; min-width: 0; }
+  .dashboard-container .contenido .kpi-container { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; }
+  .dashboard-container .contenido .kpi-container > .kpi-card { min-width: 0 !important; padding: 10px 12px !important; }
+  .dashboard-container .contenido .kpi-container .kpi-value { font-size: 1.5rem !important; }
+  .dashboard-container .contenido .kpi-container .kpi-icon { display: none; }
+  .dashboard-container .contenido .kpi-container .kpi-title { font-size: 10.5px; letter-spacing: .4px; }
+  .dashboard-container .contenido .kpi-container .kpi-sub { flex-wrap: wrap; gap: 2px 8px; }
+  .dashboard-container .contenido .firstContainer { flex-direction: column !important; gap: 14px !important; }
+  .dashboard-container .contenido .firstContainer > * { width: 100% !important; min-width: 0; }
 
   /* Tablas que iban lado a lado: una por fila, a todo el ancho */
-  .contenido .tabla-row-2 { flex-direction: column !important; gap: 10px !important; }
-  .contenido .tabla-row-2 > div { flex: none !important; width: 100%; }
-  .contenido .section-header { margin: 14px 0 8px !important; padding: 8px 12px !important; font-size: 12px !important; }
+  .dashboard-container .contenido .tabla-row-2 { flex-direction: column !important; gap: 10px !important; }
+  .dashboard-container .contenido .tabla-row-2 > div { flex: none !important; width: 100%; }
+  .dashboard-container .contenido .section-header { margin: 14px 0 8px !important; padding: 8px 12px !important; font-size: 12px !important; }
 
   /* Post Venta */
-  .contenido .charts-box.dx-box-flex { grid-template-columns: minmax(0, 1fr); }
-  .contenido .dashboard-box.dx-box-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto !important; gap: 4px; }
-  .contenido .dashboard-box .metric-card { border-right: 0; padding: 6px; }
+  .dashboard-container .contenido .charts-box.dx-box-flex { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-container .contenido .dashboard-box.dx-box-flex { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto !important; gap: 4px; }
+  .dashboard-container .contenido .dashboard-box .metric-card { border-right: 0; padding: 6px; }
 
   /* Pizarra de metas: una tarjeta por fila (las cifras se cortaban) */
-  .contenido .pz-kpis { grid-template-columns: minmax(0, 1fr) !important; gap: 8px !important; }
+  .dashboard-container .contenido .pz-kpis { grid-template-columns: minmax(0, 1fr) !important; gap: 8px !important; }
 
   /* Campos: con menos de 16px el iPhone hace zoom solo al tocar y descuadra la pantalla */
-  .contenido :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+  .dashboard-container .contenido :is(input:not([type='checkbox'], [type='radio']), select, textarea),
   .dx-overlay-wrapper :is(.dx-texteditor-input, select, textarea) { font-size: 16px !important; }
-  .contenido .dx-datagrid :is(.dx-texteditor-input, input) { font-size: 14px !important; }
+  .dashboard-container .contenido .dx-datagrid :is(.dx-texteditor-input, input) { font-size: 14px !important; }
 
   /* Deslizar una tabla de costado no mueve la página */
-  .contenido .dx-scrollable-container { overscroll-behavior-x: contain; }
+  .dashboard-container .contenido .dx-scrollable-container { overscroll-behavior-x: contain; }
+}
+
+/* ───────── Seguridad: su menú interno pasa arriba como pestañas (a un lado dejaba la tabla en 60px) ───────── */
+@media (max-width: 1024px), (hover: none) and (pointer: coarse) {
+  .dashboard-container .contenido .seg-shell { display: block; height: auto; overflow: visible; }
+  .dashboard-container .contenido .seg-side { width: auto; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid #e6edf5; padding: 8px; border-radius: 14px 14px 0 0; }
+  .dashboard-container .contenido .seg-side-item { flex: 1 1 0; justify-content: center; padding: 10px 8px; }
+  .dashboard-container .contenido :is(.seg-side-brand, .seg-side-nota, .seg-breadcrumb) { display: none; }
+  .dashboard-container .contenido .seg-main { display: block; overflow: visible; padding: 10px; }
+  .dashboard-container .contenido .seg-card { display: block; overflow: visible; padding: 12px; }
+}
+@media (max-width: 768px) {
+  .dashboard-container .contenido .modal-overlay { padding: 10px; }
+  .dashboard-container .contenido .modal-overlay > .modal-box { max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow-y: auto; }
+  .dashboard-container .contenido .modal-box .uf-grid { grid-template-columns: minmax(0, 1fr); }
 }
