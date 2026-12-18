@@ -175,3 +175,9 @@ select.inp { appearance: none; background-image: url("data:image/svg+xml;utf8,<s
   padding: 0 10px; font: inherit; font-size: 14px; color: #333; background: #fff; }
 .rg-time:hover { border-color: #999; }
 .rg-time:focus { border-color: #1A5FAD; outline: none; }
+
+/* Dentro del popup de Mis agendamientos: sin título (ya lo muestra el popup) y 4 columnas */
+:host(.en-popup) { min-height: 0; background: none; }
+:host(.en-popup) .rg-wrap { padding: 0; }
+:host(.en-popup) .rg-head { display: none; }
+@media (min-width: 821px) { :host(.en-popup) .rg-grid { grid-template-columns: repeat(4, 1fr); } }

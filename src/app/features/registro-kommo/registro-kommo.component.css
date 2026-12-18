@@ -58,3 +58,11 @@
 }
 
 .rk-opc { font-weight: 500; color: #7A8597; font-size: 11px; }
+
+/* Dentro del popup de Mis agendamientos: sin título ni canal (ya los muestra el popup) y 4 columnas */
+:host(.en-popup) { height: auto; }
+:host(.en-popup) .rk-wrap { padding: 0; }
+:host(.en-popup) .rk-card { border: 0; box-shadow: none; padding: 0; }
+:host(.en-popup) .rk-head, :host(.en-popup) .rk-canal-fijo { display: none; }
+:host(.en-popup) .rk-form { margin-top: 0; }
+@media (min-width: 821px) { :host(.en-popup) .rk-grid { grid-template-columns: repeat(4, 1fr); } }

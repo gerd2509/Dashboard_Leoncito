@@ -62,17 +62,18 @@
   </div>
 </section>
 
-<dx-popup [visible]="!!atendiendo" (onHiding)="atendiendo = null" [showTitle]="true" title="Registrar gestión del agendamiento"
-  [dragEnabled]="false" [hideOnOutsideClick]="false" [showCloseButton]="true" width="96%" height="92%" [maxWidth]="980">
+<dx-popup [visible]="!!atendiendo" (onHiding)="atendiendo = null" [showTitle]="true" title="Registrar gestión"
+  [dragEnabled]="false" [hideOnOutsideClick]="false" [showCloseButton]="true" width="96%" height="auto" maxHeight="96vh" [maxWidth]="1040">
   <div *dxTemplate="let d of 'content'">
-    <div class="ma-scroll">
+    <div class="ma-form">
       <ng-container *ngIf="atendiendo as a">
         <div class="ma-previo">
+          <span class="ma-org" [attr.data-o]="a.fuente">Se guarda en {{ a.fuente === 'GESTIÓN' ? 'Gestión' : a.fuente === 'KOMMO' ? 'KOMMO' : 'Market Place' }}</span>
           <b>{{ a.cliente || 'Cliente sin nombre' }}</b> · {{ pactado(a) }}<ng-container *ngIf="a.producto"> · {{ a.producto }}</ng-container>
           <div *ngIf="a.comentario">“{{ a.comentario }}”</div>
         </div>
-        <app-registro-gestion *ngIf="a.fuente === 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()"></app-registro-gestion>
-        <app-registro-kommo *ngIf="a.fuente !== 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()"></app-registro-kommo>
+        <app-registro-gestion class="en-popup" *ngIf="a.fuente === 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()"></app-registro-gestion>
+        <app-registro-kommo class="en-popup" *ngIf="a.fuente !== 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()"></app-registro-kommo>
       </ng-container>
     </div>
   </div>
