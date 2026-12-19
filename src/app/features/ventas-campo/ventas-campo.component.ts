@@ -1166,7 +1166,7 @@ export class VentasCampoComponent implements OnInit {
 
   // 5. Formateador para las etiquetas del gráfico
   customizeMontoTexto = (arg: any) => {
-    return `S/ ${arg.valueText}`;
+    return arg.value ? `S/ ${Math.round(arg.value).toLocaleString('es-PE')}` : '';
   }
 
   generarChartMontoPorDia(): void {

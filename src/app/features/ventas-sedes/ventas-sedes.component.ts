@@ -1073,7 +1073,7 @@ export class VentasSedesComponent implements OnInit {
     })).sort((a, b) => b.MontoTotal - a.MontoTotal);
   }
 
-  customizeMontoTexto = (arg: any) => `S/ ${arg.valueText}`;
+  customizeMontoTexto = (arg: any) => arg.value ? `S/ ${Math.round(arg.value).toLocaleString('es-PE')}` : '';
 
   generarChartMontoPorDia(): void {
     const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];

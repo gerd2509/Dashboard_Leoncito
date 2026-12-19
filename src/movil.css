@@ -156,3 +156,69 @@
   .dashboard-container .contenido .modal-overlay > .modal-box { max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow-y: auto; }
   .dashboard-container .contenido .modal-box .uf-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ══ Gráficos y popups (todas las pantallas) — ver src/app/features/graficos.ts ══ */
+
+/* Aire para los nombres inclinados y las cifras */
+.dashboard-container .contenido .graficosVentas > .grafico-card dx-chart { height: 340px; }
+
+/* Gráfico más ancho que su tarjeta: se desliza de costado */
+.graf-desliza {
+  display: grid !important;
+  grid-template-columns: var(--graf-ancho);
+  align-content: start;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #9DB9D8 #EEF4FB;
+}
+.graf-desliza::after {
+  content: '\2190  Desliza para ver todo  \2192';
+  position: sticky; left: 0;
+  display: block; width: var(--graf-vista); height: 18px;
+  font: 600 11px/18px Roboto, 'Segoe UI', sans-serif;
+  color: #4A6A88; text-align: center;
+}
+.graf-alto { overflow-y: auto !important; }
+
+/* X para cerrar: blanca sobre la barra azul, con buen tamaño para el dedo */
+.dx-popup-title .dx-closebutton.dx-button {
+  width: 36px !important; height: 36px !important; margin: 0 !important;
+  border-radius: 8px !important;
+  background: rgba(255,255,255,.18) !important;
+  border: 1px solid rgba(255,255,255,.45) !important;
+}
+.dx-popup-title .dx-closebutton.dx-button:is(:hover, .dx-state-hover, .dx-state-focused) { background: rgba(255,255,255,.34) !important; }
+.dx-popup-title .dx-closebutton .dx-button-content { padding: 0 !important; display: flex; align-items: center; justify-content: center; }
+.dx-popup-title .dx-closebutton .dx-icon { color: #FFFFFF !important; font-size: 20px !important; width: 20px; height: 20px; line-height: 20px; }
+
+@media (max-width: 768px) {
+  /* Un gráfico por fila: de a dos quedaban diminutos */
+  .dashboard-container .contenido .graficosVentas { flex-direction: column !important; flex-wrap: nowrap !important; gap: 12px; }
+  .dashboard-container .contenido .graficosVentas > .grafico-card { flex: none !important; width: 100%; }
+  .dashboard-container .contenido .graficosVentas > .grafico-card dx-chart { height: 360px; }
+  .dashboard-container .contenido .charts-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .dashboard-container .contenido .charts-grid > * { grid-column: 1 / -1 !important; min-width: 0; }
+
+  /* El título largo baja de línea en vez de meterse debajo de la X */
+  .dx-popup-title.dx-toolbar { height: auto !important; padding: 8px 12px !important; box-sizing: border-box; }
+  .dx-popup-title .dx-toolbar-items-container { height: auto !important; min-height: 38px; width: 100%; margin: 0 !important; display: flex; align-items: center; gap: 8px; }
+  .dx-popup-title .dx-toolbar-before { position: static !important; flex: 1; min-width: 0; padding: 0 !important; }
+  .dx-popup-title .dx-toolbar-after { position: static !important; flex: none; padding: 0 !important; margin-right: 10px; }
+  .dx-popup-title .dx-toolbar-before { max-width: calc(100% - 64px); }
+  .dx-popup-title .dx-toolbar-before * { white-space: normal !important; }
+  .dx-popup-title .dx-toolbar-center { display: none; }
+  .dx-popup-title .dx-toolbar-before .dx-toolbar-label,
+  .dx-popup-title .dx-toolbar-before .dx-toolbar-label > div,
+  .dx-popup-title .dx-toolbar-before .dx-toolbar-label .dx-item-content {
+    white-space: normal !important; font-size: 15px !important; line-height: 1.25 !important; height: auto !important;
+  }
+
+  /* Reporte Global en grande: los botones van debajo del título, no encima */
+  .rg-detalle-modal .rg-detalle-head:has(.rg-chart-tools) { flex-wrap: wrap; }
+  .rg-detalle-modal .rg-detalle-head .rg-chart-tools { order: 5; width: 100%; margin-left: 0; }
+  .rg-detalle-modal .rg-detalle-head .rg-chart-sep { display: none; }
+  .rg-detalle-modal .rg-detalle-head .rg-detalle-head-txt { flex: 1; min-width: 0; }
+}

@@ -1019,7 +1019,7 @@
                 type="bar"
                 [label]="{ visible: true, customizeText: customizeMontoTexto, font: { size: 10 } }">
             </dxi-series>
-            <dxo-argument-axis [label]="{ rotationAngle: -15 }"></dxo-argument-axis>
+            <dxo-argument-axis [label]="{ overlappingBehavior: 'rotate', rotationAngle: -45 }"></dxo-argument-axis>
             <dxo-value-axis>
                 <dxo-label [format]="{ type: 'fixedPoint', precision: 0 }"></dxo-label>
                 <dxi-constant-line [value]="25000" color="#FFC107" [width]="2" dashStyle="dash">
@@ -1140,7 +1140,7 @@
             type="bar"
             [label]="{ visible: true, customizeText: customizeMontoTexto, font: { size: 11 } }">
         </dxi-series>
-        <dxo-argument-axis [label]="{ rotationAngle: -15 }"></dxo-argument-axis>
+        <dxo-argument-axis [label]="{ overlappingBehavior: 'rotate', rotationAngle: -45 }"></dxo-argument-axis>
         <dxo-value-axis [title]="{ text: 'Monto (S/)' }">
             <dxo-label [format]="{ type: 'fixedPoint', precision: 0 }"></dxo-label>
             <dxi-constant-line [value]="25000" color="#FFC107" [width]="2" dashStyle="dash">

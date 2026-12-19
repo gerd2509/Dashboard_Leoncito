@@ -525,7 +525,7 @@
             <dxi-series valueField="MontoTotal" argumentField="AsesorVenta" name="VENTAS" type="bar"
                 [label]="{ visible: true, customizeText: customizeMontoTexto, font: { size: 12 } }">
             </dxi-series>
-            <dxo-argument-axis [label]="{ rotationAngle: -15 }"></dxo-argument-axis>
+            <dxo-argument-axis [label]="{ overlappingBehavior: 'rotate', rotationAngle: -45 }"></dxo-argument-axis>
             <dxo-value-axis>
                 <dxo-label [format]="{ type: 'fixedPoint', precision: 0 }"></dxo-label>
             </dxo-value-axis>
@@ -629,7 +629,7 @@
         <dxi-series valueField="MontoTotal" argumentField="AsesorVenta" name="VENTAS" type="bar"
             [label]="{ visible: true, customizeText: customizeMontoTexto, font: { size: 13 } }">
         </dxi-series>
-        <dxo-argument-axis [label]="{ rotationAngle: -15 }"></dxo-argument-axis>
+        <dxo-argument-axis [label]="{ overlappingBehavior: 'rotate', rotationAngle: -45 }"></dxo-argument-axis>
         <dxo-value-axis>
             <dxo-label [format]="{ type: 'fixedPoint', precision: 0 }"></dxo-label>
         </dxo-value-axis>
