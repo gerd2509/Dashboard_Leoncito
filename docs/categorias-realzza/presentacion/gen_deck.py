@@ -242,7 +242,7 @@ def ri(k, cls, alt, w, h):
     return f'<img class="{cls}" src="/_blob/{R[k]}" alt="{alt}" width="{w}" height="{h}">'
 
 # ---------------- DECK ----------------
-FOOT = '<p class="foot">Realzza · Categorías de vendedores 2027 · Propuesta</p>'
+FOOT = '<p class="foot">Ruge Realzza · Temporada 1: Verano Salvaje</p>'
 
 def sec(id_, cls, body, notes=''):
     a = f'<aside>{notes}</aside>' if notes else ''
@@ -250,14 +250,15 @@ def sec(id_, cls, body, notes=''):
 
 slides = {}
 
-slides['cover'] = sec('cover', 'dark cover', f'''<div class="cover-txt">
-<p class="eyebrow">Realzza · Chiclayo, Piura y Lima</p>
-<h1>Categorías de vendedores 2027</h1>
-<p class="lead">Cómo se gana cada categoría, cómo se evalúa y qué la identifica</p>
+slides['cover'] = sec('cover', 'dark cover ruge', f'''<div class="cover-txt">
+<p class="eyebrow">Temporada 1 · Verano Salvaje</p>
+<h1>Ruge Realzza</h1>
+<p class="lead">Este verano, que se escuche tu rugido</p>
+<p class="sub">Las categorías de vendedores de Chiclayo, Piura y Lima</p>
 <p class="meta">Inicia el 2 de enero de 2027</p>
 </div>
-<div class="cover-art">{lion_svg('diamante', 360, 'León Diamante')}{lion_svg('nitro', 360, 'León Nitro')}</div>''',
- 'El 1 de enero es feriado: por eso la medición inicia el sábado 2. Presentación para vendedores y jefes de tienda.')
+<div class="portada">{ri('leon-corona-diamante-anim', 'pl', 'León Realzza con corona de diamantes', 461, 820)}</div>''',
+ 'El 1 de enero es feriado: por eso la temporada inicia el sábado 2. Presentación para vendedores y jefes de tienda.')
 
 slides['objetivo'] = sec('objetivo', 'light', '''<p class="eyebrow">Por qué</p>
 <h2>Reconocer a quien vende, gestiona y se prepara</h2>
@@ -266,6 +267,16 @@ slides['objetivo'] = sec('objetivo', 'light', '''<p class="eyebrow">Por qué</p>
 <div class="card"><p class="num">2</p><h3>Premiar el método</h3><p>La gestión diaria y la evaluación de tu jefe de tienda también cuentan.</p></div>
 <div class="card"><p class="num">3</p><h3>Dar una meta clara</h3><p>Cada mes sabes cuánto te falta para el siguiente nivel.</p></div>
 </div>''' + FOOT, 'La categoría no es solo vender: también pesa cómo se trabaja el día a día.')
+
+slides['temporadas'] = sec('temporadas', 'light', '''<p class="eyebrow">Todo el año</p>
+<h2>Un rugido distinto en cada temporada</h2>
+<div class="temps">
+<div class="temp t1"><p class="tm">Enero a marzo</p><h3>Verano Salvaje</h3><p class="tl">«Este verano, que se escuche tu rugido»</p><p class="ta">Empezamos aquí</p></div>
+<div class="temp t2"><p class="tm">Abril a junio</p><h3>Rugido de Otoño</h3><p class="tl">«Nadie baja el ritmo»</p></div>
+<div class="temp t3"><p class="tm">Julio a septiembre</p><h3>Invierno a Toda Marcha</h3><p class="tl">«El frío no frena a la manada»</p></div>
+<div class="temp t4"><p class="tm">Octubre a diciembre</p><h3>Cierre de Reyes</h3><p class="tl">«Termina el año con corona»</p></div>
+</div>
+<p class="note">Cambia la temporada, no las reglas: tu categoría se gana cada mes.</p>''' + FOOT, 'Los cortes se revisan en abril, justo al empezar la segunda temporada.')
 
 slides['dos'] = sec('dos', 'light', '''<p class="eyebrow">Dos categorías</p>
 <h2>Dos categorías independientes, cada mes</h2>
@@ -433,7 +444,7 @@ def cat_card(img, tag, nivel, dato, pct, falta, col):
 def req(ok, t, v, d):
     return f'<div class="rq {"ok" if ok else "no"}"><p class="rv">{v}</p><div class="rd"><p class="rt">{t}</p><p class="rs">{d}</p></div></div>'
 
-MODELO = '<p class="foot">Modelo con datos de ejemplo · Realzza · Categorías de vendedores 2027</p>'
+MODELO = '<p class="foot">Modelo con datos de ejemplo · Ruge Realzza · Temporada 1: Verano Salvaje</p>'
 
 slides['panel-chiclayo'] = sec('panel-chiclayo', 'light panelbg', '''<p class="eyebrow">Mi Panel · Realzza Chiclayo</p>
 <h2>En Chiclayo ves tus dos categorías</h2>
@@ -492,7 +503,7 @@ def confeti():
     return '<svg class="conf" data-alt="decorative" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">' + ''.join(o) + '</svg>'
 
 slides['reconocimiento'] = sec('reconocimiento', 'dark recon', confeti() + '<div class="pop">' + ri('leon-corona-oro-anim', 'popl', 'León Realzza con corona de Oro', 349, 620)
- + '''<div class="popt"><p class="eyebrow">Mi Panel · Reconocimiento</p><h2>¡Felicidades! Llegaste a Oro en ventas</h2>
+ + '''<div class="popt"><p class="eyebrow">Ruge Realzza · Verano Salvaje</p><h2>¡Felicidades! Llegaste a Oro en ventas</h2>
 <p class="pl">Ya vendiste S/ 104,200 en enero.</p>
 <div class="popb">''' + badge_svg('oro', 150, 'Insignia Oro') + '''<div class="popbt"><p class="pl"><b>Insignia Oro y bono de S/ 300</b></p><p class="pl">Se confirman al cierre, con tu nota y tu gestión.</p></div></div>
 <div class="btns"><p class="bt1">Ver qué me falta</p><p class="bt2">Continuar</p></div></div></div>
@@ -500,7 +511,7 @@ slides['reconocimiento'] = sec('reconocimiento', 'dark recon', confeti() + '<div
  'No hay que esperar al cierre: sale apenas el vendedor llega al monto o a las motos de un nivel. Al cierre, con la nota y la gestión, se confirman la insignia, el diploma y el bono. En motos sale el león con su casco y su moto.')
 
 slides['diploma'] = sec('diploma', 'light dip', '''<div class="marco"><div class="marco2">
-<p class="eyebrow">Realzza · Reconocimiento del mes</p>
+<p class="eyebrow">Ruge Realzza · Temporada Verano Salvaje</p>
 <h2>Diploma de categoría</h2>
 <p class="dl">Se otorga a</p><p class="dnom">Nombre del vendedor</p>
 <p class="dl">por alcanzar la categoría <b>Turbo en motos</b> en enero de 2027, Realzza Lima, con 12 motos, nota 4.3 y gestión de 96%.</p>
@@ -594,7 +605,7 @@ slides['cronograma'] = sec('cronograma', 'light', '''<p class="eyebrow">Cronogra
 <div class="timeline">
 <div class="step"><p class="when">Antes del 31 dic</p><p>Presentación al equipo y últimos ajustes</p></div>
 <div class="step"><p class="when">Diciembre</p><p>Marcha blanca: se calcula sin efecto, para probar</p></div>
-<div class="step hl"><p class="when">2 de enero</p><p>Inicia la medición de 2027 (el 1 es feriado)</p></div>
+<div class="step hl"><p class="when">2 de enero</p><p>Arranca Verano Salvaje (el 1 es feriado)</p></div>
 <div class="step"><p class="when">Enero</p><p>Avance diario en Mi Panel y en el módulo de jefes</p></div>
 <div class="step"><p class="when">Inicio de febrero</p><p>Primer cierre y primeras categorías</p></div>
 </div>''' + FOOT)
@@ -602,6 +613,7 @@ slides['cronograma'] = sec('cronograma', 'light', '''<p class="eyebrow">Cronogra
 slides['pendientes'] = sec('pendientes', 'dark', '''<p class="eyebrow">Resumen</p>
 <h2>Lo que ya está definido</h2>
 <div class="rules dark-rules">
+<p><b>Programa:</b> Ruge Realzza. Primera temporada: Verano Salvaje, de enero a marzo.</p>
 <p><b>Niveles:</b> Bronce, Plata, Oro y Diamante en ventas; Arranque, Aceleración, Turbo y Nitro en motos.</p>
 <p><b>Tiendas:</b> Chiclayo con ventas y motos; Piura y Lima solo con motos.</p>
 <p><b>Requisitos:</b> gestión de 90% o más y nota mínima de 3.0, 3.5, 4.0 o 4.5 según el nivel.</p>
@@ -609,14 +621,14 @@ slides['pendientes'] = sec('pendientes', 'dark', '''<p class="eyebrow">Resumen</
 <p><b>Inicio:</b> 2 de enero de 2027. Primer cierre a inicios de febrero.</p>
 </div>''', 'Siguen en evaluación otros beneficios: prioridad de descanso, vale de combustible y prioridad de leads.')
 
-slides['cierre'] = sec('cierre', 'dark cover', f'''<div class="cover-txt">
-<p class="eyebrow">Realzza 2027</p>
-<h1>Cada mes es una nueva oportunidad</h1>
+slides['cierre'] = sec('cierre', 'dark cover ruge', f'''<div class="cover-txt">
+<p class="eyebrow">Ruge Realzza · Verano Salvaje</p>
+<h1 class="largo">Este verano, que se escuche tu rugido</h1>
 <p class="lead">¿Preguntas?</p>
 </div>
-<div class="cover-art">{lion_svg('oro', 380, 'León Oro')}{lion_svg('turbo', 380, 'León Turbo')}</div>''')
+<div class="portada">{ri('leon-moto-nitro-anim', 'pm', 'León Realzza en su moto Nitro', 800, 450)}</div>''')
 
-order = ['cover', 'objetivo', 'dos', 'tiendas', 'condiciones', 'niveles-ventas', 'niveles-motos', 'nota', 'gestion', 'regla', 'si-falta', 'ambas', 'reglas',
+order = ['cover', 'objetivo', 'temporadas', 'dos', 'tiendas', 'condiciones', 'niveles-ventas', 'niveles-motos', 'nota', 'gestion', 'regla', 'si-falta', 'ambas', 'reglas',
          'beneficios', 'vista', 'panel-chiclayo', 'panel-piura-lima', 'panel-ganar', 'reconocimiento', 'mis-insignias', 'diploma', 'mascotas', 'leones-ventas', 'leones-motos', 'cub-ventas', 'cub-motos', 'cub-combo', 'cub-matriz', 'insignias', 'cronograma', 'pendientes', 'cierre']
 
 for k, v in slides.items():
@@ -626,7 +638,7 @@ for k, v in slides.items():
 
 deck = {"v": 5, "createdOnFiles": {"v": 1, "at": "2026-12-17T16:30:15Z"}, "lists": "css",
         "format": {"v": 1, "shared": ["project/deck.css"]},
-        "title": "Categorías de vendedores Realzza 2027", "order": order, "cover": "cover",
+        "title": "Ruge Realzza · Temporada 1: Verano Salvaje", "order": order, "cover": "cover",
         "sections": {"s1": {"description": "Qué son las categorías y por qué", "start": "cover"},
                      "s2": {"description": "Cómo se gana: condiciones, niveles, nota y gestión", "start": "condiciones"},
                      "s3": {"description": "Cómo se define la categoría, reglas y bonos", "start": "regla"},

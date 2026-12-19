@@ -286,3 +286,23 @@ section.dip { padding: 72px 128px 128px; }
 .dfir { display: flex; align-items: flex-end; justify-content: center; gap: 72px; margin-top: 8px; }
 .fir { width: 300px; border-top: 2px solid var(--ink); padding-top: 8px; margin-bottom: 24px; }
 .fir p { font-size: 26px; }
+
+/* ---- Ruge Realzza ---- */
+section.ruge { background: linear-gradient(115deg, #0B1A33 0%, #123A6B 45%, #7A2E63 74%, #E0662A 100%); }
+.ruge h1 { font-size: 150px; }
+.ruge .largo { font-size: 110px; }
+.ruge .lead { color: #FFE3A3; font-weight: 600; }
+.ruge .sub { font-size: 32px; margin-top: 28px; color: var(--body-dark); }
+.portada { flex: none; display: flex; align-items: center; justify-content: center; }
+.portada .pl { width: 461px; height: 820px; object-fit: contain; margin-right: 80px; }
+.portada .pm { width: 800px; height: 450px; object-fit: contain; }
+.temps { display: flex; gap: 28px; }
+.temp { flex: 1; border-radius: 24px; padding: 40px 32px; display: flex; flex-direction: column; gap: 20px; min-height: 360px; box-sizing: border-box; }
+.temp h3 { color: #FFFFFF; }
+.temp .tm { font-size: 26px; font-weight: 700; color: #FFFFFF; }
+.temp .tl { font-size: 28px; color: #FFFFFF; }
+.temp .ta { font-size: 26px; font-weight: 700; color: #7A2E05; background: #FFE3A3; border-radius: 14px; padding: 8px 20px; align-self: flex-start; }
+.temp.t1 { background: #B84A0C; }
+.temp.t2 { background: #7A4520; }
+.temp.t3 { background: #1A5FAD; }
+.temp.t4 { background: #5B21B6; }
