@@ -1,4 +1,4 @@
-<app-loading-overlay [visible]="cargando" mensaje="Cargando pizarra…" icon="grid_on"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="cargando" aria-hidden="true"></div>
 
 <div class="pizarra-wrap">
 
@@ -30,6 +30,7 @@
   </header>
 
   <!-- ── Tarjetas KPI de tienda (editables) ── -->
+  <app-carga [visible]="cargando" [clave]="[sedeSeleccionada, fecha]" forma="kpis:4 tabla:10:9" mensaje="Cargando pizarra…"></app-carga>
   <section class="pz-kpis">
     <div class="kpi-card">
       <div class="kpi-row"><span class="kpi-lbl">META</span>

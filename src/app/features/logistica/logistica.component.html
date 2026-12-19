@@ -132,6 +132,7 @@
     </div>
 
     <div class="grid-wrap">
+      <app-carga [visible]="cargando" [clave]="[filtro.desde, filtro.hasta, filtro.estado, filtro.sede]" forma="tabla:10:8" mensaje="Cargando entregas…"></app-carga>
       <dx-data-grid [dataSource]="datos" keyExpr="id" [showBorders]="true" [rowAlternationEnabled]="true"
         [columnAutoWidth]="true" [wordWrapEnabled]="true" [(selectedRowKeys)]="seleccion"
         [hoverStateEnabled]="true" (onCellPrepared)="onCellPrepared($event)" class="logi-grid">
@@ -176,7 +177,6 @@
           </span>
         </div>
       </dx-data-grid>
-      <app-loading-overlay [inline]="true" [visible]="cargando" mensaje="Cargando entregas…" icon="local_shipping"></app-loading-overlay>
     </div>
   </ng-container>
 
@@ -317,6 +317,7 @@
     </div>
 
     <div class="grid-wrap">
+      <app-carga [visible]="cargando" [clave]="[filtro.desde, filtro.hasta, filtro.sede]" forma="tabla:8:6" mensaje="Cargando despacho…"></app-carga>
       <div class="despacho-cols">
         <div class="desp-card" *ngFor="let g of despachoGrupos">
           <div class="desp-head" [style.background]="g.color">
@@ -349,7 +350,6 @@
           </div>
         </div>
       </div>
-      <app-loading-overlay [inline]="true" [visible]="cargando" mensaje="Cargando despacho…" icon="local_shipping"></app-loading-overlay>
     </div>
   </ng-container>
 

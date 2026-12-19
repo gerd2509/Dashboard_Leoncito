@@ -5,7 +5,7 @@ import { CargaVentasService } from '../../services/carga-ventas.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { ASESORES_CALL, ALIAS_REALZZA } from '../../shared/asesores';
 
 type Canal = 'CALL' | 'REALZZA';
@@ -30,7 +30,7 @@ interface ResumenAsesor { value: string; nombre: string; monto: number; ops: num
 @Component({
   selector: 'app-evolutivo-asesor',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './evolutivo-asesor.component.html',
   styleUrl: './evolutivo-asesor.component.css',
 })

@@ -1,4 +1,4 @@
-<app-loading-overlay [visible]="isLoading" mensaje="Cargando evolución…" icon="show_chart"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="isLoading" aria-hidden="true"></div>
 
 <div class="ev-wrap">
 
@@ -17,6 +17,7 @@
     </form>
 
     <!-- KPIs -->
+    <app-carga [visible]="isLoading" forma="kpis:3 grafico" mensaje="Cargando evolución…"></app-carga>
     <div class="ev-kpis" *ngIf="!isLoading">
         <div class="ev-kpi"><span class="ev-kpi-num">{{ totalRango }}</span><span class="ev-kpi-lbl">TOTAL RANGO</span></div>
         <div class="ev-kpi"><span class="ev-kpi-num">{{ promedioDia }}</span><span class="ev-kpi-lbl">PROMEDIO / DÍA</span></div>
@@ -33,7 +34,6 @@
             </button>
         </div>
 
-        <div *ngIf="isLoading" class="ev-loading">Cargando…</div>
 
         <dx-chart *ngIf="!isLoading" [dataSource]="puntos" [redrawOnResize]="true" class="ev-chart">
             <dxo-common-series-settings argumentField="fecha" type="line">

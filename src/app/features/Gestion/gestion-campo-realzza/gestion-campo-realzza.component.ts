@@ -11,11 +11,11 @@ import { AuthService } from '../../../services/auth.service';
 import { CapSedesService } from '../../../services/cap-sedes.service';
 import { enTiendaRealzza, esGestorTiendaRealzza, tiendaFijaRealzza } from '../../../shared/canal-usuario';
 
-import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-gestion-campo-realzza',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './gestion-campo-realzza.component.html',
   styleUrl: './gestion-campo-realzza.component.css'
 })

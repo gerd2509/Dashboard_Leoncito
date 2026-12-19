@@ -71,13 +71,13 @@
   </ng-container>
 
   <div class="lk-contenido" *ngIf="!mostrarAuditoria">
-    <div class="lk-grid-overlay" *ngIf="isLoading || sincronizando">
+    <div class="lk-grid-overlay" *ngIf="sincronizando">
       <app-loading-overlay *ngIf="sincronizando" [inline]="true" [visible]="sincronizando" icon="cloud_sync"
         mensaje="Conectando con Kommo…" submensaje="Trayendo lo que cambió desde la última sincronización…"></app-loading-overlay>
-      <app-loading-overlay *ngIf="!sincronizando" [inline]="true" [visible]="isLoading" icon="hub"
-        mensaje="Cargando listado…" submensaje="Trayendo leads de Kommo…"></app-loading-overlay>
+      
     </div>
 
+    <app-carga [visible]="isLoading && !sincronizando" [clave]="[form.value.anio, form.value.mes]" forma="tabla:10:8" mensaje="Cargando listado…"></app-carga>
     <div class="lk-grid-container">
     <dx-data-grid #grid *ngIf="filas.length" [dataSource]="filas" class="focqus-elevation" [showBorders]="true"
       [showColumnLines]="true" [showRowLines]="true" [rowAlternationEnabled]="true" [hoverStateEnabled]="true"
@@ -265,10 +265,7 @@
       </div>
 
       <div class="ak-tabla-wrap">
-        <div class="ak-grid-overlay" *ngIf="cargandoLote">
-          <app-loading-overlay [inline]="true" [visible]="cargandoLote" icon="list_alt"
-            mensaje="Cargando leads del lote…" submensaje="Trayendo el detalle y las fotos guardadas…"></app-loading-overlay>
-        </div>
+        <app-carga [visible]="cargandoLote" forma="tabla:8:7" mensaje="Cargando leads del lote…"></app-carga>
         <div class="ak-tabla-scroll" *ngIf="!cargandoLote">
           <table class="ak-tabla">
             <thead>

@@ -19,11 +19,11 @@ interface FilaSup extends ControlSupervisor {
   nFotos: number;
 }
 
-import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-gestion-supervisor',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './gestion-supervisor.component.html',
   styleUrl: './gestion-supervisor.component.css'
 })

@@ -13,9 +13,7 @@
 </div>
 
 <div class="am-wrap">
-  <div class="am-overlay" *ngIf="isLoading">
-    <app-loading-overlay [inline]="true" [visible]="isLoading" mensaje="Cargando avance…" icon="flag"></app-loading-overlay>
-  </div>
+  <app-carga [visible]="isLoading" [clave]="[form.value.anio, form.value.mes]" forma="tabla:6:4 tabla:8:6" mensaje="Cargando avance…"></app-carga>
 
   <div class="am-pair">
   <!-- ══════════ REALZZA por fuente generadora (tipo_base) ══════════ -->

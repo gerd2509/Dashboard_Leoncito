@@ -6,10 +6,7 @@
     [width]="'min(1080px, 96vw)'" [height]="'auto'" [maxHeight]="'96vh'" [dragEnabled]="false" [hideOnOutsideClick]="true" [showCloseButton]="true">
     <div *dxTemplate="let data of 'content'">
         <div class="mp-scroll">
-            <div class="mp-cargando" *ngIf="cargando">
-                <app-loading-overlay [inline]="true" [visible]="true" mensaje="Cargando la medición…"
-                    submensaje="Revisando la gestión y los agendamientos pasados" icon="speed"></app-loading-overlay>
-            </div>
+            <app-carga [visible]="cargando" forma="kpis:4 tabla:9:7" mensaje="Cargando la medición…"></app-carga>
             <p class="mp-vacio" *ngIf="!cargando && !hayDatos">
                 Esta medición va del {{ DESDE }} al {{ HASTA }} de diciembre de {{ ANIO }}. Elige una fecha de ese mes y pulsa Actualizar.
             </p>

@@ -1,5 +1,4 @@
-<app-loading-overlay [visible]="cargando" mensaje="Cargando ventas por sede…"
-  submensaje="Consultando la base de datos…" icon="point_of_sale"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="cargando" aria-hidden="true"></div>
 
 <div class="vd-shell">
 <div class="vd-fixed">
@@ -40,6 +39,7 @@
 </div><!-- /vd-fixed -->
 
 <!-- ===== ESTADO: ERROR / VACÍO (el "cargando" lo muestra el overlay animado) ===== -->
+<app-carga [visible]="cargando" [clave]="[formVentas.value.fechaInicio, formVentas.value.fechaFin]" forma="kpis:6 tabla:8:8 grafico" mensaje="Cargando ventas por sede…"></app-carga>
 <div *ngIf="!cargando && errorCarga" class="empty-state">
     <mat-icon>error</mat-icon>
     <p>{{ errorCarga }}</p>

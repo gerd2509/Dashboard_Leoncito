@@ -19,12 +19,12 @@ interface PermisoFila {
   combos: Record<string, boolean>;   // key = combinacion.key (rol-perfil)
 }
 
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-seguridad',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, MatSnackBarModule, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, MatSnackBarModule, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './seguridad.component.html',
   styleUrl: './seguridad.component.css'
 })

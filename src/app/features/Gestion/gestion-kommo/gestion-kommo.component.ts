@@ -12,7 +12,7 @@ type TiendaFiltro = '' | 'LEONCITO' | 'REALZZA' | 'REALZZA PIURA' | 'REALZZA LIM
 import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { custom } from 'devextreme/ui/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../../shared/skeleton/carga.component';
 
 /**
  * Gestión Kommo — vista de las gestiones KOMMO desde la BD (tabla gestion_kommo),
@@ -23,7 +23,7 @@ import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading
 @Component({
   selector: 'app-gestion-kommo',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './gestion-kommo.component.html',
   styleUrl: './gestion-kommo.component.css',
 })

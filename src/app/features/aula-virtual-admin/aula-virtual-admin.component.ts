@@ -6,7 +6,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   AulaService, AulaCurso, AulaLeccion, AulaPregunta, AulaProgresoVendedor, AulaProgresoDetalle,
 } from '../../services/aula.service';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 type Vista = 'cursos' | 'lecciones' | 'preguntas' | 'progreso';
 
@@ -16,7 +16,7 @@ const COLORES = ['#1A5FAD', '#6A1B9A', '#2E7D32', '#E65100', '#00838F', '#AD1457
 @Component({
   selector: 'app-aula-virtual-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, LoadingOverlayComponent],
+  imports: [CommonModule, FormsModule, MatIconModule, CargaComponent],
   templateUrl: './aula-virtual-admin.component.html',
   styleUrls: ['./aula-virtual-admin.component.css'],
 })

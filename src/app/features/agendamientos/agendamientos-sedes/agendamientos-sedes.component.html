@@ -26,9 +26,7 @@
 
 <div class="grid-container">
     <!-- Spinner superpuesto -->
-    <div class="grid-overlay" *ngIf="isLoading">
-        <app-loading-overlay [inline]="true" [visible]="isLoading" mensaje="Cargando agendamientos…" icon="event"></app-loading-overlay>
-    </div>
+    <app-carga [visible]="isLoading" [clave]="[formAgendamientos.value.fechaGestion, formAgendamientos.value.sede]" forma="tabla:10:7" mensaje="Cargando agendamientos…"></app-carga>
 
     <!-- Grilla -->
     <dx-data-grid id="dataGrid" class="focqus-elevation mt-2" [dataSource]="datosFiltrados"

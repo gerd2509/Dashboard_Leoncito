@@ -5,11 +5,11 @@ import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms
 import { lastValueFrom } from 'rxjs';
 import { SheetsService } from '../../services/service-google.service';
 
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-post-venta',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './post-venta.component.html',
   styleUrl: './post-venta.component.css'
 })

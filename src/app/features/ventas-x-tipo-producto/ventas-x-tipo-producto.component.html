@@ -48,10 +48,7 @@
   </div>
 
   <div class="vtp-grid-container">
-    <div class="vtp-grid-overlay" *ngIf="isLoading">
-      <app-loading-overlay [inline]="true" [visible]="isLoading" icon="category"
-        mensaje="Cargando ventas por tipo de producto…" submensaje="Cruzando margen por producto, marca y sede…"></app-loading-overlay>
-    </div>
+    <app-carga [visible]="isLoading" [clave]="[form.value.anio, form.value.mes]" forma="tabla:10:7" mensaje="Cargando ventas por tipo de producto…"></app-carga>
 
     <dx-data-grid #grid *ngIf="filasFiltradas.length" [dataSource]="filasFiltradas" class="focqus-elevation"
       [showBorders]="true" [showColumnLines]="true" [showRowLines]="true" [rowAlternationEnabled]="true"

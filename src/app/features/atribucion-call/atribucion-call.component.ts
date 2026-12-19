@@ -5,7 +5,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { ASESORES_CALL, nombreCorto } from '../../shared/asesores';
 import { TIENDAS_REALZZA } from '../../shared/canal-usuario';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 type Estado = 'DERIVACION' | 'MANUAL' | 'PENDIENTE';
 type Canal = 'call' | 'realzza' | 'sedes';
@@ -22,7 +22,7 @@ type Canal = 'call' | 'realzza' | 'sedes';
 @Component({
   selector: 'app-atribucion-call',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './atribucion-call.component.html',
   styleUrl: './atribucion-call.component.css',
 })

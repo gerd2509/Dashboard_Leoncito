@@ -26,12 +26,12 @@ interface SedeCall {
  * Control Call Sedes: lee de la BD (gestion_call_sedes) → incluye lo migrado del
  * sheet `ferre` y los registros por plataforma (Ferreñafe / MARKET PLACE).
  */
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-evolucion-registros',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './evolucion-registros.component.html',
   styleUrl: './evolucion-registros.component.css',
 })

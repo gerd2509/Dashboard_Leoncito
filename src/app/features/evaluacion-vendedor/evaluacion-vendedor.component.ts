@@ -3,14 +3,20 @@ import { lastValueFrom } from 'rxjs';
 import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { AuthService } from '../../services/auth.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { AsesoresPorTienda, TIENDAS_REALZZA_TODAS } from '../../shared/asesores-por-tienda';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 import {
-  EmbudoAsesor, EvalVendedor, EvalVendedorService, SoporteBitacora, VARIABLES_EVAL, VariableEval,
+  EmbudoAsesor, EvalVendedor, EvalVendedorService, NotaSemanal, SoporteBitacora, VARIABLES_EVAL, VARIABLES_RUGE,
+  VariableEval, VariableRuge,
 } from '../../services/eval-vendedor.service';
+
+/** Ruge Realzza: las notas semanales cuentan desde la marcha blanca (semana del 21/12/2026). */
+const RUGE_DESDE = '2026-12-21';
+/** Notas que exigen comentario. */
+const NOTAS_CON_COMENTARIO = [1, 2, 5];
 
 /** Meta mínima obligatoria de motos por vendedor al mes. */
 const META_MOTOS = 12;
@@ -37,6 +43,8 @@ interface Fila {
   nBitacoraMes: number;
   seguimiento: Seguimiento;
   embudo: EmbudoAsesor;
+  semanas: NotaSemanal[];        // notas semanales Ruge del mes (por lunes)
+  notaSem: number | null;        // promedio de las notas semanales
 }
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -52,7 +60,7 @@ const MES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep'
 @Component({
   selector: 'app-evaluacion-vendedor',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, CargaComponent],
   templateUrl: './evaluacion-vendedor.component.html',
   styleUrl: './evaluacion-vendedor.component.css',
 })
@@ -66,6 +74,7 @@ export class EvaluacionVendedorComponent implements OnInit {
   readonly META = META_MOTOS;
   readonly CRITICO = UMBRAL_CRITICO;
   readonly variables = VARIABLES_EVAL;
+  readonly variablesRuge = VARIABLES_RUGE;
   readonly notas = [1, 2, 3, 4, 5];
   readonly MESES = MESES;
   readonly TIENDAS = [
@@ -128,11 +137,20 @@ export class EvaluacionVendedorComponent implements OnInit {
   async cargar(): Promise<void> {
     this.cargando = true;
     try {
-      const [mot, ev] = await Promise.all([
+      this.semanasMes = this.calcularSemanas();
+      const sems = this.semanasMes;
+      const [mot, ev, notasSem] = await Promise.all([
         lastValueFrom(this.srv.motos(this.anio, this.mes)),
         lastValueFrom(this.srv.delMes(this.anio, this.mes)),
+        sems.length ? lastValueFrom(this.srv.notasSemanales(sems[0].lunes, sems[sems.length - 1].lunes)).catch(() => [] as NotaSemanal[]) : Promise.resolve([] as NotaSemanal[]),
         this.asesores.cargar(),
       ]);
+      const semPorVend = new Map<string, NotaSemanal[]>();
+      for (const n of notasSem || []) {
+        const v = (n.vendedor || '').toUpperCase().trim();
+        if (!semPorVend.has(v)) semPorVend.set(v, []);
+        semPorVend.get(v)!.push(n);
+      }
       this.corte = mot?.corte || null;
 
       // Motos/ventas por vendedor y mes ("aaaa-m").
@@ -189,6 +207,8 @@ export class EvaluacionVendedorComponent implements OnInit {
             nBitacoraMes: sop?.n_mes || 0,
             seguimiento: this.estadoSeguimiento(ultima, refSeg),
             embudo: ev?.embudo?.[vendedor] || { kommo: 0, mp: 0, interesados: 0, dias_activos: 0, llamadas: 0, int_dni: 0, compraron: 0 },
+            semanas: semPorVend.get(vendedor) || [],
+            notaSem: this.promedioSemanas(semPorVend.get(vendedor) || []),
           });
         }
       }
@@ -210,6 +230,83 @@ export class EvaluacionVendedorComponent implements OnInit {
     return 'sin';
   }
   textoSeguimiento(s: Seguimiento): string { return s === 'aldia' ? 'Al día' : s === 'atrasado' ? 'Atrasado' : 'Sin seguimiento'; }
+
+  // ───────────── Ruge Realzza: nota semanal ─────────────
+  // Semanas del mes = las que tienen su jueves en el mes (como la semana ISO). Solo las ya
+  // empezadas y desde la marcha blanca. La categoría del mes usa el promedio de estas notas.
+  semanasMes: { lunes: string; domingo: string; estado: 'hecha' | 'pendiente' | 'en_curso' }[] = [];
+  semSel = '';
+  formSem: NotaSemanal | null = null;
+
+  private iso(d: Date): string {
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  private calcularSemanas(): { lunes: string; domingo: string; estado: 'hecha' | 'pendiente' | 'en_curso' }[] {
+    const hoy = this.hoyIso();
+    const d = new Date(this.anio, this.mes - 1, 1);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));   // lunes de la semana del día 1
+    const out: { lunes: string; domingo: string; estado: 'hecha' | 'pendiente' | 'en_curso' }[] = [];
+    for (let i = 0; i < 6; i++, d.setDate(d.getDate() + 7)) {
+      const jueves = new Date(d); jueves.setDate(d.getDate() + 3);
+      const dom = new Date(d); dom.setDate(d.getDate() + 6);
+      const lunes = this.iso(d);
+      if (jueves.getMonth() + 1 !== this.mes || jueves.getFullYear() !== this.anio) continue;
+      if (lunes < RUGE_DESDE || lunes > hoy) continue;
+      out.push({ lunes, domingo: this.iso(dom), estado: this.iso(dom) < hoy ? 'pendiente' : 'en_curso' });
+    }
+    return out;
+  }
+  private promedioSemanas(ns: NotaSemanal[]): number | null {
+    const v = ns.map(n => n.nota).filter((x): x is number => x != null);
+    return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100 : null;
+  }
+  notaDeSemana(f: Fila, lunes: string): NotaSemanal | null { return f.semanas.find(n => n.semana === lunes) || null; }
+  semHechas(f: Fila): number { return this.semanasMes.filter(s => this.notaDeSemana(f, s.lunes)).length; }
+  semPendientes(f: Fila): number { return this.semanasMes.filter(s => s.estado === 'pendiente' && !this.notaDeSemana(f, s.lunes)).length; }
+  get kSemPendientes(): number { return this.base.filter(f => this.semPendientes(f) > 0).length; }
+  rangoSemana(lunes: string, domingo: string): string { return `${this.fechaCorta(lunes)} al ${this.fechaCorta(domingo)}`; }
+
+  elegirSemana(lunes: string): void {
+    if (!this.sel) return;
+    this.semSel = lunes;
+    const n = this.notaDeSemana(this.sel, lunes);
+    this.formSem = n ? { ...n, comentarios: { ...(n.comentarios || {}) } } : {
+      vendedor: this.sel.vendedor, semana: lunes, tienda: this.sel.tienda,
+      conocimiento: null, financiamiento: null, cierre: null, objeciones: null, embudo: null, comentarios: {},
+    };
+  }
+  setNotaSem(k: VariableRuge, n: number): void { if (this.formSem) (this.formSem as any)[k] = this.formSem[k] === n ? null : n; }
+  pideComentario(k: VariableRuge): boolean { const n = this.formSem?.[k]; return n != null && NOTAS_CON_COMENTARIO.includes(n); }
+  comentario(k: VariableRuge): string { return this.formSem?.comentarios?.[k] || ''; }
+  setComentario(k: VariableRuge, t: string): void { if (this.formSem) this.formSem.comentarios = { ...this.formSem.comentarios, [k]: t }; }
+  get promSem(): number | null {
+    if (!this.formSem) return null;
+    const ns = VARIABLES_RUGE.map(x => this.formSem![x.k]).filter((n): n is number => n != null);
+    return ns.length === 5 ? Math.round(ns.reduce((s, n) => s + n, 0) / 5 * 100) / 100 : null;
+  }
+  get faltaSem(): string[] {
+    if (!this.formSem) return [];
+    const f: string[] = VARIABLES_RUGE.filter(x => this.formSem![x.k] == null).map(x => x.label);
+    VARIABLES_RUGE.filter(x => this.pideComentario(x.k) && !this.comentario(x.k).trim()).forEach(x => f.push(`comentario de ${x.corto}`));
+    return f;
+  }
+  async guardarSemana(): Promise<void> {
+    if (!this.formSem || !this.sel) return;
+    if (this.faltaSem.length) { this.aviso('Falta: ' + this.faltaSem.join(', '), 'error'); return; }
+    this.guardando = true;
+    try {
+      const r = await lastValueFrom(this.srv.guardarNotaSemanal({ ...this.formSem, tienda: this.sel.tienda }));
+      const n = r?.evaluacion;
+      if (n) {
+        this.sel.semanas = [...this.sel.semanas.filter(x => x.semana !== n.semana), n].sort((a, b) => a.semana.localeCompare(b.semana));
+        this.sel.notaSem = this.promedioSemanas(this.sel.semanas);
+        this.formSem = { ...n, comentarios: { ...(n.comentarios || {}) } };
+      }
+      this.aviso('Nota semanal guardada.');
+    } catch (e: any) { this.aviso(e?.error?.message || 'No se pudo guardar la nota semanal.', 'error'); }
+    finally { this.guardando = false; }
+  }
 
   // ───────────── Vista resumen ─────────────
   get visibles(): Fila[] {
@@ -273,11 +370,16 @@ export class EvaluacionVendedorComponent implements OnInit {
       diagnostico: '', plan_accion: '', compromiso_motos: META_MOTOS,
     };
     this.nueva = this.bitacoraVacia(f.vendedor);
+    // Nota semanal: abre la primera semana pendiente (o la última del mes)
+    const pend = this.semanasMes.find(s => !this.notaDeSemana(f, s.lunes) && s.estado === 'pendiente');
+    const ult = this.semanasMes[this.semanasMes.length - 1];
+    this.semSel = ''; this.formSem = null;
+    if (pend || ult) this.elegirSemana((pend || ult).lunes);
     this.bitacora = [];
     try { this.bitacora = await lastValueFrom(this.srv.bitacora(f.vendedor)) || []; }
     catch { this.aviso('No se pudo cargar la bitácora.', 'error'); }
   }
-  cerrar(): void { this.sel = null; this.form = null; }
+  cerrar(): void { this.sel = null; this.form = null; this.formSem = null; }
 
   setNota(k: VariableEval, n: number): void { if (this.form) (this.form as any)[k] = this.form[k] === n ? null : n; }
   get promForm(): number | null {

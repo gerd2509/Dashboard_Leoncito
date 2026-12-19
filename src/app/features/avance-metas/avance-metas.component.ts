@@ -6,7 +6,7 @@ import { SedeConfigService } from '../../services/sede-config.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 interface FilaGeneral {
   sede: string; sedeNorm: string; color: string;
@@ -20,7 +20,7 @@ interface FilaMotos {
 
 @Component({
   selector: 'app-avance-metas',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './avance-metas.component.html',
   styleUrl: './avance-metas.component.css'
 })

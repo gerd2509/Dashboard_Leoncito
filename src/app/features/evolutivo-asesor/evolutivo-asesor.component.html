@@ -42,6 +42,7 @@
 
   <div class="ea-error" *ngIf="error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
 
+  <app-carga [visible]="isLoading" [clave]="[canal, tienda, form.value.desde, form.value.hasta]" forma="tabla:8:8 grafico" mensaje="Cargando evolutivo…"></app-carga>
   <div class="ea-card" *ngIf="!error && resumenGlobal.length">
     <div class="ea-card-h">
       <mat-icon>groups</mat-icon> RESUMEN GLOBAL — TODOS LOS ASESORES
@@ -126,4 +127,4 @@
   </ng-container>
 </div>
 
-<app-loading-overlay [visible]="isLoading" mensaje="Cargando evolutivo…" submensaje="Cruzando ventas por asesor…" icon="trending_up"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="isLoading" aria-hidden="true"></div>

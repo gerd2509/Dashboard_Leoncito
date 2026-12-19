@@ -5,7 +5,7 @@ import { CargaVentasService } from '../../services/carga-ventas.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { ASESORES_CALL, ALIAS_REALZZA, nombreCorto } from '../../shared/asesores';
 
 // Mapa código→nombre para el roster de Call (resuelve el nombre de un código aunque
@@ -30,7 +30,7 @@ type Categoria = 'MOTOS' | 'MELAMINA' | 'RESTO';
  */
 @Component({
   selector: 'app-ventas-linea',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './ventas-linea.component.html',
   styleUrl: './ventas-linea.component.css',
 })

@@ -1,4 +1,4 @@
-<app-loading-overlay [visible]="cargando" mensaje="Cargando evaluación…" icon="military_tech"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="cargando" aria-hidden="true"></div>
 
 <div class="ev-wrap">
   <div class="ev-head">
@@ -36,6 +36,7 @@
   </div>
 
   <!-- KPIs (clic = filtrar) -->
+  <app-carga [visible]="cargando" [clave]="[anio, mes]" forma="kpis:6 tabla:9:9" mensaje="Cargando evaluación…"></app-carga>
   <div class="kpis">
     <button type="button" class="kpi foco" [class.on]="filtroEstado === 'foco'" (click)="toggleFiltro('foco')">
       <span class="n">{{ kEnFoco }}</span><span class="t">EN FOCO<br><small>≥ {{ META }} motos</small></span></button>
@@ -46,6 +47,7 @@
     <div class="kpi neutro"><span class="n">{{ kTotalMotos }}</span><span class="t">Motos del equipo<br><small>prom. {{ kPromMotos }} por vendedor</small></span></div>
     <button type="button" class="kpi pend" [class.on]="filtroEstado === 'sinEval'" (click)="toggleFiltro('sinEval')">
       <span class="n">{{ kSinEval }}</span><span class="t">Sin evaluar<br><small>en {{ etiquetaMes }}</small></span></button>
+    <div class="kpi ruge" *ngIf="semanasMes.length"><span class="n">{{ kSemPendientes }}</span><span class="t">Notas semanales<br><small>con semanas sin evaluar</small></span></div>
     <div class="kpi seg"><span class="n">{{ kSinSeguimiento }}</span><span class="t">Sin seguimiento<br><small>+3 días sin bitácora</small></span></div>
   </div>
   <div class="filtro-activo" *ngIf="filtroEstado">
@@ -64,6 +66,7 @@
           <th>Estado</th>
           <th *ngFor="let v of variables" [title]="v.label">{{ v.corto }}</th>
           <th>Prom.</th>
+          <th *ngIf="semanasMes.length" title="Ruge Realzza: promedio de las notas semanales y semanas evaluadas">Nota<br>semanal</th>
           <th>Seguimiento<br>diario</th>
           <th></th>
         </tr>
@@ -88,13 +91,17 @@
           </td>
           <td *ngFor="let v of variables"><span class="nota" [ngClass]="claseNota(nota(f, v.k))">{{ nota(f, v.k) ?? '—' }}</span></td>
           <td><span class="nota prom" [ngClass]="claseProm(f.promedio)">{{ f.promedio ?? '—' }}</span></td>
+          <td *ngIf="semanasMes.length">
+            <span class="nota prom" [ngClass]="claseProm(f.notaSem)">{{ f.notaSem ?? '—' }}</span>
+            <div class="seg-fecha" [class.rojo]="semPendientes(f) > 0">{{ semHechas(f) }}/{{ semanasMes.length }} sem.</div>
+          </td>
           <td>
             <span class="seg" [ngClass]="'s-' + f.seguimiento">{{ textoSeguimiento(f.seguimiento) }}</span>
             <div class="seg-fecha">{{ f.ultimaBitacora ? fechaCorta(f.ultimaBitacora) : 'sin anotaciones' }}</div>
           </td>
           <td><mat-icon class="ir">chevron_right</mat-icon></td>
         </tr>
-        <tr *ngIf="!visibles.length && !cargando"><td [attr.colspan]="12 + variables.length" class="vacio">No hay vendedores para mostrar.</td></tr>
+        <tr *ngIf="!visibles.length && !cargando"><td [attr.colspan]="13 + variables.length" class="vacio">No hay vendedores para mostrar.</td></tr>
       </tbody>
     </table>
   </div>
@@ -140,6 +147,39 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Ruge Realzza: nota semanal -->
+      <div class="f-sec ruge-sec no-print" *ngIf="semanasMes.length">
+        <div class="f-sec-tit"><mat-icon>emoji_events</mat-icon> Nota semanal · Ruge Realzza
+          <span class="sp"></span><span class="prom-form" *ngIf="sel.notaSem !== null">Nota del mes <b>{{ sel.notaSem }}</b> / 5</span></div>
+        <p class="ruge-ayuda">Evalúa cada semana terminada. La nota del mes es el promedio de las semanas y define la categoría
+          (3.0 Bronce/Arranque · 3.5 Plata/Aceleración · 4.0 Oro/Turbo · 4.5 Diamante/Nitro). Si falta una semana, la categoría queda pendiente.</p>
+        <div class="sem-tabs">
+          <button type="button" *ngFor="let s of semanasMes" [class.on]="semSel === s.lunes"
+            [class.hecha]="notaDeSemana(sel, s.lunes)" [class.pend]="!notaDeSemana(sel, s.lunes) && s.estado === 'pendiente'" (click)="elegirSemana(s.lunes)">
+            <span>{{ rangoSemana(s.lunes, s.domingo) }}</span>
+            <b>{{ notaDeSemana(sel, s.lunes)?.nota ?? (s.estado === 'pendiente' ? 'Pendiente' : 'En curso') }}</b>
+          </button>
+        </div>
+        <ng-container *ngIf="formSem">
+          <div class="var" *ngFor="let v of variablesRuge">
+            <div class="var-l">{{ v.label }}</div>
+            <div class="estrellas">
+              <button type="button" *ngFor="let n of notas" [class.on]="(formSem[v.k] || 0) >= n" [ngClass]="claseNota(formSem[v.k])" (click)="setNotaSem(v.k, n)">{{ n }}</button>
+            </div>
+            <input *ngIf="pideComentario(v.k)" class="sem-com" type="text" maxlength="600" [ngModel]="comentario(v.k)" (ngModelChange)="setComentario(v.k, $event)"
+              [placeholder]="formSem[v.k] === 5 ? '¿Qué hizo excelente? (obligatorio)' : '¿Qué pasó y qué debe mejorar? (obligatorio)'">
+          </div>
+          <div class="f-meta" *ngIf="formSem.evaluador">Evaluado por <b>{{ formSem.evaluador }}</b> · {{ formSem.actualizado_en | date:'dd/MM/yyyy HH:mm' }}</div>
+          <div class="guardar-fila">
+            <span class="falta" *ngIf="faltaSem.length">Falta: {{ faltaSem.join(', ') }}</span>
+            <span class="prom-form" *ngIf="promSem !== null">Nota de la semana <b>{{ promSem }}</b></span>
+            <span class="sp"></span>
+            <button mat-flat-button type="button" class="btn-guardar" (click)="guardarSemana()" [disabled]="guardando || faltaSem.length > 0">
+              <mat-icon>save</mat-icon> {{ formSem.id ? 'Actualizar nota de la semana' : 'Guardar nota de la semana' }}</button>
+          </div>
+        </ng-container>
       </div>
 
       <!-- Evaluación 5 variables -->

@@ -83,11 +83,11 @@ interface ReporteSupervisor {
   detalle: FilaDetRep[];
 }
 
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-control-supervisor',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './control-supervisor.component.html',
   styleUrl: './control-supervisor.component.css'
 })

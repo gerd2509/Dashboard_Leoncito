@@ -8,7 +8,7 @@ import { DxDataGridComponent } from 'devextreme-angular';
 import { ExcelExportService } from '../../services/excel/excel.service';
 import { AuthService } from '../../services/auth.service';
 import { SedeConfigService } from '../../services/sede-config.service';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 interface ResumenSede {
   key: string; nombre: string; color: string;
@@ -24,7 +24,7 @@ interface RegistroFEM { fecha: any; dni: string; asesor: string; rama: string; d
 
 @Component({
   selector: 'app-cierre-gestion-sedes',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './cierre-gestion-sedes.component.html',
   styleUrl: './cierre-gestion-sedes.component.css'
 })

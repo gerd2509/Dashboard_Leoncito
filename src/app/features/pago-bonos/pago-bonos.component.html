@@ -1,4 +1,4 @@
-<app-loading-overlay [visible]="isLoading" mensaje="Cargando bonos…" icon="military_tech"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="isLoading" aria-hidden="true"></div>
 
 <div class="pb-wrap">
 
@@ -30,6 +30,7 @@
 
   <div class="pb-error" *ngIf="error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
 
+  <app-carga [visible]="isLoading" forma="tabla:6:7 tabla:6:7" mensaje="Cargando bonos…"></app-carga>
   <div class="pb-secciones" *ngIf="!isLoading">
     <div class="pb-seccion" *ngFor="let sec of secciones" [style.--sec-color]="sec.color">
       <div class="pb-sec-head">

@@ -40,6 +40,7 @@
         <mat-icon>error_outline</mat-icon> {{ errorU }}
       </div>
 
+      <app-carga [visible]="cargandoU" [clave]="'u'" forma="tabla:6:7" mensaje="Cargando usuarios…"></app-carga>
       <dx-data-grid *ngIf="!cargandoU" [dataSource]="usuarios" class="usr-grid"
         [showBorders]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true"
         [hoverStateEnabled]="true" [wordWrapEnabled]="true" (onRowDblClick)="onUsuarioDblClick($event)">
@@ -75,7 +76,6 @@
           <button (click)="pedirEliminar(d.data)" title="Eliminar" class="acc-del"><mat-icon>delete</mat-icon></button>
         </div>
       </dx-data-grid>
-      <app-loading-overlay [inline]="true" [visible]="cargandoU" mensaje="Cargando usuarios…" icon="shield"></app-loading-overlay>
     </div>
 
     <!-- ═══════════ CONTRASEÑAS ═══════════ -->
@@ -97,6 +97,7 @@
       </div>
       <div class="alerta-error" *ngIf="errorC"><mat-icon>error_outline</mat-icon> {{ errorC }}</div>
 
+      <app-carga [visible]="cargandoC" [clave]="'c'" forma="tabla:8:6" mensaje="Cargando solicitudes…"></app-carga>
       <dx-data-grid *ngIf="!cargandoC && !errorC" [dataSource]="movClaves" class="usr-grid" noDataText="Aún no hay solicitudes ni cambios."
         [showBorders]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true" [hoverStateEnabled]="true" [wordWrapEnabled]="true">
         <dxo-search-panel [visible]="true" [width]="240" placeholder="Buscar…"></dxo-search-panel>
@@ -126,7 +127,6 @@
           </ng-container>
         </div>
       </dx-data-grid>
-      <app-loading-overlay [inline]="true" [visible]="cargandoC" mensaje="Cargando solicitudes…" icon="shield"></app-loading-overlay>
     </div>
 
   </section>

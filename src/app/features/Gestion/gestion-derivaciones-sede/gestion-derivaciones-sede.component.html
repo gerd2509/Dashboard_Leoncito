@@ -23,9 +23,7 @@
 </div>
 
 <div class="grid-container">
-    <div class="grid-overlay" *ngIf="isLoading">
-        <app-loading-overlay [inline]="true" [visible]="isLoading" mensaje="Cargando derivaciones…" icon="call_split"></app-loading-overlay>
-    </div>
+    <app-carga [visible]="isLoading" [clave]="[formFiltro.value.fechaInicio, formFiltro.value.fechaFin, formFiltro.value.sede]" forma="tabla:10:8" mensaje="Cargando derivaciones…"></app-carga>
 
     <dx-data-grid id="dataGrid" class="focqus-elevation mt-2" [dataSource]="dataFiltrada" keyExpr="id"
         [allowColumnReordering]="true" [showBorders]="true" [showColumnLines]="true"

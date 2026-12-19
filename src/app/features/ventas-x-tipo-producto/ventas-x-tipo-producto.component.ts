@@ -5,7 +5,7 @@ import { DxDataGridComponent } from 'devextreme-angular';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 /** Una fila ya agregada por (Tipo de Producto, Marca, Sede) del mes elegido. */
 interface FilaProducto {
@@ -22,7 +22,7 @@ interface FilaProducto {
 @Component({
   selector: 'app-ventas-x-tipo-producto',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './ventas-x-tipo-producto.component.html',
   styleUrl: './ventas-x-tipo-producto.component.css',
 })

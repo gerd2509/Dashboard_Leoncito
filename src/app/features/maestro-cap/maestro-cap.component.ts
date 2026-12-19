@@ -4,6 +4,7 @@ import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CapSedesService, CapRow } from '../../services/cap-sedes.service';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 interface SedeMeta { sede: string; gerente: string; zona: string; }
 interface SupMeta { sede: string; nombre: string; }
@@ -18,7 +19,7 @@ interface SupMeta { sede: string; nombre: string; }
 @Component({
   selector: 'app-maestro-cap',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, CargaComponent],
   templateUrl: './maestro-cap.component.html',
   styleUrl: './maestro-cap.component.css',
 })

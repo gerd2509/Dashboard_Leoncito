@@ -12,6 +12,7 @@ import { SheetsService } from '../../services/service-google.service';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { AuditoriaKommoService, LoteAuditoria, LeadAuditoria, ResultadoAuditoria } from '../../services/auditoria-kommo.service';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 import { AuthService } from '../../services/auth.service';
@@ -50,7 +51,7 @@ interface DatosReporteTienda {
 @Component({
   selector: 'app-listado-kommo-realzza',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, CargaComponent],
   templateUrl: './listado-kommo-realzza.component.html',
   styleUrl: './listado-kommo-realzza.component.css',
 })

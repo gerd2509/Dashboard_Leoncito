@@ -1,6 +1,5 @@
 
-<app-loading-overlay [visible]="isLoading" mensaje="Cargando post-venta…"
-  submensaje="Consultando la base de datos…" icon="support_agent"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="isLoading" aria-hidden="true"></div>
 
 <div class="vd-shell">
 <div class="vd-fixed">
@@ -18,6 +17,7 @@
         Actualizar
     </button>
 </form>
+<app-carga [visible]="isLoading" [clave]="[formPostVentas.value.fechaInicio, formPostVentas.value.fechaFin]" forma="kpis:4" mensaje="Cargando post-venta…"></app-carga>
 
     <dx-box direction="row" width="100%" height="auto" alignItems="center" justifyContent="center"
         class="dashboard-box mt-3">
@@ -60,6 +60,7 @@
 </div><!-- /vd-fixed -->
 
 <div class="vd-scroll">
+<app-carga [visible]="isLoading" [clave]="[formPostVentas.value.fechaInicio, formPostVentas.value.fechaFin]" forma="grafico grafico" mensaje="Cargando post-venta…" [barra]="false"></app-carga>
         <dx-box direction="row" width="100%" height="auto" alignItems="stretch" justifyContent="space-between"
             class="charts-box mt-3" wrap="wrap">
             <dxi-item baseSize="33%">

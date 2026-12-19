@@ -7,14 +7,14 @@ import {
   AulaService, AulaCurso, AulaLeccion, AulaPregunta, AulaProgresoResumen,
   AulaExamenResultado, AulaRankingFila, AulaInsignia,
 } from '../../services/aula.service';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 type Vista = 'cursos' | 'lecciones' | 'leccion' | 'examen' | 'resultado' | 'ranking' | 'certificado';
 
 @Component({
   selector: 'app-aula-virtual',
   standalone: true,
-  imports: [CommonModule, MatIconModule, LoadingOverlayComponent],
+  imports: [CommonModule, MatIconModule, CargaComponent],
   templateUrl: './aula-virtual.component.html',
   styleUrls: ['./aula-virtual.component.css'],
 })

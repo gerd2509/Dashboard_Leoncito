@@ -1,4 +1,4 @@
-<app-loading-overlay [visible]="isLoading" mensaje="Cargando control…" icon="location_city"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="isLoading" aria-hidden="true"></div>
 
 <!-- Aviso de capacidad de la hoja del formulario (tope de Google: 100.000 filas) -->
 <div class="cap-form" *ngIf="capacidadForm && nivelCapacidad !== 'ok'" [ngClass]="'cap-' + nivelCapacidad">
@@ -282,7 +282,7 @@
         <div class="resumen-body" *ngIf="resumenVisible">
             <!-- Skeleton mientras carga -->
             <div *ngIf="isLoading; else resumenListo">
-                <div class="skeleton skeleton-row" *ngFor="let r of [1,2,3,4]"></div>
+                <app-skeleton tipo="tabla" [filas]="4" [columnas]="8" mensaje=""></app-skeleton>
             </div>
 
             <ng-template #resumenListo>
@@ -373,7 +373,7 @@
             </form>
 
             <div *ngIf="evoLoading" class="ev-cargando">
-                <div class="skeleton skeleton-row" *ngFor="let r of [1,2,3,4]"></div>
+                <app-skeleton tipo="tabla" [filas]="4" [columnas]="8" mensaje=""></app-skeleton>
             </div>
 
             <dx-chart *ngIf="!evoLoading && evoDatos.length" [dataSource]="evoDatos" [redrawOnResize]="true"
@@ -467,6 +467,7 @@
         </div>
     </div>
 
+    <app-carga [visible]="isLoading" [clave]="[formCtrl.value.fechaGestion]" forma="tabla:6:8 tabla:6:8" mensaje="Cargando control…"></app-carga>
     <div class="cgs-toolbar" *ngIf="!isLoading && sedesBloques.length">
         <dx-check-box text="Ver detalle: contacto / no contacto" [(value)]="verDetalle"></dx-check-box>
     </div>

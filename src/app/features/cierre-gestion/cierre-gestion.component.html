@@ -1,4 +1,5 @@
 
+<div class="carga-escudo fijo" *ngIf="isLoading" aria-hidden="true"></div>
 <app-barra-carga [visible]="isLoading && !cargaNueva" mensaje="Actualizando el cierre…"></app-barra-carga>
 
 <form class="form mt-2" [formGroup]="formCierreGestion">
@@ -133,8 +134,7 @@
                 <b>Pendientes</b>: no atendidos + programados, sin los clientes que ya compraron; es lo que se descarga para cada asesor.
                 Haz clic en un número para ver el detalle.
             </p>
-            <app-loading-overlay [inline]="true" [visible]="atencionCargando" mensaje="Cargando agendamientos…"
-                submensaje="Trayendo gestiones y ventas y cruzando por cliente" icon="event_available"></app-loading-overlay>
+            <app-carga [visible]="atencionCargando" forma="tabla:9:9" mensaje="Cargando agendamientos…"></app-carga>
             <div class="ag-error" *ngIf="ventasAgendaError">No se pudieron traer las ventas, por eso esa columna sale con «—». Cierra y vuelve a abrir el reporte para reintentar.</div>
             <div class="ag-leyenda">
                 <span class="ag-atendido">Atendido</span><span class="ag-tarde">Atendido tarde</span>

@@ -7,7 +7,8 @@ import { CargaVentasService } from '../../services/carga-ventas.service';
 import { SedeConfigService } from '../../services/sede-config.service';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 
 interface ColPivot {
   key: string; label: string;
@@ -39,7 +40,7 @@ interface ComparMotoSedeFila {
 
 @Component({
   selector: 'app-reporte-global',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, SkeletonComponent],
   templateUrl: './reporte-global.component.html',
   styleUrl: './reporte-global.component.css',
 })

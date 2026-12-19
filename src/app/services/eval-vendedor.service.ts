@@ -58,6 +58,32 @@ export interface EvalMes {
   embudo: Record<string, EmbudoAsesor>;
 }
 
+/** Ruge Realzza: las 5 variables de la nota semanal del jefe (mismas de la evaluación). */
+export const VARIABLES_RUGE = [
+  { k: 'conocimiento', label: 'Conocimiento del producto', corto: 'Producto' },
+  { k: 'financiamiento', label: 'Manejo de financiamiento', corto: 'Financiam.' },
+  { k: 'cierre', label: 'Técnica de cierre', corto: 'Cierre' },
+  { k: 'objeciones', label: 'Manejo de objeciones', corto: 'Objeciones' },
+  { k: 'embudo', label: 'Productividad del embudo', corto: 'Embudo' },
+] as const;
+export type VariableRuge = typeof VARIABLES_RUGE[number]['k'];
+
+export interface NotaSemanal {
+  id?: number;
+  vendedor: string;
+  semana: string;              // lunes aaaa-mm-dd
+  tienda?: string | null;
+  conocimiento: number | null;
+  financiamiento: number | null;
+  cierre: number | null;
+  objeciones: number | null;
+  embudo: number | null;
+  comentarios: Partial<Record<VariableRuge, string>>;
+  evaluador?: string | null;
+  actualizado_en?: string;
+  nota?: number | null;
+}
+
 export interface MotosVendedor {
   anio: number; mes: number; corte: string | null;
   rows: { vendedor: string; anio: number; mes: number; motos: number; ventas: number }[];
@@ -84,6 +110,12 @@ export class EvalVendedorService {
   }
   agregarBitacora(b: SoporteBitacora): Observable<{ success: boolean; id: number }> {
     return this.http.post<{ success: boolean; id: number }>(`${this.g}/eval-soporte`, b);
+  }
+  notasSemanales(desde: string, hasta: string): Observable<NotaSemanal[]> {
+    return this.http.get<NotaSemanal[]>(`${this.g}/ruge/evaluaciones`, { params: new HttpParams().set('desde', desde).set('hasta', hasta) });
+  }
+  guardarNotaSemanal(n: NotaSemanal): Observable<{ success: boolean; evaluacion: NotaSemanal }> {
+    return this.http.post<{ success: boolean; evaluacion: NotaSemanal }>(`${this.g}/ruge/evaluaciones`, n);
   }
   borrarBitacora(id: number): Observable<{ success: boolean }> {
     return this.http.delete<{ success: boolean }>(`${this.g}/eval-soporte/${id}`);

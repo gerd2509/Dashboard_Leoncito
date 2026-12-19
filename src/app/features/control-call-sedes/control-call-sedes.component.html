@@ -33,9 +33,7 @@
 </div>
 
 <div class="grid-container">
-    <div class="grid-overlay" *ngIf="isLoading">
-        <app-loading-overlay [inline]="true" [visible]="isLoading" mensaje="Cargando control…" icon="call"></app-loading-overlay>
-    </div>
+    <app-carga [visible]="isLoading" [clave]="[formCtrl.value.fechaGestion, formCtrl.value.sede]" forma="kpis:4 tabla:8:8" mensaje="Cargando control…"></app-carga>
 
     <div class="contenedorPrincipal mt-3">
 

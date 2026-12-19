@@ -9,11 +9,11 @@ import { lastValueFrom } from 'rxjs';
 import { AuthService } from '../../../services/auth.service';
 import { esGestorTiendaRealzza, tiendaFijaRealzza } from '../../../shared/canal-usuario';
 
-import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-agendamientos-campo',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './agendamientos-campo.component.html',
   styleUrl: './agendamientos-campo.component.css'
 })

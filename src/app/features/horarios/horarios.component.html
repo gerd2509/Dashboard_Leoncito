@@ -1,4 +1,4 @@
-<app-loading-overlay *ngIf="cargando"></app-loading-overlay>
+
 
 <div class="wrap">
 
@@ -22,6 +22,7 @@
     </div>
   }
 
+  <app-carga [visible]="cargando" [clave]="[anio, mes]" forma="kpis:4 tabla:8:8" mensaje="Cargando horarios…"></app-carga>
   <div class="stats">
     <div class="stat"><div class="v">{{ asesores.length }}</div><div class="l">Asesoras en la rotación</div></div>
     <div class="stat"><div class="v">{{ domingosDelMes.length }}</div><div class="l">Domingos en el mes</div></div>

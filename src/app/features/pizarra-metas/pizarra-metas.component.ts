@@ -33,12 +33,12 @@ interface Board { cabecera: Cabecera; vals: Record<string, Record<string, number
 
 const STORAGE_KEY = 'gd_pizarra_v2';
 
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-pizarra-metas',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, MatIconModule, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, MatIconModule, CargaComponent],
   templateUrl: './pizarra-metas.component.html',
   styleUrls: ['./pizarra-metas.component.css'],
 })

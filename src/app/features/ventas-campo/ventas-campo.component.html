@@ -1,5 +1,6 @@
 <app-loading-overlay [visible]="importando" mensaje="Procesando Excel de Ventas Realzza…"
   submensaje="Cruzando ventas, notas de crédito y margen…" icon="insert_chart"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="cargandoBD" aria-hidden="true"></div>
 <app-barra-carga [visible]="cargandoBD && !cargaNueva" mensaje="Actualizando Ventas Realzza…"></app-barra-carga>
 
 <div class="vd-shell">

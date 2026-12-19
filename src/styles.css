@@ -445,3 +445,18 @@ body {
 .vd-scroll::-webkit-scrollbar-thumb:hover { background: #1A5FAD; }
 /* Vista dentro de un vd-shell que a su vez tiene KPIs fijos + contenido con scroll */
 .vd-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ===== CARGA CON SILUETA (app-carga, shared/skeleton) ===== */
+app-carga { display: contents; }
+.carga-ancla { position: relative; height: 0; width: 100%; grid-column: 1 / -1; z-index: 5; }
+.carga-caja { position: absolute; top: 0; left: 0; right: 0; display: grid; gap: 14px; }
+/* El contenido viejo se oculta sin sacarlo de la pantalla: tablas y gráficos conservan su tamaño */
+app-carga.carga-activa ~ * { visibility: hidden !important; opacity: 0 !important; }
+:has(> app-carga.carga-activa:not(.carga-baja)) { min-height: 420px; }
+/* Solo tarjetas (zona fija): la silueta ocupa su propio alto para no pisar lo de abajo */
+app-carga.carga-baja .carga-ancla { height: auto; margin-bottom: 10px; }
+app-carga.carga-baja .carga-caja { position: static; }
+app-carga.carga-activa.carga-baja ~ * { display: none !important; }
+/* Mientras carga no se pueden tocar los filtros (evita que una respuesta vieja pise a la nueva) */
+.carga-escudo { position: absolute; inset: 0; z-index: 900; cursor: progress; }
+.carga-escudo.fijo { position: fixed; }

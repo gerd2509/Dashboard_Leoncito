@@ -1,4 +1,4 @@
-<app-loading-overlay [full]="true" [visible]="cargando" mensaje="Armando el embudo de Market Place…" icon="filter_alt"></app-loading-overlay>
+<div class="carga-escudo fijo" *ngIf="cargando" aria-hidden="true"></div>
 
 <div class="mp-wrap">
 
@@ -23,6 +23,7 @@
     </button>
   </div>
 
+  <app-carga [visible]="cargando" [clave]="[desde, hasta, tienda]" forma="kpis:5 grafico tabla:6:7" mensaje="Armando el embudo de Market Place…"></app-carga>
   <div class="mp-error" *ngIf="error"><mat-icon>error</mat-icon> {{ error }}</div>
 
   <div class="mp-aviso" *ngIf="data.length && !hayPresupuesto">

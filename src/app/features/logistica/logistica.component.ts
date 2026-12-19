@@ -6,7 +6,7 @@ import { AuthService } from '../../services/auth.service';
 import { SedeConfigService } from '../../services/sede-config.service';
 import { EntregasService, Entrega } from '../../services/entregas.service';
 import { UsuariosService } from '../../services/usuarios.service';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { GpsRutaComponent } from '../gps-ruta/gps-ruta.component';
 import { Coordenada } from '../gps-ruta/models/ruta.model';
 import { Workbook } from 'exceljs';
@@ -42,7 +42,7 @@ const VEHICULOS = [
 @Component({
   selector: 'app-logistica',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, GpsRutaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, GpsRutaComponent],
   templateUrl: './logistica.component.html',
   styleUrl: './logistica.component.css',
 })

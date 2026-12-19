@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { DxPopupModule } from 'devextreme-angular';
 import * as XLSX from 'xlsx';
-import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../../shared/skeleton/carga.component';
 
 // ══════════ PROVISIONAL (19 al 31 de diciembre de 2026) ══════════
 // Mide a los asesores de Realzza Chiclayo con las metas que arrancan en enero de 2027.
@@ -24,7 +24,7 @@ interface Fila { nombre: string; completo: string; dias: number; celdas: Record<
 @Component({
   selector: 'app-medicion-provisional',
   standalone: true,
-  imports: [CommonModule, MatIconModule, DxPopupModule, LoadingOverlayComponent],
+  imports: [CommonModule, MatIconModule, DxPopupModule, CargaComponent],
   templateUrl: './medicion-provisional.component.html',
   styleUrl: './medicion-provisional.component.css',
 })

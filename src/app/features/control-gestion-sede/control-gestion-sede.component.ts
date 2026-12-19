@@ -92,11 +92,12 @@ interface ZonaGrupo {
   pctAfiliaciones: number;
 }
 
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-control-gestion-sede',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, SkeletonComponent],
   templateUrl: './control-gestion-sede.component.html',
   styleUrl: './control-gestion-sede.component.css'
 })

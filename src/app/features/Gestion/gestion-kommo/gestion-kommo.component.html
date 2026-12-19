@@ -26,9 +26,7 @@
   </div>
 
   <div class="gk-grid-wrap">
-    <div class="grid-overlay" *ngIf="isLoading">
-      <app-loading-overlay [inline]="true" [visible]="isLoading" mensaje="Cargando gestiones…" icon="public"></app-loading-overlay>
-    </div>
+    <app-carga [visible]="isLoading" [clave]="[desde, hasta]" forma="tabla:10:8" mensaje="Cargando gestiones…"></app-carga>
     <dx-data-grid [dataSource]="registros" keyExpr="id" [showBorders]="true" [showColumnLines]="true"
       [showRowLines]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true" [hoverStateEnabled]="true"
       [wordWrapEnabled]="true" [allowColumnReordering]="true"

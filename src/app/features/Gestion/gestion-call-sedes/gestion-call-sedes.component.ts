@@ -9,11 +9,11 @@ import { SHARED_MATERIAL_IMPORTS } from '../../common_imports';
 import { DxDataGridComponent } from 'devextreme-angular';
 import { ExcelExportService } from '../../../services/excel/excel.service';
 
-import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-gestion-call-sedes',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './gestion-call-sedes.component.html',
   styleUrl: './gestion-call-sedes.component.css'
 })

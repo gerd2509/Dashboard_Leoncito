@@ -1,4 +1,4 @@
-<app-loading-overlay [visible]="cargando" mensaje="Cargando cierre…" icon="assignment_turned_in"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="cargando" aria-hidden="true"></div>
 
 <div class="cd-wrap">
   <div class="cd-tabs">
@@ -19,9 +19,10 @@
       <span class="chip" *ngIf="tiendas.length === 1">🏢 {{ nombreTienda(tienda) }}</span>
       <span class="estado" *ngIf="guardado"><mat-icon>verified</mat-icon> Guardado por {{ guardado.registrado_por || '—' }}
         · {{ guardado.actualizado_en | date:'dd/MM HH:mm' }}</span>
-      <span class="estado pend" *ngIf="!guardado"><mat-icon>pending</mat-icon> Aún no se guarda el cierre de este día</span>
+      <span class="estado pend" *ngIf="!guardado && !cargando"><mat-icon>pending</mat-icon> Aún no se guarda el cierre de este día</span>
     </div>
 
+    <app-carga [visible]="cargando" [clave]="[fecha, tienda]" forma="tabla:10:3" mensaje="Cargando cierre…"></app-carga>
     <div class="cd-grid">
       <!-- Formulario -->
       <div class="cd-card">
@@ -95,6 +96,7 @@
       <span class="sp"></span>
       <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!historial.length"><mat-icon>download</mat-icon> Excel</button>
     </div>
+    <app-carga [visible]="cargando" [clave]="[hDesde, hHasta, hTienda]" forma="tabla:8:8" mensaje="Cargando historial…"></app-carga>
     <div class="cd-card">
       <p class="cd-ayuda">Un registro por día y tienda. Clic en una fila para ver el pantallazo de ese día.</p>
       <dx-data-grid [dataSource]="historial" [showBorders]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true"

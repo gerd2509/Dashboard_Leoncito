@@ -3,7 +3,7 @@ import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { ExcelExportService } from '../../services/excel/excel.service';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { ASESORES_CALL, ASESORES_REALZZA } from '../../shared/asesores';
 import { DxDataGridComponent } from 'devextreme-angular';
@@ -11,7 +11,7 @@ import { DxDataGridComponent } from 'devextreme-angular';
 
 @Component({
   selector: 'app-comparativo-ventas',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './comparativo-ventas.component.html',
   styleUrl: './comparativo-ventas.component.css'
 })

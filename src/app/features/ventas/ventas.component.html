@@ -1,7 +1,6 @@
 <app-loading-overlay [visible]="importando" mensaje="Procesando Excel de Ventas Call…"
   submensaje="Ordenando ventas por asesor…" icon="insert_chart"></app-loading-overlay>
-<app-loading-overlay [visible]="cargandoBD" mensaje="Cargando ventas Call…"
-  submensaje="Trayendo la data consolidada de la base…" icon="cloud_download"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="cargandoBD" aria-hidden="true"></div>
 
 <div class="vd-shell">
 <div class="vd-fixed">
@@ -35,6 +34,7 @@
 </form>
 
 <!-- ===== KPIs ===== -->
+<app-carga [visible]="cargandoBD" [clave]="[formVentas.value.fechaInicio, formVentas.value.fechaFin]" forma="kpis:4" mensaje="Cargando ventas Call…"></app-carga>
 <div class="kpi-grid">
     <div class="card-resumen">
         <div class="titulo">Total Monto Ventas</div>
@@ -56,6 +56,7 @@
 </div><!-- /vd-fixed -->
 
 <div class="vd-scroll">
+<app-carga [visible]="cargandoBD" [clave]="[formVentas.value.fechaInicio, formVentas.value.fechaFin]" forma="tabla:8:8 grafico" mensaje="Cargando ventas Call…" [barra]="false"></app-carga>
 <!-- ===== TABLA BONOS POR ASESOR ===== -->
 <div *ngIf="tablaBonosAsesor.length > 0" style="margin: 16px 0;">
     <div class="section-header">

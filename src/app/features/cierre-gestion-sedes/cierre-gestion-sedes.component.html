@@ -1,8 +1,6 @@
 
 <div class="vd-shell">
-<div class="cgs-loading" *ngIf="isLoading">
-  <app-loading-overlay [inline]="true" [visible]="isLoading" mensaje="Cargando gestión de sedes…" icon="location_city"></app-loading-overlay>
-</div>
+<div class="carga-escudo" *ngIf="isLoading" aria-hidden="true"></div>
 
 <div class="cgs-top vd-fixed">
 <div class="cgs-head" [style.borderTopColor]="colorActual">
@@ -28,6 +26,7 @@
 </div>
 
 <!-- ═══════════ KPIs de la vista actual ═══════════ -->
+<app-carga [visible]="isLoading" [clave]="[form.value.fechaInicio, form.value.fechaFin, form.value.sede]" forma="kpis:5" mensaje="Cargando gestión de sedes…"></app-carga>
 <div class="kpi-row">
   <div class="kpi-card" [style.borderLeftColor]="colorActual">
     <div class="kpi-ico" [style.background]="colorActual"><mat-icon>call</mat-icon></div>
@@ -57,6 +56,7 @@
 </div><!-- /.cgs-top (solo header + KPIs quedan estáticos) -->
 
 <div class="cgs-scroll vd-scroll" #cgsScroll>
+<app-carga [visible]="isLoading" [clave]="[form.value.fechaInicio, form.value.fechaFin, form.value.sede]" forma="grafico tabla:8:7" mensaje="Cargando gestión de sedes…" [barra]="false"></app-carga>
 
 <!-- ═══════════ Resumen coloreado por sede (solo "Todas") ═══════════ -->
 <div class="resumen-sedes" *ngIf="resumenSedes.length">

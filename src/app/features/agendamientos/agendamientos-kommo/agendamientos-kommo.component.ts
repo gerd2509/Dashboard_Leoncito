@@ -10,7 +10,7 @@ import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../services/auth.service';
 import { canalDeUsuario, enTiendaRealzza, esGestorTiendaRealzza, sedeRealzzaDeUsuario } from '../../../shared/canal-usuario';
 
-import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-agendamientos-kommo',
@@ -20,7 +20,7 @@ import { LoadingOverlayComponent } from '../../../shared/loading-overlay/loading
     ReactiveFormsModule,
     ...SHARED_MATERIAL_IMPORTS,
     ...DX_COMMON_MODULES
-  , LoadingOverlayComponent],
+  , CargaComponent],
   templateUrl: './agendamientos-kommo.component.html',
   styleUrl: './agendamientos-kommo.component.css'
 })

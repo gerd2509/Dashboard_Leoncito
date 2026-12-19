@@ -5,7 +5,7 @@ import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { AuthService } from '../../services/auth.service';
 import { CierreDiario, CierreDiarioService, CRONOGRAMA_REALZZA, ValoresCierre } from '../../services/cierre-diario.service';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
@@ -23,7 +23,7 @@ type CampoNum = keyof ValoresCierre;
 @Component({
   selector: 'app-cierre-diario-realzza',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './cierre-diario-realzza.component.html',
   styleUrl: './cierre-diario-realzza.component.css',
 })

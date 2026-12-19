@@ -6,7 +6,7 @@ import { forkJoin, of, lastValueFrom } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { SheetsService } from '../../services/service-google.service';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 
 type Canal = 'call' | 'realzza';
@@ -60,7 +60,7 @@ interface VentaDetalle {
 @Component({
   selector: 'app-maduracion-leads',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './maduracion-leads.component.html',
   styleUrl: './maduracion-leads.component.css',
 })

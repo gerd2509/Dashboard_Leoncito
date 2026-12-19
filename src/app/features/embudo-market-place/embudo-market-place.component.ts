@@ -4,7 +4,7 @@ import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { GestionKommoService, RegistroEmbudoMP, VentaMP } from '../../services/gestion-kommo.service';
 import { AuthService } from '../../services/auth.service';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
@@ -49,7 +49,7 @@ const DATO_TXT: Record<Dato, string> = { ambos: 'Con DNI y celular', sinDni: 'Si
 @Component({
   selector: 'app-embudo-market-place',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
   templateUrl: './embudo-market-place.component.html',
   styleUrl: './embudo-market-place.component.css',
 })

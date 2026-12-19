@@ -22,7 +22,7 @@
 <div *ngIf="error" class="gs-error">{{ error }}</div>
 
 <div class="gs-grid-wrap">
-  <div class="grid-overlay" *ngIf="isLoading"><app-loading-overlay [inline]="true" [visible]="isLoading" mensaje="Cargando…" icon="supervisor_account"></app-loading-overlay></div>
+  <app-carga [visible]="isLoading" [clave]="[form.value.fechaInicio, form.value.fechaFin]" forma="tabla:10:8" mensaje="Cargando…"></app-carga>
 
   <dx-data-grid #grid [dataSource]="vista" keyExpr="id" class="focqus-elevation mt-2"
     [allowColumnReordering]="true"

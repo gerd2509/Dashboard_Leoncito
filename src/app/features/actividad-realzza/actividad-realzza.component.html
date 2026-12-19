@@ -1,4 +1,4 @@
-<app-loading-overlay [full]="true" [visible]="cargando" mensaje="Cargando actividad…" icon="schedule"></app-loading-overlay>
+<div class="carga-escudo fijo" *ngIf="cargando" aria-hidden="true"></div>
 
 <div class="ar-wrap">
 
@@ -25,6 +25,7 @@
     </form>
   </div>
 
+  <app-carga [visible]="cargando" forma="kpis:5 tabla:8:9 grafico" mensaje="Cargando actividad…"></app-carga>
   <ng-container *ngIf="!cargando && yaCargo">
 
     <!-- Pestañas: Mapa de Actividad / Control de Cumplimiento -->

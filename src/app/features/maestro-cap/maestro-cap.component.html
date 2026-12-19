@@ -1,5 +1,5 @@
-<app-loading-overlay [visible]="cargando || guardando"
-  mensaje="Maestro CAP" submensaje="Cargando / guardando asesores…" icon="badge"></app-loading-overlay>
+<app-loading-overlay [visible]="guardando"
+  mensaje="Maestro CAP" submensaje="Guardando…" icon="badge"></app-loading-overlay>
 
 <div class="mc-shell">
   <!-- Encabezado + acciones -->
@@ -27,6 +27,7 @@
 
   <!-- Grilla -->
   <div class="mc-card">
+    <app-carga [visible]="cargando" [clave]="'cap'" forma="tabla:12:8" mensaje="Cargando asesores…"></app-carga>
     <dx-data-grid class="mc-grid" [dataSource]="filas" keyExpr="id" [showBorders]="true" [showColumnLines]="true"
         [showRowLines]="true" [rowAlternationEnabled]="true" [columnAutoWidth]="true" [wordWrapEnabled]="false"
         [hoverStateEnabled]="true" [height]="'calc(100vh - 230px)'"

@@ -34,8 +34,7 @@
     </div>
   </div>
 
-  <app-loading-overlay [inline]="true" [visible]="isLoading" icon="category"
-    mensaje="Calculando ventas por línea…" submensaje="Cruzando ventas y margen…"></app-loading-overlay>
+  <app-carga [visible]="isLoading" forma="tabla:10:8" mensaje="Calculando ventas por línea…"></app-carga>
 
   <div *ngIf="!isLoading && error" class="vl-error">
     <mat-icon>error_outline</mat-icon> {{ error }}

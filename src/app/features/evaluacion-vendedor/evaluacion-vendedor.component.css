@@ -162,3 +162,18 @@ div.kpi { cursor: default; }
   .f-foto .hist { grid-column: 1 / -1; }
   .var { grid-template-columns: 1fr; }
 }
+
+/* Ruge Realzza: nota semanal */
+.kpi.ruge { border-left-color: #D79A22; } .kpi.ruge .n { color: #B47B10; }
+.ruge-sec { border-color: #F0D9A6; background: #FFFCF4; }
+.ruge-ayuda { margin: 0 0 10px; font-size: 12.5px; color: #5B6575; line-height: 1.45; }
+.sem-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.sem-tabs button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 12px; border-radius: 10px;
+  border: 1px solid #D5DDEA; background: #fff; cursor: pointer; font-family: inherit; min-width: 128px; }
+.sem-tabs button span { font-size: 12px; color: #5B6575; }
+.sem-tabs button b { font-size: 15px; color: #1F2738; }
+.sem-tabs button.hecha b { color: #17845F; }
+.sem-tabs button.pend { border-color: #F2B8B5; } .sem-tabs button.pend b { color: #B3261E; }
+.sem-tabs button.on { box-shadow: 0 0 0 2px #10295C inset; }
+.sem-com { grid-column: 1 / -1; border: 1px solid #E0A100; border-radius: 8px; padding: 7px 10px; font-family: inherit; font-size: 13px; }
+.seg-fecha.rojo { color: #B3261E; font-weight: 700; }

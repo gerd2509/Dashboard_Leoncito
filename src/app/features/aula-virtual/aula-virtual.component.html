@@ -145,7 +145,7 @@
   </div>
 
   <!-- Overlay de carga -->
-  <app-loading-overlay [inline]="true" [visible]="cargando" icon="auto_stories" mensaje="Cargando…"></app-loading-overlay>
+  <app-carga [visible]="cargando" forma="paneles:4" mensaje="Cargando…"></app-carga>
 
   <!-- ══════ Celebración (insignia nueva) ══════ -->
   <div class="av-celebra-bg" *ngIf="celebrando.length" (click)="cerrarCelebracion()">

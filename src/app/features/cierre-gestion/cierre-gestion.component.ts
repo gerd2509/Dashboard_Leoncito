@@ -16,7 +16,7 @@ import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
 import { DxSchedulerComponent } from 'devextreme-angular';
 
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { BarraCargaComponent } from '../../shared/skeleton/barra-carga.component';
 import { MedicionProvisionalComponent, ConteoDiaAsesor } from './medicion-provisional/medicion-provisional.component';
@@ -78,7 +78,7 @@ interface AgendaTienda { key: string; nombre: string; filas: AgendaFilaAsesor[];
 
 @Component({
   selector: 'app-cierre-gestion',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, SkeletonComponent, BarraCargaComponent, MedicionProvisionalComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, SkeletonComponent, BarraCargaComponent, MedicionProvisionalComponent],
   templateUrl: './cierre-gestion.component.html',
   styleUrl: './cierre-gestion.component.css'
 })

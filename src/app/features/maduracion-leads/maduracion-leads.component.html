@@ -1,5 +1,4 @@
-<app-loading-overlay [visible]="cargando" mensaje="Cargando maduración…"
-  submensaje="Cruzando ventas con la gestión KOMMO…" icon="hub"></app-loading-overlay>
+<div class="carga-escudo" *ngIf="cargando" aria-hidden="true"></div>
 
 <div class="vd-shell">
 <div class="vd-fixed">
@@ -32,6 +31,7 @@
   </div>
 
   <!-- KPIs (una sola fila, todos con color) -->
+  <app-carga [visible]="cargando" [clave]="[canal, tienda, fuente, form.value.desde, form.value.hasta]" forma="kpis:6" mensaje="Cargando maduración…"></app-carga>
   <div class="ml-kpis">
     <div class="ml-kpi c-ventas"><mat-icon>point_of_sale</mat-icon>
       <div><span class="v">{{ kTotalVentas | number }}</span><span class="l">Ventas {{ fuente === 'KOMMO' ? 'KOMMO' : 'Market Place' }}</span></div>
@@ -58,6 +58,7 @@
 </div><!-- /vd-fixed -->
 
 <div class="vd-scroll">
+<app-carga [visible]="cargando" [clave]="[canal, tienda, fuente, form.value.desde, form.value.hasta]" forma="tabla:7:8 grafico" mensaje="Cargando maduración…" [barra]="false"></app-carga>
   <div class="ml-error" *ngIf="error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
 
   <!-- Tabla de maduración -->

@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { lastValueFrom } from 'rxjs';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { HorariosService, HorarioSlot, HorarioRotacionAsesor, HorarioCambio, HorarioDescansoSem } from '../../services/horarios.service';
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { CargaComponent } from '../../shared/skeleton/carga.component';
 
 // Sede fija por ahora — el módulo nace solo para Realzza Chiclayo.
 const SEDE = 'REALZZA CHICLAYO';
@@ -100,7 +100,7 @@ interface PanelState { asesor: string; corto: string; dia: number; estadoTexto: 
 @Component({
   selector: 'app-horarios',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, MatIconModule, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, MatIconModule, CargaComponent],
   templateUrl: './horarios.component.html',
   styleUrls: ['./horarios.component.css'],
 })
