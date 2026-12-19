@@ -3,12 +3,13 @@ button { font-family: inherit; cursor: pointer; }
 mat-icon { font-size: 18px; width: 18px; height: 18px; }
 .mp-abrir { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border: 1px solid #0d47a1; border-radius: 20px; background: #fff; color: #0d47a1; font-size: 14px; font-weight: 500; white-space: nowrap; }
 .mp-abrir:hover { background: #e3f2fd; }
-.mp-scroll { height: 100%; overflow-y: auto; padding-right: 4px; }
-.mp-metas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.mp-scroll { max-height: calc(96vh - 92px); overflow-y: auto; }
+.mp-cargando { min-height: 320px; display: flex; align-items: center; justify-content: center; }
+.mp-metas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .mp-meta { background: #e3f2fd; color: #0d47a1; border-radius: 8px; padding: 6px 12px; font-size: 13px; }
 .mp-meta b { font-size: 16px; }
 .mp-al-dia { font-size: 13px; color: #546e7a; }
-.mp-dias { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.mp-dias { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .mp-dias button { min-width: 40px; min-height: 36px; padding: 0 12px; border: 1px solid #cfd8dc; border-radius: 8px; background: #fff; color: #455a64; font-weight: 600; }
 .mp-dias button.activo { background: #0d47a1; border-color: #0d47a1; color: #fff; }
 .mp-barra { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -18,16 +19,15 @@ mat-icon { font-size: 18px; width: 18px; height: 18px; }
 .mp-tabla-wrap { overflow-x: auto; border: 1px solid #e0e6ea; border-radius: 10px; }
 .mp-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 .mp-tabla th { background: #f5f7f9; color: #455a64; padding: 8px 10px; white-space: nowrap; border-bottom: 1px solid #e0e6ea; text-align: center; }
-.mp-tabla td { padding: 7px 10px; white-space: nowrap; border-bottom: 1px solid #f0f2f4; text-align: center; }
+.mp-tabla td { padding: 5px 10px; white-space: nowrap; border-bottom: 1px solid #f0f2f4; text-align: center; }
 .mp-tabla .izq { position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 600; background: #fff; }
 .mp-tabla th.izq { background: #f5f7f9; }
-.mp-val { font-weight: 700; }
-.mp-sub { font-size: 11px; }
+.mp-sub { font-size: 12px; margin-left: 6px; }
 .mp-total { font-size: 16px; font-weight: 700; }
 .mp-ok { background: #e8f5e9; color: #1b5e20; }
 .mp-medio { background: #fff3e0; color: #a84300; }
 .mp-bajo { background: #ffebee; color: #b71c1c; }
 .mp-na { color: #607d8b; font-style: italic; }
-.mp-ayuda { font-size: 12px; color: #546e7a; margin: 12px 0 4px; line-height: 1.5; }
+.mp-ayuda { font-size: 12px; color: #546e7a; margin: 8px 0 0; line-height: 1.4; }
 .mp-vacio { padding: 24px; text-align: center; color: #546e7a; background: #f5f7f9; border-radius: 10px; }
 .mp-aviso { font-size: 13px; color: #b71c1c; background: #ffebee; border-radius: 8px; padding: 8px 12px; }

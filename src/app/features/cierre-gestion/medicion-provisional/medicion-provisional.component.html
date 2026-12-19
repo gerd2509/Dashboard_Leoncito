@@ -3,21 +3,23 @@
 </button>
 
 <dx-popup [(visible)]="visible" [showTitle]="true" title="Medición de gestión · Realzza Chiclayo (provisional)"
-    [width]="'min(1080px, 96vw)'" [height]="'90vh'" [dragEnabled]="false" [hideOnOutsideClick]="true" [showCloseButton]="true">
+    [width]="'min(1080px, 96vw)'" [height]="'auto'" [maxHeight]="'96vh'" [dragEnabled]="false" [hideOnOutsideClick]="true" [showCloseButton]="true">
     <div *dxTemplate="let data of 'content'">
         <div class="mp-scroll">
-            <div class="mp-metas">
-                <div class="mp-meta" *ngFor="let a of ambitos"><b>{{ a.texto }}</b> {{ a.t }}</div>
-                <span class="mp-al-dia">por día</span>
+            <div class="mp-cargando" *ngIf="cargando">
+                <app-loading-overlay [inline]="true" [visible]="true" mensaje="Cargando la medición…"
+                    submensaje="Revisando la gestión y los agendamientos pasados" icon="speed"></app-loading-overlay>
             </div>
-
-            <p class="mp-vacio" *ngIf="cargando">Cargando la medición…</p>
             <p class="mp-vacio" *ngIf="!cargando && !hayDatos">
                 Esta medición va del {{ DESDE }} al {{ HASTA }} de diciembre de {{ ANIO }}. Elige una fecha de ese mes y pulsa Actualizar.
             </p>
 
             <ng-container *ngIf="!cargando && hayDatos">
                 <p class="mp-aviso" *ngIf="errorPrevio">No se pudo traer noviembre: solo se descuentan los agendamientos pasados de diciembre. Cierra y vuelve a abrir para reintentar.</p>
+                <div class="mp-metas">
+                    <div class="mp-meta" *ngFor="let a of ambitos"><b>{{ a.texto }}</b> {{ a.t }}</div>
+                    <span class="mp-al-dia">por día</span>
+                </div>
                 <div class="mp-dias">
                     <button type="button" [class.activo]="sel === 'acumulado'" (click)="elegir('acumulado')">Acumulado</button>
                     <button type="button" *ngFor="let d of dias" [class.activo]="sel === d" (click)="elegir(d)">{{ d === hoy ? 'Hoy ' + d : d }}</button>
@@ -36,7 +38,7 @@
                                 <th class="izq">Asesor</th>
                                 <th>% Gestión</th>
                                 <th *ngFor="let a of ambitos">{{ a.t }}</th>
-                                <th title="Clientes de agendamientos pasados que gestionó">Pasados<br>(no suman)</th>
+                                <th title="Clientes de agendamientos pasados que gestionó">Pasados (no suman)</th>
                                 <th *ngIf="sel === 'acumulado'">Días</th>
                             </tr>
                         </thead>
@@ -47,8 +49,8 @@
                                     <td class="mp-total" [class]="clase(f.pct)">{{ pctTexto(f.pct) }}</td>
                                     <td *ngFor="let a of ambitos" [class]="f.celdas[a.k].aplica ? clase(f.celdas[a.k].pct) : 'mp-na'">
                                         <ng-container *ngIf="f.celdas[a.k].aplica; else na">
-                                            <div class="mp-val">{{ f.celdas[a.k].real }} / {{ f.celdas[a.k].meta }}</div>
-                                            <div class="mp-sub">{{ pctTexto(f.celdas[a.k].pct) }}<span *ngIf="sel === 'acumulado'"> · {{ f.celdas[a.k].diasOk }}/{{ f.dias }} días</span></div>
+                                            <b>{{ f.celdas[a.k].real }} / {{ f.celdas[a.k].meta }}</b>
+                                            <span class="mp-sub" [title]="'Cumplió la meta ' + f.celdas[a.k].diasOk + ' de ' + f.dias + ' días'">{{ pctTexto(f.celdas[a.k].pct) }}</span>
                                         </ng-container>
                                         <ng-template #na>No aplica</ng-template>
                                     </td>
@@ -66,9 +68,7 @@
                 <p class="mp-ayuda">
                     <b>No suma la gestión de agendamientos pasados:</b> si la última fecha que el asesor agendó con ese cliente ya había pasado,
                     ese registro no cuenta en ninguna meta. Lo agendado para el mismo día sí cuenta.
-                    Cada meta del día cuenta hasta 100%: pasarse en una no compensa otra. El % de gestión promedia las metas y los días trabajados.
-                    En KOMMO, con 2 en el día ya se cumple. Los descansos salen de Horarios y el 25 solo cuenta para quien gestionó.
-                    El día de hoy entra al acumulado cuando termina.
+                    Cada meta cuenta hasta 100% y en KOMMO se cumple con 2. El día de hoy entra al acumulado cuando termina.
                 </p>
             </ng-container>
         </div>
