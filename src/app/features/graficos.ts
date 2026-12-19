@@ -4,7 +4,7 @@ import { currentTheme, registerTheme } from "devextreme/viz/themes";
 import { registerPalette } from "devextreme/viz/palette";
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════
-// Presentación común de TODOS los gráficos y popups (se importa desde dx_common_modules).
+// Presentación común de TODOS los gráficos y popups (se activa desde main.ts).
 //  1) Tema: colores, letras, barras redondeadas, cuadrícula tenue. Lo que un gráfico define en
 //     su plantilla sigue mandando sobre el tema.
 //  2) Ajuste: si las barras/puntos no entran con sus etiquetas, el gráfico se hace más ancho que
@@ -19,9 +19,6 @@ const LETRA = "Roboto, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
 
 // Seis colores que se distinguen entre sí también con daltonismo, empezando por el azul de marca.
 const COLORES = ["#1A5FAD", "#F2762E", "#159E8C", "#E5A000", "#7A4FC2", "#E0568F"];
-for (const p of ["Soft Blue", "Soft Pastel", "Soft", "Pastel", "Office", "Material", "Harmony Light", "Ocean", "Violet"]) {
-    registerPalette(p, { simpleSet: COLORES, accentColor: COLORES[0] });
-}
 
 const etiqueta = {
     backgroundColor: "rgba(255,255,255,0.85)",
@@ -44,30 +41,6 @@ const comun = {
         border: { color: "#B9CCE2" }, font: { color: TINTA, size: 13, family: LETRA },
     },
 };
-registerTheme({
-    name: "generic.leoncito",
-    chart: {
-        ...comun,
-        resolveLabelOverlapping: "stack",
-        commonSeriesSettings: {
-            // En las líneas la cifra va sobre el color de su serie (se sabe de cuál es).
-            label: { font: { size: 12, weight: 600, family: LETRA } },
-            bar: { cornerRadius: 4, label: etiqueta },
-            stackedbar: { label: etiqueta },
-            area: { label: etiqueta },
-            splinearea: { label: etiqueta },
-            line: { width: 2.5 },
-            spline: { width: 2.5 },
-        },
-        commonAxisSettings: eje,
-        // Los nombres se inclinan en vez de ocultarse uno por medio.
-        argumentAxis: { label: { overlappingBehavior: "rotate", rotationAngle: -45 } },
-        valueAxis: { maxValueMargin: 0.16 }, // aire arriba para que la cifra no caiga sobre la barra
-    },
-    pie: { ...comun, commonSeriesSettings: { label: etiqueta } },
-}, "generic.light");
-currentTheme("generic.leoncito");
-
 // ── Ajuste de ancho ─────────────────────────────────────────────────────────────────────────
 const CHICA = "(max-width: 1024px), (hover: none) and (pointer: coarse)";
 const ANCHO_MAX = 6000;
@@ -168,23 +141,55 @@ function ajustar(chart: any): void {
     chart.endUpdate();
 }
 
-Chart.defaultOptions({
-    options: {
-        onInitialized: (e: any) => {
-            const chart = e.component;
-            chart.on("done", () => ajustar(chart));
-            // Con el dedo, arrastrar debe deslizar la página o el gráfico, no hacer zoom.
-            if (matchMedia(CHICA).matches) chart.on("done", () => {
-                if (chart.option("zoomAndPan.argumentAxis") && chart.option("zoomAndPan.argumentAxis") !== "none") chart.option("zoomAndPan.argumentAxis", "none");
-            });
-            if (typeof ResizeObserver !== "function") return;
-            const ro = new ResizeObserver(() => ajustar(chart));
-            ro.observe(chart.element());
-            chart.on("disposing", () => ro.disconnect());
-        },
-    },
-} as any);
+/** Se llama desde main.ts. No dejar estas llamadas sueltas en el archivo: el compilador de
+ *  producción las descarta y solo funcionarían en desarrollo. */
+export function configurarGraficos(): void {
+    for (const p of ["Soft Blue", "Soft Pastel", "Soft", "Pastel", "Office", "Material", "Harmony Light", "Ocean", "Violet"]) {
+        registerPalette(p, { simpleSet: COLORES, accentColor: COLORES[0] });
+    }
 
-// ── Popups ──────────────────────────────────────────────────────────────────────────────────
-// DevExtreme solo pone la X por defecto en computadora; en celular había que tocar afuera.
-Popup.defaultOptions({ options: { showCloseButton: true } });
+    registerTheme({
+        name: "generic.leoncito",
+        chart: {
+            ...comun,
+            resolveLabelOverlapping: "stack",
+            commonSeriesSettings: {
+                // En las líneas la cifra va sobre el color de su serie (se sabe de cuál es).
+                label: { font: { size: 12, weight: 600, family: LETRA } },
+                bar: { cornerRadius: 4, label: etiqueta },
+                stackedbar: { label: etiqueta },
+                area: { label: etiqueta },
+                splinearea: { label: etiqueta },
+                line: { width: 2.5 },
+                spline: { width: 2.5 },
+            },
+            commonAxisSettings: eje,
+            // Los nombres se inclinan en vez de ocultarse uno por medio.
+            argumentAxis: { label: { overlappingBehavior: "rotate", rotationAngle: -45 } },
+            valueAxis: { maxValueMargin: 0.16 }, // aire arriba para que la cifra no caiga sobre la barra
+        },
+        pie: { ...comun, commonSeriesSettings: { label: etiqueta } },
+    }, "generic.light");
+    currentTheme("generic.leoncito");
+
+    Chart.defaultOptions({
+        options: {
+            onInitialized: (e: any) => {
+                const chart = e.component;
+                chart.on("done", () => ajustar(chart));
+                // Con el dedo, arrastrar debe deslizar la página o el gráfico, no hacer zoom.
+                if (matchMedia(CHICA).matches) chart.on("done", () => {
+                    if (chart.option("zoomAndPan.argumentAxis") && chart.option("zoomAndPan.argumentAxis") !== "none") chart.option("zoomAndPan.argumentAxis", "none");
+                });
+                if (typeof ResizeObserver !== "function") return;
+                const ro = new ResizeObserver(() => ajustar(chart));
+                ro.observe(chart.element());
+                chart.on("disposing", () => ro.disconnect());
+            },
+        },
+    } as any);
+
+    // ── Popups ──────────────────────────────────────────────────────────────────────────────────
+    // DevExtreme solo pone la X por defecto en computadora; en celular había que tocar afuera.
+    Popup.defaultOptions({ options: { showCloseButton: true } });
+}

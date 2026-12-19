@@ -6,10 +6,16 @@ import esMessages from 'devextreme/localization/messages/es.json';
 import SelectBox from 'devextreme/ui/select_box';
 import TagBox from 'devextreme/ui/tag_box';
 import Autocomplete from 'devextreme/ui/autocomplete';
+import { configurarGraficos } from './app/features/graficos';
+import { configurarTablas } from './app/features/tablas';
 
 // Textos por defecto de DevExtreme en español (Sí/No, paginador, "sin datos", etc.)
 loadMessages(esMessages);
 locale('es');
+
+// Gráficos, X de los popups y columna fija de las tablas en celular (para todos los módulos)
+configurarGraficos();
+configurarTablas();
 
 // ── Desplegables (SelectBox/TagBox/Autocomplete) SIEMPRE hacia ABAJO ──────────────
 // En móvil, con listas largas y el campo a media pantalla, DevExtreme abría el popup
