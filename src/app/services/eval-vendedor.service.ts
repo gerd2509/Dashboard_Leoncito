@@ -56,6 +56,8 @@ export interface EvalMes {
   evaluaciones: EvalVendedor[];
   soporte: Record<string, { ultima: string | null; n_mes: number }>;
   embudo: Record<string, EmbudoAsesor>;
+  /** Tiendas Realzza a cargo del usuario; null = todas (administrador o jefatura general). */
+  tiendas?: string[] | null;
 }
 
 /** Ruge Realzza: las 5 variables de la nota semanal del jefe (mismas de la evaluación). */

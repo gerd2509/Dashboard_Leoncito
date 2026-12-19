@@ -87,6 +87,8 @@ export class EvaluacionVendedorComponent implements OnInit {
   readonly anios: number[] = [];
 
   tiendas = this.calcularTiendas();
+  /** Hasta que el servidor confirme las tiendas del usuario no se ofrece el selector. */
+  tiendasListas = this.auth.getUsuario()?.rol === 'admin';
   tiendaSel = this.tiendas.length > 1 ? '' : (this.tiendas[0]?.id || 'REALZZA');
   anio = new Date().getFullYear();
   mes = new Date().getMonth() + 1;
@@ -145,6 +147,13 @@ export class EvaluacionVendedorComponent implements OnInit {
         sems.length ? lastValueFrom(this.srv.notasSemanales(sems[0].lunes, sems[sems.length - 1].lunes)).catch(() => [] as NotaSemanal[]) : Promise.resolve([] as NotaSemanal[]),
         this.asesores.cargar(),
       ]);
+      // El servidor dice qué tiendas tiene a cargo (sede de la cuenta o, si es "todas", las del CAP).
+      if (Array.isArray(ev?.tiendas)) {
+        const suyas = ev.tiendas;
+        this.tiendas = this.TIENDAS.filter(t => suyas.includes(t.id));
+        if (!this.tiendas.some(t => t.id === this.tiendaSel)) this.tiendaSel = this.tiendas.length === 1 ? this.tiendas[0].id : '';
+      }
+      this.tiendasListas = true;
       const semPorVend = new Map<string, NotaSemanal[]>();
       for (const n of notasSem || []) {
         const v = (n.vendedor || '').toUpperCase().trim();

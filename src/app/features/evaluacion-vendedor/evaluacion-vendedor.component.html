@@ -19,7 +19,7 @@
           <option *ngFor="let a of anios" [ngValue]="a">{{ a }}</option>
         </select>
       </label>
-      <label *ngIf="tiendas.length > 1">Tienda
+      <label *ngIf="tiendasListas && tiendas.length > 1">Tienda
         <select [(ngModel)]="tiendaSel">
           <option value="">Todas</option>
           <option *ngFor="let t of tiendas" [value]="t.id">{{ t.nombre }}</option>
