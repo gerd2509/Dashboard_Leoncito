@@ -1,0 +1,62 @@
+:host { display: block; }
+.cs-wrap { display: flex; flex-direction: column; gap: 14px; }
+.cs-top { display: flex; align-items: center; gap: 14px; justify-content: space-between; flex-wrap: wrap; }
+.cs-top p { margin: 0; font-size: 13px; color: #5B6575; line-height: 1.45; flex: 1 1 280px; }
+.cs-vacio { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; border: 1px solid #E3E9F2; border-radius: 14px; padding: 28px 16px; color: #5B6575; font-size: 14px; }
+
+.cs-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.cs-card { background: #fff; border: 1px solid #E3E9F2; border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+.cs-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cs-card-top b { display: block; color: #10295C; font-size: 15px; }
+.cs-card small, .cs-tabla small { display: block; color: #6B7485; font-size: 11.5px; margin-top: 2px; }
+.cs-card p { margin: 8px 0 0; font-size: 12.5px; color: #3B4558; line-height: 1.5; }
+.cs-pct { font-size: 26px; font-weight: 800; border-radius: 10px; padding: 2px 10px; white-space: nowrap; }
+
+.r-cumplio .cs-pct, .cs-res.r-cumplio { background: #E5F5EE; color: #17845F; }
+.r-parcial .cs-pct, .cs-res.r-parcial { background: #FFF6E0; color: #8A5A00; }
+.r-no_cumplio .cs-pct, .cs-res.r-no_cumplio { background: #FDECEC; color: #B3261E; }
+.r-en_curso .cs-pct, .cs-res.r-en_curso { background: #EEF4FB; color: #1A5FAD; }
+.cs-res.r-sin_equipo { background: #F0F2F5; color: #5B6575; }
+.cs-res { display: inline-block; border-radius: 10px; padding: 3px 10px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+
+.cs-panel { background: #fff; border: 1px solid #E3E9F2; border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.04); min-width: 0; }
+.cs-panel h3 { margin: 0 0 8px; font-size: 15px; color: #10295C; }
+.cs-ayuda { margin: 0 0 8px; font-size: 12.5px; color: #5B6575; }
+.cs-error { margin: 0 0 8px; color: #B3261E; font-size: 13px; font-weight: 700; }
+.cs-scroll { overflow-x: auto; }
+.cs-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cs-tabla th { background: #10295C; color: #fff; padding: 8px; text-align: center; font-size: 12px; white-space: nowrap; }
+.cs-tabla td { padding: 8px; text-align: center; border-bottom: 1px solid #EEF1F6; }
+.cs-tabla th.l, .cs-tabla td.l { text-align: left; }
+.cs-tabla.crec .l { min-width: 150px; }
+.cs-tabla:not(.crec) tbody tr { cursor: pointer; }
+.cs-tabla:not(.crec) tbody tr:hover { background: #F5F8FD; }
+.cs-tabla tr.on td { background: #EEF4FB; }
+.cs-sem { border: none; background: none; padding: 0; font: inherit; font-weight: 700; color: #1F2738; cursor: pointer; white-space: nowrap; }
+.cs-prueba { display: block; font-size: 11px; color: #8A5A00; font-weight: 700; }
+
+.cs-equipos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; align-items: start; }
+.cs-equipo { border: 1px solid #E3E9F2; border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.cs-eq-tit { display: flex; justify-content: space-between; gap: 8px; color: #10295C; font-size: 14px; }
+.cs-eq-tit span { font-size: 12.5px; font-weight: 700; color: #3B4558; }
+.cs-eq-dias { font-size: 12px; color: #6B7485; margin: 2px 0 6px; }
+.cs-ases { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 7px 0; border-top: 1px dashed #E3E9F2; }
+.cs-nom { flex: 1 1 100%; font-size: 12.5px; font-weight: 700; color: #1F2738; }
+.cs-nom small { font-weight: 500; color: #6B7485; margin-left: 4px; }
+.cs-est { font-size: 11.5px; font-weight: 800; border-radius: 10px; padding: 2px 9px; }
+.e-a_tiempo { background: #E5F5EE; color: #17845F; }
+.e-tarde { background: #FFF6E0; color: #8A5A00; }
+.e-falta { background: #FDECEC; color: #B3261E; }
+.e-pendiente { background: #EEF4FB; color: #1A5FAD; }
+.e-excluido { background: #F0F2F5; color: #5B6575; }
+.cs-link { border: none; background: none; color: #1A5FAD; font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; padding: 6px 4px; }
+.cs-link.gris { color: #5B6575; }
+.cs-ases select { border: 1px solid #D5DDEA; border-radius: 8px; padding: 5px 8px; font-family: inherit; font-size: 13px; background: #fff; max-width: 100%; }
+
+.nota { display: inline-block; min-width: 26px; border-radius: 7px; padding: 2px 6px; font-weight: 800; font-size: 13px; text-align: center; }
+.nota.n0 { color: #6B7485; }
+.nota.n-baja { background: #FDECEC; color: #B3261E; }
+.nota.n-media { background: #FFF6E0; color: #8A5A00; }
+.nota.n-alta { background: #E5F5EE; color: #17845F; }
+.cs-tabla .sube { color: #17845F; }
+.cs-tabla .baja { color: #B3261E; }

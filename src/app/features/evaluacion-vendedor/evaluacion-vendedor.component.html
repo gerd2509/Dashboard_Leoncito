@@ -27,7 +27,7 @@
       </label>
       <span class="chip" *ngIf="tiendas.length === 1">Realzza {{ tiendas[0].nombre }}</span>
       <button mat-stroked-button type="button" (click)="cargar()"><mat-icon>refresh</mat-icon> Actualizar</button>
-      <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!visibles.length"><mat-icon>download</mat-icon> Excel</button>
+      <button mat-stroked-button type="button" (click)="exportar()" *ngIf="vista === 'vendedores'" [disabled]="!visibles.length"><mat-icon>download</mat-icon> Excel</button>
     </div>
   </div>
 
@@ -35,8 +35,23 @@
     <mat-icon>{{ tipoMensaje === 'ok' ? 'check_circle' : 'error' }}</mat-icon> {{ mensaje }}
   </div>
 
+  <div class="ev-aviso" *ngIf="avisoSemana as a" [class.ok]="!a.faltan">
+    <mat-icon>{{ a.faltan ? 'event_available' : 'check_circle' }}</mat-icon>
+    <span *ngIf="a.faltan">Evaluación de esta semana: te {{ a.faltan === 1 ? 'falta' : 'faltan' }} <b>{{ a.faltan }} de {{ a.total }}</b>. Vence el sábado {{ fechaCorta(a.vence) }}.</span>
+    <span *ngIf="!a.faltan">Esta semana ya evaluaste a todo tu equipo ({{ a.total }} de {{ a.total }}).</span>
+    <small *ngIf="a.prueba">Semana de prueba, no cuenta</small>
+  </div>
+
+  <div class="ev-vistas" role="tablist">
+    <button type="button" role="tab" [attr.aria-selected]="vista === 'vendedores'" [class.on]="vista === 'vendedores'" (click)="vista = 'vendedores'"><mat-icon>groups</mat-icon> Vendedores</button>
+    <button type="button" role="tab" [attr.aria-selected]="vista === 'supervisores'" [class.on]="vista === 'supervisores'" (click)="vista = 'supervisores'"><mat-icon>fact_check</mat-icon> {{ esAdmin ? 'Cumplimiento de supervisores' : 'Mi cumplimiento semanal' }}</button>
+  </div>
+
   <!-- KPIs (clic = filtrar) -->
   <app-carga [visible]="cargando" [clave]="[anio, mes]" forma="kpis:6 tabla:9:9" mensaje="Cargando evaluación…"></app-carga>
+  <app-cumplimiento-supervisores *ngIf="vista === 'supervisores'" [data]="cumplimiento" [tienda]="tiendaSel" [etiquetaMes]="etiquetaMes"
+    (cambio)="cargarCumplimiento()" (evaluar)="evaluarAsesor($event.vendedor, $event.semana)"></app-cumplimiento-supervisores>
+  <ng-container *ngIf="vista === 'vendedores'">
   <div class="kpis">
     <button type="button" class="kpi foco" [class.on]="filtroEstado === 'foco'" (click)="toggleFiltro('foco')">
       <span class="n">{{ kEnFoco }}</span><span class="t">EN FOCO<br><small>≥ {{ META }} motos</small></span></button>
@@ -107,6 +122,7 @@
   </div>
   <p class="nota-pie">Motos = todas las motos (lineal y moto taxi, cualquier entidad) del <b>vendedor de la venta</b>, contadas al cierre del mes
     (sin anuladas del mismo mes ni refacturaciones). Vendedores según el Maestro CAP (activos). Clic en una fila para abrir su ficha.</p>
+  </ng-container>
 </div>
 
 <!-- ═════════════ FICHA INDIVIDUAL ═════════════ -->
@@ -153,7 +169,7 @@
       <div class="f-sec ruge-sec no-print" *ngIf="semanasMes.length">
         <div class="f-sec-tit"><mat-icon>emoji_events</mat-icon> Nota semanal · Ruge Realzza
           <span class="sp"></span><span class="prom-form" *ngIf="sel.notaSem !== null">Nota del mes <b>{{ sel.notaSem }}</b> / 5</span></div>
-        <p class="ruge-ayuda">Evalúa cada semana terminada. La nota del mes es el promedio de las semanas y define la categoría
+        <p class="ruge-ayuda">Evalúa a cada asesor en la misma semana, de lunes a sábado. La nota del mes es el promedio de las semanas y define la categoría
           (3.0 Bronce/Arranque · 3.5 Plata/Aceleración · 4.0 Oro/Turbo · 4.5 Diamante/Nitro). Si falta una semana, la categoría queda pendiente.</p>
         <div class="sem-tabs">
           <button type="button" *ngFor="let s of semanasMes" [class.on]="semSel === s.lunes"

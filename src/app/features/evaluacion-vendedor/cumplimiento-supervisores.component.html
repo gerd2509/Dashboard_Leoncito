@@ -1,0 +1,99 @@
+<div class="cs-wrap" *ngIf="data">
+  <div class="cs-top">
+    <p>Cada supervisor evalúa a todo su equipo de <b>lunes a sábado de la misma semana</b>, en los 3 días que elija.
+      100 % = cumplió · 80 % o más = parcial · menos = no cumplió. Es solo informativo.</p>
+    <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!data.semanas.length"><mat-icon>download</mat-icon> Excel</button>
+  </div>
+
+  <div class="cs-vacio" *ngIf="!data.semanas.length">
+    <mat-icon>event</mat-icon> No hay semanas por mostrar en {{ etiquetaMes }}. La medición empieza el lunes 4 de enero de 2027.
+  </div>
+
+  <ng-container *ngIf="data.semanas.length">
+    <!-- Mes por tienda -->
+    <div class="cs-cards">
+      <div class="cs-card" *ngFor="let t of resumen" [ngClass]="claseResumen(t.pct)">
+        <div class="cs-card-top">
+          <div><b>Realzza {{ nombreTienda(t.tienda) }}</b><small>{{ t.supervisor || 'Sin supervisor en el CAP' }}</small></div>
+          <span class="cs-pct">{{ t.pct === null ? '—' : t.pct + ' %' }}</span>
+        </div>
+        <p *ngIf="t.semanas">{{ t.aTiempo }} de {{ t.esperados }} evaluaciones a tiempo · {{ t.tarde }} fuera de plazo · {{ t.faltan }} sin hacer<br>
+          Cumplió {{ t.cumplidas }} de {{ t.semanas }} {{ t.semanas === 1 ? 'semana' : 'semanas' }}</p>
+        <p *ngIf="!t.semanas">{{ semanasCuentan ? 'La primera semana aún no termina.' : 'Semanas de prueba: todavía no cuentan.' }}</p>
+      </div>
+    </div>
+
+    <!-- Semana por semana -->
+    <div class="cs-panel">
+      <h3>Semana por semana</h3>
+      <div class="cs-scroll">
+        <table class="cs-tabla">
+          <thead><tr><th class="l">Semana</th><th *ngFor="let t of resumen">{{ nombreTienda(t.tienda) }}</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let s of data.semanas" (click)="semSel = s.lunes" [class.on]="semSel === s.lunes">
+              <td class="l"><button type="button" class="cs-sem" [attr.aria-pressed]="semSel === s.lunes">{{ fecha(s.lunes) }} al {{ fecha(s.sabado) }}</button>
+                <span class="cs-prueba" *ngIf="s.prueba">Prueba, no cuenta</span></td>
+              <td *ngFor="let r of resumen">
+                <ng-container *ngIf="tiendaEn(s, r.tienda) as t">
+                  <span class="cs-res" [ngClass]="'r-' + t.resultado">{{ textoResultado(t.resultado) }}</span>
+                  <small>{{ t.aTiempo }} de {{ t.esperados }} · {{ t.dias.length }} {{ t.dias.length === 1 ? 'día' : 'días' }}</small>
+                </ng-container>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Detalle de la semana elegida -->
+    <div class="cs-panel" *ngIf="semana as s">
+      <h3>Equipo en la semana del {{ fecha(s.lunes) }} al {{ fecha(s.sabado) }}</h3>
+      <p class="cs-error" *ngIf="error">{{ error }}</p>
+      <div class="cs-equipos">
+        <div class="cs-equipo" *ngFor="let t of tiendasDe(s)">
+          <div class="cs-eq-tit"><b>{{ nombreTienda(t.tienda) }}</b>
+            <span>{{ t.faltan ? 'Faltan ' + t.faltan + ' de ' + t.esperados : t.esperados ? 'Equipo completo' : 'Sin asesores' }}</span></div>
+          <div class="cs-eq-dias">Días que usó: {{ dias(t) }}</div>
+          <div class="cs-ases" *ngFor="let a of t.asesores">
+            <div class="cs-nom">{{ a.vendedor }}
+              <small *ngIf="a.fecha">{{ dia(a.fecha) }}</small>
+              <small *ngIf="a.estado === 'excluido' && a.exclusion">{{ a.exclusion.motivo }} · marcado por {{ a.exclusion.registrado_por || '—' }}</small>
+            </div>
+            <span class="nota" *ngIf="a.nota !== null" [ngClass]="claseNota(a.nota)">{{ a.nota }}</span>
+            <span class="cs-est" [ngClass]="'e-' + a.estado">{{ textoEstado(a.estado) }}</span>
+            <ng-container *ngIf="a.estado === 'pendiente' || a.estado === 'falta'">
+              <button type="button" class="cs-link" (click)="evaluar.emit({ vendedor: a.vendedor, semana: s.lunes })">Evaluar</button>
+              <button type="button" class="cs-link gris" *ngIf="marcando !== a.vendedor" (click)="marcando = a.vendedor">No corresponde</button>
+              <select *ngIf="marcando === a.vendedor" [disabled]="guardando" (change)="excluir(a, t, $any($event.target).value)" aria-label="Motivo por el que no corresponde evaluarlo">
+                <option value="">Elige el motivo…</option>
+                <option *ngFor="let m of motivos" [value]="m.valor">{{ m.texto }}</option>
+              </select>
+            </ng-container>
+            <button type="button" class="cs-link gris" *ngIf="a.estado === 'excluido'" [disabled]="guardando" (click)="quitarExclusion(a)">Quitar marca</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Crecimiento -->
+    <div class="cs-panel">
+      <h3>¿Está creciendo el equipo?</h3>
+      <p class="cs-ayuda">Nota de cada semana y última nota en los 5 puntos. La flecha compara la primera evaluación del mes con la última.</p>
+      <div class="cs-scroll">
+        <table class="cs-tabla crec">
+          <thead><tr><th class="l">Asesor</th><th *ngFor="let s of data.semanas">{{ fecha(s.lunes) }}</th><th>Cambio</th><th *ngFor="let v of variables" [title]="v.label">{{ v.corto }}</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let f of crecimiento">
+              <td class="l"><b>{{ f.vendedor }}</b><small>{{ nombreTienda(f.tienda) }}</small></td>
+              <td *ngFor="let n of f.notas"><span class="nota" [ngClass]="claseNota(n)">{{ n ?? '—' }}</span></td>
+              <td><b [class.sube]="(f.cambio || 0) > 0" [class.baja]="(f.cambio || 0) < 0">{{ signo(f.cambio) }}</b></td>
+              <td *ngFor="let v of f.vars"><span class="nota" [ngClass]="claseNota(v.valor)">{{ v.valor ?? '—' }}</span>
+                <small *ngIf="v.cambio" [class.sube]="v.cambio > 0" [class.baja]="v.cambio < 0">{{ signo(v.cambio) }}</small></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </ng-container>
+</div>
+<div class="cs-vacio" *ngIf="!data"><mat-icon>error</mat-icon> No se pudo cargar el cumplimiento semanal. Pulsa Actualizar.</div>

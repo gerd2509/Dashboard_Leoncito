@@ -7,9 +7,10 @@ import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { AuthService } from '../../services/auth.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { AsesoresPorTienda, TIENDAS_REALZZA_TODAS } from '../../shared/asesores-por-tienda';
+import { CumplimientoSupervisoresComponent } from './cumplimiento-supervisores.component';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 import {
-  EmbudoAsesor, EvalVendedor, EvalVendedorService, NotaSemanal, SoporteBitacora, VARIABLES_EVAL, VARIABLES_RUGE,
+  CumplimientoSupervisores, EmbudoAsesor, EvalVendedor, EvalVendedorService, NotaSemanal, SoporteBitacora, VARIABLES_EVAL, VARIABLES_RUGE,
   VariableEval, VariableRuge,
 } from '../../services/eval-vendedor.service';
 
@@ -60,7 +61,7 @@ const MES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep'
 @Component({
   selector: 'app-evaluacion-vendedor',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, CargaComponent, CumplimientoSupervisoresComponent],
   templateUrl: './evaluacion-vendedor.component.html',
   styleUrl: './evaluacion-vendedor.component.css',
 })
@@ -98,6 +99,29 @@ export class EvaluacionVendedorComponent implements OnInit {
   mensaje = ''; tipoMensaje: 'ok' | 'error' = 'ok';
   corte: string | null = null;
   filas: Fila[] = [];
+
+  // ── Cumplimiento semanal de los supervisores ──
+  vista: 'vendedores' | 'supervisores' = 'vendedores';
+  readonly esAdmin = this.auth.getUsuario()?.rol === 'admin';
+  cumplimiento: CumplimientoSupervisores | null = null;
+  async cargarCumplimiento(): Promise<void> {
+    const [anio, mes] = [this.anio, this.mes];
+    const d = await lastValueFrom(this.srv.supervisores(anio, mes)).catch(e => { console.error(e); return null; });
+    if (anio === this.anio && mes === this.mes) this.cumplimiento = d;
+  }
+  /** Aviso al supervisor: cuántos le faltan esta semana en su tienda. */
+  get avisoSemana(): { faltan: number; total: number; vence: string; prueba: boolean } | null {
+    const s = this.cumplimiento?.semanas.find(x => !x.cerrada);
+    const t = s?.tiendas;
+    if (this.esAdmin || !s || t?.length !== 1 || !t[0].esperados) return null;
+    return { faltan: t[0].faltan, total: t[0].esperados, vence: s.sabado, prueba: s.prueba };
+  }
+  evaluarAsesor(vendedor: string, semana: string): void {
+    const f = this.filas.find(x => x.vendedor === vendedor);
+    if (!f) { this.aviso('Ese asesor ya no está activo en el CAP.', 'error'); return; }
+    this.abrir(f);
+    if (this.semanasMes.some(s => s.lunes === semana)) this.elegirSemana(semana);
+  }
 
   // ── Ficha ──
   sel: Fila | null = null;
@@ -146,6 +170,7 @@ export class EvaluacionVendedorComponent implements OnInit {
         lastValueFrom(this.srv.delMes(this.anio, this.mes)),
         sems.length ? lastValueFrom(this.srv.notasSemanales(sems[0].lunes, sems[sems.length - 1].lunes)).catch(() => [] as NotaSemanal[]) : Promise.resolve([] as NotaSemanal[]),
         this.asesores.cargar(),
+        this.cargarCumplimiento(),
       ]);
       // El servidor dice qué tiendas tiene a cargo (sede de la cuenta o, si es "todas", las del CAP).
       if (Array.isArray(ev?.tiendas)) {
@@ -259,10 +284,11 @@ export class EvaluacionVendedorComponent implements OnInit {
     for (let i = 0; i < 6; i++, d.setDate(d.getDate() + 7)) {
       const jueves = new Date(d); jueves.setDate(d.getDate() + 3);
       const dom = new Date(d); dom.setDate(d.getDate() + 6);
+      const sab = new Date(d); sab.setDate(d.getDate() + 5);   // el plazo vence el sábado
       const lunes = this.iso(d);
       if (jueves.getMonth() + 1 !== this.mes || jueves.getFullYear() !== this.anio) continue;
       if (lunes < RUGE_DESDE || lunes > hoy) continue;
-      out.push({ lunes, domingo: this.iso(dom), estado: this.iso(dom) < hoy ? 'pendiente' : 'en_curso' });
+      out.push({ lunes, domingo: this.iso(dom), estado: this.iso(sab) < hoy ? 'pendiente' : 'en_curso' });
     }
     return out;
   }
@@ -313,6 +339,7 @@ export class EvaluacionVendedorComponent implements OnInit {
         this.formSem = { ...n, comentarios: { ...(n.comentarios || {}) } };
       }
       this.aviso('Nota semanal guardada.');
+      this.cargarCumplimiento();
     } catch (e: any) { this.aviso(e?.error?.message || 'No se pudo guardar la nota semanal.', 'error'); }
     finally { this.guardando = false; }
   }
@@ -379,8 +406,9 @@ export class EvaluacionVendedorComponent implements OnInit {
       diagnostico: '', plan_accion: '', compromiso_motos: META_MOTOS,
     };
     this.nueva = this.bitacoraVacia(f.vendedor);
-    // Nota semanal: abre la primera semana pendiente (o la última del mes)
-    const pend = this.semanasMes.find(s => !this.notaDeSemana(f, s.lunes) && s.estado === 'pendiente');
+    // Nota semanal: abre la semana en curso si falta evaluarla; si no, la primera atrasada (o la última del mes)
+    const sinNota = this.semanasMes.filter(s => !this.notaDeSemana(f, s.lunes));
+    const pend = sinNota.find(s => s.estado === 'en_curso') || sinNota[0];
     const ult = this.semanasMes[this.semanasMes.length - 1];
     this.semSel = ''; this.formSem = null;
     if (pend || ult) this.elegirSemana((pend || ult).lunes);

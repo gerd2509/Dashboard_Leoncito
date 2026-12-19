@@ -86,6 +86,29 @@ export interface NotaSemanal {
   nota?: number | null;
 }
 
+/** Cumplimiento de los supervisores: todo el equipo evaluado de lunes a sábado (cálculo en _ruge.js del servidor). */
+export type ResultadoSemana = 'cumplio' | 'parcial' | 'no_cumplio' | 'en_curso' | 'sin_equipo';
+export type EstadoAsesorSemana = 'a_tiempo' | 'tarde' | 'falta' | 'pendiente' | 'excluido';
+export const MOTIVOS_EXCLUSION = [
+  { valor: 'VACACIONES', texto: 'Vacaciones toda la semana' },
+  { valor: 'DESCANSO MÉDICO', texto: 'Descanso médico toda la semana' },
+  { valor: 'INGRESO RECIENTE', texto: 'Ingresó y trabajó menos de 3 días' },
+] as const;
+export type AsesorSemana = Record<VariableRuge, number | null> & {
+  vendedor: string; estado: EstadoAsesorSemana; fecha: string | null; evaluador: string | null; nota: number | null;
+  exclusion: { id: number; motivo: string; registrado_por: string | null } | null;
+};
+export interface TiendaSemana {
+  tienda: string; supervisor: string; esperados: number; aTiempo: number; tarde: number; faltan: number; excluidos: number;
+  pct: number | null; resultado: ResultadoSemana; dias: string[]; asesores: AsesorSemana[];
+}
+export interface SemanaSupervision { lunes: string; sabado: string; cerrada: boolean; prueba: boolean; tiendas: TiendaSemana[]; }
+export interface CumplimientoSupervisores {
+  anio: number; mes: number; hoy: string; desde: string; semanas: SemanaSupervision[];
+  resumen: { tienda: string; supervisor: string; semanas: number; cumplidas: number; parciales: number; noCumplidas: number;
+    esperados: number; aTiempo: number; tarde: number; faltan: number; pct: number | null }[];
+}
+
 export interface MotosVendedor {
   anio: number; mes: number; corte: string | null;
   rows: { vendedor: string; anio: number; mes: number; motos: number; ventas: number }[];
@@ -118,6 +141,15 @@ export class EvalVendedorService {
   }
   guardarNotaSemanal(n: NotaSemanal): Observable<{ success: boolean; evaluacion: NotaSemanal }> {
     return this.http.post<{ success: boolean; evaluacion: NotaSemanal }>(`${this.g}/ruge/evaluaciones`, n);
+  }
+  supervisores(anio: number, mes: number): Observable<CumplimientoSupervisores> {
+    return this.http.get<CumplimientoSupervisores>(`${this.g}/ruge/supervisores`, { params: new HttpParams().set('anio', anio).set('mes', mes) });
+  }
+  excluirDeSemana(x: { vendedor: string; tienda: string; semana: string; motivo: string }): Observable<{ success: boolean }> {
+    return this.http.post<{ success: boolean }>(`${this.g}/ruge/exclusiones`, x);
+  }
+  quitarExclusion(id: number): Observable<{ success: boolean }> {
+    return this.http.delete<{ success: boolean }>(`${this.g}/ruge/exclusiones/${id}`);
   }
   borrarBitacora(id: number): Observable<{ success: boolean }> {
     return this.http.delete<{ success: boolean }>(`${this.g}/eval-soporte/${id}`);
