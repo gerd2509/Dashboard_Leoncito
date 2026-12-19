@@ -6,7 +6,7 @@ Uso: python keyer2.py <origen> <salida>"""
 import base64, json, os, re, subprocess, sys
 import numpy as np
 
-SRC, OUT = sys.argv[1], sys.argv[2]
+SRC, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMP = os.path.join(HERE, 'frames')
 os.makedirs(OUT, exist_ok=True); os.makedirs(TMP, exist_ok=True)
@@ -93,19 +93,13 @@ def bmp(path, rgb):
     open(path, 'wb').write(hdr + dib + data)
 
 # ---------- navegador ----------
-JS = r'''
-const T1 = 28, T2 = 70;
+JS = open(os.path.join(HERE, 'clave.js'), encoding='utf-8').read() + r'''
 function proc(im, maxW, q) {
   const s = Math.min(1, maxW / im.naturalWidth), w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h), p = d.data;
-  for (let i = 0; i < p.length; i += 4) {
-    const r = p[i], g = p[i+1], b = p[i+2], m = Math.max(r, b), k = g - m;
-    let a = 1; if (k > T2) a = 0; else if (k > T1) a = 1 - (k - T1) / (T2 - T1);
-    if (g > m) p[i+1] = m + (g - m) * 0.15;
-    p[i+3] = Math.round(a * 255);
-  }
+  clave(p, w, h);
   x.putImageData(d, 0, 0);
   return {w, h, data: c.toDataURL('image/webp', q).split(',')[1]};
 }
@@ -120,9 +114,9 @@ imgs.forEach(im => { if (im.complete) { if (--left === 0) done(); } else im.onlo
 
 def browser(jobs):
     tags = ''.join(f'<img data-k="{k}" data-w="{w}" data-q="{q}" src="{u}">' for k, u, w, q in jobs)
-    page = os.path.join(HERE, 'keyer2.html')
+    page = os.path.join(HERE, f'keyer2_{os.getpid()}.html')
     open(page, 'w', encoding='utf-8').write(f'<html><body><pre id="out">pendiente</pre>{tags}<script>{JS}</script></body></html>')
-    r = subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--allow-file-access-from-files', '--virtual-time-budget=120000',
+    r = subprocess.run([EDGE, '--headless=new', '--user-data-dir=' + os.path.join(HERE, f'ud_k{os.getpid()}'), '--disable-gpu', '--allow-file-access-from-files', '--virtual-time-budget=120000',
                         '--dump-dom', 'file:///' + page.replace('\\', '/')], capture_output=True, timeout=900)
     m = re.search(rb'<pre id="out">(.*?)</pre>', r.stdout, re.S)
     return json.loads(m.group(1).decode('utf-8'))

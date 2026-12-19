@@ -225,18 +225,18 @@ def badge_svg(kind, size=220, label=''):
     return (f'<svg aria-label="{label}" width="{size}" height="{size}" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">'
             + ''.join(o) + '</svg>')
 
-R = {'leon-corona-bronce-anim': '8a8fe2b205d55914d54160d079b93df4', 'leon-moto-nitro-anim': '24783d218426cc032e0b1c6dabc9150e',
+R = {'leon-corona-bronce-anim': '311ff1477ad0424ccb30ce87c48638fb', 'leon-moto-nitro-anim': '667f31e113616e965703ca4bc61197a1',
      'casco-aceleracion': '9d122ff0253c8275b8e02689a46548ad', 'casco-arranque': '17b84f4e089dd98e5a455d74e7c84374',
      'casco-turbo': 'd11af008b9fcded90605378eb894c366', 'leon-base': '21832e3538f40a44b36cafdd31144e4d',
      'leon-casco-aceleracion-anim': '8297901b41d623862dff8f1189e8e0c1', 'leon-casco-aceleracion': '11d4a6c89a20b738578ac2d191cf602d',
      'leon-casco-turbo-anim': 'd2e468add391fc356faf191e500e5146', 'leon-casco-turbo': '270863ab0872ec6ab4b04ebb5f71cfd4',
-     'leon-corona-diamante-anim': '4cb67413af0914f92db3326ed2e14f40', 'leon-corona-diamante': 'e269ab3beda6c4a576fb2d14f9ae7a6d',
-     'leon-corona-oro-anim': 'a42e02273cde95e03d8d06f3bc92198c', 'leon-corona-oro': '85c7c1363cc0169d677e877263fb02b6',
-     'leon-corona-plata-anim': 'c66054a026e97268b4715b2fd2d8bf13', 'leon-corona-plata': 'f83baa1ac9a16adf8bcb3769e6c1b7ba',
+     'leon-corona-diamante-anim': 'c9bf9f642784cf5b750df1d25c1a9c0d', 'leon-corona-diamante': 'e269ab3beda6c4a576fb2d14f9ae7a6d',
+     'leon-corona-oro-anim': '8b308f71a0fd452975f772c3eae41b58', 'leon-corona-oro': '85c7c1363cc0169d677e877263fb02b6',
+     'leon-corona-plata-anim': 'c5b9ff4b4777c7acaa02d1df7483c98a', 'leon-corona-plata': 'f83baa1ac9a16adf8bcb3769e6c1b7ba',
      'leon-mano-arranque-anim': 'd690ae4a8162945edd743156f14420bf', 'leon-mano-arranque': 'db68fc610869a2543414fd94586a5f50',
-     'leon-moto-aceleracion-anim': 'e6d0dfb2a78e03c1ad7ed3bc6188a706', 'leon-moto-aceleracion': '3ce56a279c61a8ad32ba789836525c43',
-     'leon-moto-arranque-anim': 'f81d0e79ee05557c4cecd76e0878dd47', 'leon-moto-arranque': 'bb23b40b6d75a43d712dda9ca8867561',
-     'leon-moto-turbo-anim': '488bf9806722e6e89b43ef13ceef5379', 'leon-moto-turbo': '157344d9957eeacbe28383ee90bdfb6f'}
+     'leon-moto-aceleracion-anim': '1995b09c5abadf15a30c913b650fc76f', 'leon-moto-aceleracion': '3ce56a279c61a8ad32ba789836525c43',
+     'leon-moto-arranque-anim': '5a306dafb221c2a6bc046ecc41c2a714', 'leon-moto-arranque': 'bb23b40b6d75a43d712dda9ca8867561',
+     'leon-moto-turbo-anim': '5b9fba05ab5607b338d65214e0147510', 'leon-moto-turbo': '157344d9957eeacbe28383ee90bdfb6f'}
 NOMBRE = {'bronce': 'Bronce', 'nitro': 'Nitro', 'plata': 'Plata', 'oro': 'Oro', 'diamante': 'Diamante', 'arranque': 'Arranque', 'aceleracion': 'Aceleración', 'turbo': 'Turbo'}
 def ri(k, cls, alt, w, h):
     return f'<img class="{cls}" src="/_blob/{R[k]}" alt="{alt}" width="{w}" height="{h}">'
@@ -537,8 +537,8 @@ def badge_group(title, items):
     return (f'<div class="bgroup"><p class="tag">{title}</p><div class="brow">' + ''.join(
         f'<div class="badge">{badge_svg(k, 184, "Insignia " + n)}<h3>{n}</h3><p>{s}</p></div>' for k, n, s in items) + '</div></div>')
 
-ESC = {'nitro': 'a098deee506958b4deff7c6b7f9e1f13', 'arranque': '8c9398e8bd47fb0236dc804a0a6093dd', 'aceleracion': 'bebc7026ee3137e2c9b025190aa9a31c',
-       'turbo': '70efa9171ca4761e780b770ad2a33d45', 'combo-oro-turbo': 'd0285ea3a125afebd0fb3a79b63acb63'}
+ESC = {'nitro': 'ee0a59cf01ac803df513aa0a8bc82ada', 'arranque': '25622b397e020d832219f11a1e46ca37', 'aceleracion': '23120c24d7799a7ab408fa1e8a8bee2a',
+       'turbo': '20e8380e1437408732f7d1006bd8c034', 'combo-oro-turbo': 'ba7ce70ebd8ea4d7b0d32b5ed9f519d6'}
 def escena(m, v=None):
     """Secuencia completa horneada en un WebP animado (10 s en bucle): se ve en el editor y al presentar."""
     k = f'combo-{v}-{m}' if v else m

@@ -56,21 +56,14 @@ def ops_at(t, m, v):
         L(f'leon-moto-{m}', fi, MOTO, a, tx=x, ty=bump)
     return o
 
-JS = open(os.path.join(RZ, 'recolor.js'), encoding='utf-8').read() + r'''
-const T1 = 28, T2 = 70, S = %SIZE%, BG = '%BG%';
+JS = open(os.path.join(RZ, 'clave.js'), encoding='utf-8').read() + r'''
+const S = %SIZE%, BG = '%BG%';
 const plan = JSON.parse(document.getElementById('plan').textContent);
 function key(im) {
-  const modo = /nitro/.test(im.dataset.k) ? 'nitro' : /bronce/.test(im.dataset.k) ? 'bronce' : '';
   const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
   const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0);
   const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
-  for (let i = 0; i < p.length; i += 4) {
-    const r = p[i], g = p[i+1], b = p[i+2], m = Math.max(r, b), k = g - m;
-    let a = 1; if (k > T2) a = 0; else if (k > T1) a = 1 - (k - T1) / (T2 - T1);
-    if (g > m) p[i+1] = m + (g - m) * 0.15;
-    p[i+3] = Math.round(a * 255);
-  }
-  if (modo) recolor(p, c.width, c.height, modo);
+  clave(p, c.width, c.height);
   x.putImageData(d, 0, 0); return c;
 }
 function run() {
@@ -128,7 +121,7 @@ for name in sys.argv[2:]:
     tags = ''
     for k, f in sorted(keys):
         if f >= 0:
-            kk = f'{k}_{f:03d}'; tags += f'<img data-k="{kk}" data-key="1" src="{url(os.path.join(FR, kk.replace('nitro', 'turbo').replace('bronce', 'oro') + ".bmp"))}">'
+            kk = f'{k}_{f:03d}'; tags += f'<img data-k="{kk}" data-key="1" src="{url(os.path.join(FR, kk + ".bmp"))}">'
         else:
             p = os.path.join(OUT, k + ('.png' if k == 'leon-base' else '.webp'))
             tags += f'<img data-k="{k}" data-key="0" src="{url(p)}">'

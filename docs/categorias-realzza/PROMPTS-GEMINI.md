@@ -1,7 +1,6 @@
 # Prompts de Gemini: León Bronce y León Nitro
 
-Guardar todo en `Downloads\realzza imagenes`, con estos nombres. Mientras no estén, la presentación usa
-versiones provisionales: la corona de Oro recoloreada a bronce y el set Turbo recoloreado a violeta.
+Set generado y en uso desde el 2026-12-18 (originales en `Downloads\realzza imagenes`). Se conservan por si hay que rehacer alguna.
 
 En cada prompt, adjuntar la imagen de referencia indicada. Los GIF se piden adjuntando la imagen fija ya aprobada.
 
