@@ -17,6 +17,8 @@ import * as FileSaver from 'file-saver';
 import { DxSchedulerComponent } from 'devextreme-angular';
 
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { MedicionProvisionalComponent, ConteoDiaAsesor } from './medicion-provisional/medicion-provisional.component';
+import { detectorAtrasados, clavesCliente } from './medicion-provisional/atrasados';
 
 // Gestión de UNA tienda (Call Center o una de las 3 Realzza) lista para pintar sus 3
 // grillas. `customizeTextoPct` va pre-armado (closure con el % ya calculado) porque
@@ -74,7 +76,7 @@ interface AgendaTienda { key: string; nombre: string; filas: AgendaFilaAsesor[];
 
 @Component({
   selector: 'app-cierre-gestion',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, MedicionProvisionalComponent],
   templateUrl: './cierre-gestion.component.html',
   styleUrl: './cierre-gestion.component.css'
 })
@@ -208,9 +210,9 @@ export class CierreGestionComponent implements OnInit {
   intervaloCincoMin: any = null;
   /** Momento de la última carga COMPLETA del mes (las demás actualizaciones traen solo hoy). */
   private ultimaCargaCompleta = 0;
-  private mesCargado = '';   // 'aaaa-m' del mes que está en memoria (para no re-bajarlo al cambiar de día)
+  protected mesCargado = '';   // 'aaaa-m' del mes que está en memoria (para no re-bajarlo al cambiar de día)
   /** Momento de la última actualización (completa o de hoy). */
-  private ultimaActualizacion = 0;
+  protected ultimaActualizacion = 0;
   private readonly onVisibilidad = () => this.alCambiarVisibilidad();
 
   semanas: string[] = [];
@@ -1082,7 +1084,6 @@ export class CierreGestionComponent implements OnInit {
         nota: 'Sin Horarios: lunes a sábado + domingos con gestión.' },
     ];
     const ambs = this.ambitosRz.map(a => a.k);
-    const C = 'ASESOR REALZZA', E = 'ESTADO DE GESTIÓN REALZZA', MP = 'MARKET PLACE R';
 
     try {
       this.reporte = defs.map(d => {
@@ -1093,17 +1094,10 @@ export class CierreGestionComponent implements OnInit {
           diasOk: { llamadas: 0, agenda: 0, kommo: 0, market: 0 } as Record<AmbitoRz, number>,
         }));
         for (const dia of dias) {
-          this.fechaOverride = { dia, mes, anio };
-          const contact = this.procesarContactabilidad(this.dataRealzza, d.asesores, C, true);
-          const kommo = this.procesarContactabilidadKOMMO(this.dataKOMMO, d.asesores, C, E, MP, false);
-          const market = this.procesarContactabilidadKOMMO(this.dataKOMMO, d.asesores, C, E, MP, true);
-          const agenda = this.procesarAgendamientos(this.dataRealzza, this.dataKOMMO, d.asesores, C, MP, d.nombre).data;
           const fecha = new Date(anio, mes - 1, dia);
+          const conteos = this.conteosRealzzaDia(d.asesores, d.nombre, fecha);
           d.asesores.forEach((a, i) => {
-            const v: Record<AmbitoRz, number> = {
-              llamadas: contact[i]?.['TOTAL'] || 0, agenda: agenda[i]?.['AGENDAMIENTO'] || 0,
-              kommo: kommo[i]?.['TOTAL'] || 0, market: market[i]?.['TOTAL'] || 0,
-            };
+            const v = conteos[i];
             const conGestion = ambs.some(k => v[k] > 0);
             const laborable = d.horario
               ? estadoDiaAsesor(a.viewValue, fecha, this.horariosReglas, this.horariosCambios) === 'trabaja'
@@ -1139,6 +1133,66 @@ export class CierreGestionComponent implements OnInit {
       this.fechaOverride = null;
     }
   }
+
+  /** Llamadas, agendamientos, KOMMO y Market Place de cada asesor en UN día, con los mismos
+   *  conteos de las tablas del cierre (mismo orden que `asesores`). */
+  private conteosRealzzaDia(asesores: { value: string; viewValue: string }[], sede: string, fecha: Date,
+    realzza = this.dataRealzza, kommoMp = this.dataKOMMO): Record<AmbitoRz, number>[] {
+    const C = 'ASESOR REALZZA', E = 'ESTADO DE GESTIÓN REALZZA', MP = 'MARKET PLACE R';
+    const previa = this.fechaOverride;
+    this.fechaOverride = { dia: fecha.getDate(), mes: fecha.getMonth() + 1, anio: fecha.getFullYear() };
+    try {
+      const contact = this.procesarContactabilidad(realzza, asesores, C, true);
+      const kommo = this.procesarContactabilidadKOMMO(kommoMp, asesores, C, E, MP, false);
+      const market = this.procesarContactabilidadKOMMO(kommoMp, asesores, C, E, MP, true);
+      const agenda = this.procesarAgendamientos(realzza, kommoMp, asesores, C, MP, sede).data;
+      return asesores.map((_, i) => ({
+        llamadas: contact[i]?.['TOTAL'] || 0, agenda: agenda[i]?.['AGENDAMIENTO'] || 0,
+        kommo: kommo[i]?.['TOTAL'] || 0, market: market[i]?.['TOTAL'] || 0,
+      }));
+    } finally { this.fechaOverride = previa; }
+  }
+
+  // PROVISIONAL (19 al 31 dic 2026): datos para <app-medicion-provisional>. Se quita con ese componente.
+  // No suma la gestión de agendamientos pasados (pedido del usuario): para reconocerlos también
+  // se trae noviembre, una sola vez, al abrir la ventana.
+  private medicionPrevio: any[] | null = null;
+  private medicionDetector: { rz: any[]; km: any[]; previo: any[] | null; es: (r: any) => boolean } | null = null;
+  readonly prepararMedicion = async (): Promise<void> => {
+    if (this.medicionPrevio) return;
+    const rango = { desde: new Date(2026, 10, 1), hasta: new Date(2026, 10, 30) };
+    const [r, k] = await Promise.all([
+      lastValueFrom(this.service.getSheetDataCampoRango(rango)), lastValueFrom(this.service.getSheetKOMMORango(rango)),
+    ]);
+    this.medicionPrevio = [...(r || []), ...(k || [])];
+  };
+  readonly contarDiaChiclayo = (fecha: Date): ConteoDiaAsesor[] => {
+    const asesores = this.asesoresRealzzaChiclayoContactables;
+    let det = this.medicionDetector;
+    if (!det || det.rz !== this.dataRealzza || det.km !== this.dataKOMMO || det.previo !== this.medicionPrevio) {
+      det = this.medicionDetector = { rz: this.dataRealzza, km: this.dataKOMMO, previo: this.medicionPrevio,
+        es: detectorAtrasados([...(this.medicionPrevio || []), ...this.dataRealzza, ...this.dataKOMMO]) };
+    }
+    const es = det.es;
+    const delDia = (r: any) => this.esMismaFecha(r['Marca temporal'], fecha.getDate(), fecha.getMonth() + 1, fecha.getFullYear());
+    const rz = this.dataRealzza.filter(delDia), km = this.dataKOMMO.filter(delDia);
+    const conteos = this.conteosRealzzaDia(asesores, 'REALZZA CHICLAYO', fecha, rz.filter(r => !es(r)), km.filter(r => !es(r)));
+    const fuera = new Map<string, Set<string>>();   // asesor → clientes de agendamientos pasados
+    [...rz, ...km].filter(es).forEach(r => {
+      const a = (r['ASESOR REALZZA'] || '').toUpperCase().trim();
+      if (!fuera.has(a)) fuera.set(a, new Set());
+      fuera.get(a)!.add(clavesCliente(r)[0]);
+    });
+    return asesores.map((a, i) => ({
+      atrasados: fuera.get(a.viewValue.toUpperCase().trim())?.size || 0,
+      nombre: this.nombreCorto(a), completo: a.viewValue, real: conteos[i],
+      laborable: estadoDiaAsesor(a.viewValue, fecha, this.horariosReglas, this.horariosCambios) === 'trabaja',
+      aplica: {
+        llamadas: this.ambitoAplica(a.viewValue, 'llamadas'), agenda: this.ambitoAplica(a.viewValue, 'agenda'),
+        kommo: this.ambitoAplica(a.viewValue, 'kommo'), market: this.ambitoAplica(a.viewValue, 'market'),
+      },
+    }));
+  };
 
   // Ámbitos que NO aplican a un asesor (no maneja esa herramienta) — no tienen meta ni
   // cuentan para "cumplió todos". Ernesto (Chiclayo) no maneja KOMMO.

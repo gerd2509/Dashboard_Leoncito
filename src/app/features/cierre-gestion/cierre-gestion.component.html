@@ -21,6 +21,9 @@
         <mat-icon>emoji_events</mat-icon>
         Reporte de objetivos
     </button>
+
+    <!-- PROVISIONAL (19 al 31 dic 2026): se quita cuando arranquen las metas de enero -->
+    <app-medicion-provisional *ngIf="esAdmin" [contarDia]="contarDiaChiclayo" [preparar]="prepararMedicion" [mesCargado]="mesCargado" [version]="ultimaActualizacion"></app-medicion-provisional>
 </form>
 
 <!-- REPORTE DE OBJETIVOS (solo admin): quién cumplió su meta por ámbito en las tiendas Realzza -->
