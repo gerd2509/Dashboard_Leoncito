@@ -594,6 +594,19 @@ slides['insignias'] = sec('insignias', 'light', '<p class="eyebrow">Insignias</p
     '</div>\n<p class="note">Las estrellas y los galones dicen el nivel aunque no se vea el color.</p>' + FOOT,
  'La insignia se puede mostrar en Mi Panel, en el ranking y en un certificado mensual.')
 
+def panel_bonos(tag, sede, cls, filas):
+    return (f'<div class="pbono {cls}"><div class="pbh"><h3>{tag}</h3><p>{sede}</p></div>' + ''.join(
+        f'<div class="pbr"><div class="pbi">{ri(img, ic, "León Realzza " + NOMBRE[k], w, h)}</div><div class="pbt"><h3>{NOMBRE[k]}</h3><p>{d}</p></div><p class="pbm">S/ {m}</p></div>'
+        for k, img, ic, w, h, d, m in filas) + '</div>')
+
+slides['bonos-categorias'] = sec('bonos-categorias', 'light', '<p class="eyebrow">Categorías y bonos</p>\n<h2>Dos categorías, cada una con su bono</h2>\n<div class="pbonos">'
+    + panel_bonos('Ventas', 'Chiclayo', 'v', [(k, f'leon-corona-{k}-anim', 'pbc', 124, 124, d, m) for k, d, m in [
+        ('bronce', 'Desde S/ 49,999', 100), ('plata', 'Desde S/ 70,000', 200), ('oro', 'Desde S/ 100,000', 300), ('diamante', 'S/ 130,000 a más', 500)]])
+    + panel_bonos('Motos', 'Chiclayo, Piura y Lima', 'm', [(k, f'leon-moto-{k}-anim', 'pbk', 186, 124, d, m) for k, d, m in [
+        ('arranque', '5 a 7 motos', 100), ('aceleracion', '8 a 10 motos', 200), ('turbo', '11 a 14 motos', 300), ('nitro', '15 motos a más', 500)]])
+    + '</div>' + FOOT,
+ 'Cada categoría paga su propio bono y los dos se suman. Para cobrarlo también hace falta gestión de 90% o más y la nota mínima del nivel.')
+
 slides['beneficios'] = sec('beneficios', 'light', '''<p class="eyebrow">Bonos</p>
 <h2>A mayor nivel, mayor bono</h2>
 <div class="bonos">''' + ''.join(f'''<div class="bono"><p class="bn">Nivel {i + 1}</p><p class="bm">S/ {m}</p><div class="tb">{badge_svg(v, 150, 'Insignia ' + NOMBRE[v])}{badge_svg(k, 150, 'Insignia ' + NOMBRE[k])}</div><p class="bl"><b>{NOMBRE[v]}</b> en ventas<br><b>{NOMBRE[k]}</b> en motos</p></div>''' for i, (m, v, k) in enumerate([(100, 'bronce', 'arranque'), (200, 'plata', 'aceleracion'), (300, 'oro', 'turbo'), (500, 'diamante', 'nitro')])) + '''</div>
@@ -629,7 +642,7 @@ slides['cierre'] = sec('cierre', 'dark cover ruge', f'''<div class="cover-txt">
 <div class="portada">{ri('leon-moto-nitro-anim', 'pm', 'León Realzza en su moto Nitro', 800, 450)}</div>''')
 
 order = ['cover', 'objetivo', 'temporadas', 'dos', 'tiendas', 'condiciones', 'niveles-ventas', 'niveles-motos', 'nota', 'gestion', 'regla', 'si-falta', 'ambas', 'reglas',
-         'beneficios', 'vista', 'panel-chiclayo', 'panel-piura-lima', 'panel-ganar', 'reconocimiento', 'mis-insignias', 'diploma', 'mascotas', 'leones-ventas', 'leones-motos', 'cub-ventas', 'cub-motos', 'cub-combo', 'cub-matriz', 'insignias', 'cronograma', 'pendientes', 'cierre']
+         'bonos-categorias', 'beneficios', 'vista', 'panel-chiclayo', 'panel-piura-lima', 'panel-ganar', 'reconocimiento', 'mis-insignias', 'diploma', 'mascotas', 'leones-ventas', 'leones-motos', 'cub-ventas', 'cub-motos', 'cub-combo', 'cub-matriz', 'insignias', 'cronograma', 'pendientes', 'cierre']
 
 for k, v in slides.items():
     with open(os.path.join(S, k + '.html'), 'w', encoding='utf-8', newline='\n') as fh:
