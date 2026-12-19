@@ -13,7 +13,7 @@
       <dx-select-box [dataSource]="tiendasOpciones" displayExpr="viewValue" valueExpr="value" [value]="tiendaFiltro"
         (onValueChanged)="setTiendaFiltro($event.value)" label="Tienda" labelMode="floating" stylingMode="outlined"></dx-select-box>
     </div>
-    <p class="rs-tienda-fija" *ngIf="tiendaGestor"><mat-icon>storefront</mat-icon> {{ tiendaGestor }}</p>
+    <p class="rs-tienda-fija" *ngIf="tiendaGestor"><mat-icon>storefront</mat-icon> {{ tiendaGestor === 'REALZZA' ? 'REALZZA CHICLAYO' : tiendaGestor }}</p>
 
     <!-- Selector de tipo de control -->
     <div class="rs-tabs">

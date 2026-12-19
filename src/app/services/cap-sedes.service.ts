@@ -175,7 +175,9 @@ export class CapSedesService {
 
   /** Nombres (en mayúsculas) de los vendedores activos de una sede. */
   async vendedoresActivos(sedeKey: string): Promise<string[]> {
-    const filas = await this.filasSede(sedeKey, true);
+    // 'REALZZA' es la clave interna de Chiclayo; en el CAP su sede es "REALZZA CHICLAYO".
+    const clave = (sedeKey || '').trim().toUpperCase() === 'REALZZA' ? 'REALZZA CHICLAYO' : sedeKey;
+    const filas = await this.filasSede(clave, true);
     return Array.from(new Set(filas.map(r => r.vendedor.toUpperCase()))).sort();
   }
 

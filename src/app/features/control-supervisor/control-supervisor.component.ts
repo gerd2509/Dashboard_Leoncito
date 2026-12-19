@@ -128,7 +128,7 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
   // Tienda Realzza: Chiclayo (histórico) por defecto; Piura/Lima. El gerente de tienda queda fijo.
   readonly tiendasOpciones = TIENDAS_REALZZA;
   readonly tiendaGestor = esGestorTiendaRealzza(this.auth.getUsuario()) ? tiendaFijaRealzza(this.auth.getUsuario()) : '';
-  tiendaFiltro = this.tiendaGestor || 'REALZZA';
+  tiendaFiltro: string = this.tiendaGestor || 'REALZZA';
 
   readonly estadosGestion = ['CONTACTO', 'NO CONTACTO'];
   readonly tiposBaseLista = ['BBDD', 'KOMMO', 'BBDD KOMMO', 'MARKET PLACE'];

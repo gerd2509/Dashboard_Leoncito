@@ -8,7 +8,7 @@
     <dx-select-box *ngIf="!tiendaGestor" style="min-width: 190px;" [dataSource]="tiendasOpciones" displayExpr="viewValue"
       valueExpr="value" [value]="tiendaFiltro" (onValueChanged)="setTiendaFiltro($event.value)"
       label="Tienda" labelMode="floating" stylingMode="underlined"></dx-select-box>
-    <span class="cs-tienda-fija" *ngIf="tiendaGestor"><mat-icon>storefront</mat-icon> {{ tiendaGestor }}</span>
+    <span class="cs-tienda-fija" *ngIf="tiendaGestor"><mat-icon>storefront</mat-icon> {{ tiendaGestor === 'REALZZA' ? 'REALZZA CHICLAYO' : tiendaGestor }}</span>
     <dx-select-box style="min-width: 240px;" formControlName="asesor" [dataSource]="asesoresDisponibles"
       label="Asesor" labelMode="floating" stylingMode="underlined" [showClearButton]="true"
       placeholder="Todos" (onValueChanged)="aplicarFiltroAsesor()"></dx-select-box>

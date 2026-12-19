@@ -521,7 +521,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
       return;
     }
     // Realzza → solo su cartera; cualquier otra sede (Call sedes) → solo Piso.
-    this.modosPermitidos = sede === 'realzza' ? ['realzza'] : ['piso'];
+    this.modosPermitidos = sede.startsWith('realzza') ? ['realzza'] : ['piso'];
     if (this.modosPermitidos.length === 1) {
       this.modoFijo = true;
       this.seleccionarModo(this.modosPermitidos[0]);

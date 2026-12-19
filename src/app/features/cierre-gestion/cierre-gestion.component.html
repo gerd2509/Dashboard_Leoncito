@@ -10,7 +10,7 @@
     <dx-select-box *ngIf="!tiendaGestor" width="190" [dataSource]="tiendasOpciones" displayExpr="viewValue" valueExpr="value"
         [value]="tiendaCierre" (onValueChanged)="setTiendaCierre($event.value)" label="Tienda" labelMode="floating" stylingMode="underlined">
     </dx-select-box>
-    <span class="cs-tienda-fija" *ngIf="tiendaGestor"><mat-icon>storefront</mat-icon> {{ tiendaGestor }}</span>
+    <span class="cs-tienda-fija" *ngIf="tiendaGestor"><mat-icon>storefront</mat-icon> {{ tiendaGestor === 'REALZZA' ? 'REALZZA CHICLAYO' : tiendaGestor }}</span>
 
     <button class="cg-btn-actualizar" mat-flat-button [disabled]="formCierreGestion.invalid || isLoading" (click)="actualizar()">
         <mat-icon>search</mat-icon>

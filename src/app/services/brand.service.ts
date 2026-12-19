@@ -39,7 +39,7 @@ export class BrandService {
    *  solo un texto adicional para diferenciar las 3 tiendas Realzza). */
   storeLabel(u: any): string {
     const t = tiendaFijaRealzza(u);
-    return t ? t.replace('REALZZA ', '') : '';
+    return t && t !== 'REALZZA' ? t.replace('REALZZA ', '') : '';
   }
 
   /** Acepta una marca/sede textual (lo que devuelva el backend) y la mapea a una marca. */

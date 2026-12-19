@@ -37,7 +37,7 @@ export class GestionSupervisorComponent implements OnInit {
 
   readonly tiendasOpciones = TIENDAS_REALZZA;
   readonly tiendaGestor = esGestorTiendaRealzza(this.auth.getUsuario()) ? tiendaFijaRealzza(this.auth.getUsuario()) : '';
-  tiendaFiltro = this.tiendaGestor || 'REALZZA';
+  tiendaFiltro: string = this.tiendaGestor || 'REALZZA';
 
   @ViewChild('grid', { static: false }) grid!: DxDataGridComponent;
 

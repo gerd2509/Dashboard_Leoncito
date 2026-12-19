@@ -77,17 +77,18 @@ export function sedeRealzzaDeUsuario(u: any): string {
   return tiendaFijaRealzza(u) || 'REALZZA';
 }
 
-/** Tienda Realzza fijada por el login (Piura/Lima); '' para Chiclayo o cuentas globales. */
-export function tiendaFijaRealzza(u: any): '' | 'REALZZA PIURA' | 'REALZZA LIMA' {
+/** Tienda Realzza fijada por el login ('REALZZA' = Chiclayo); '' para cuentas globales o de otra sede. */
+export function tiendaFijaRealzza(u: any): '' | 'REALZZA' | 'REALZZA PIURA' | 'REALZZA LIMA' {
   const sede = (u?.sede || '').toString().trim().toLowerCase();
   if (sede === 'realzzapiura') return 'REALZZA PIURA';
   if (sede === 'realzzalima') return 'REALZZA LIMA';
+  if (sede === 'realzzachiclayo') return 'REALZZA';
   return '';
 }
 
 /**
- * Gerente o supervisor de una tienda nueva (Piura/Lima): su vista se acota a esa tienda
- * y a los asesores de su CAP. Chiclayo y cuentas globales (sede "todas") no entran aquí.
+ * Gerente o supervisor de una tienda Realzza (Chiclayo/Piura/Lima): su vista se acota a esa
+ * tienda y a los asesores de su CAP. Las cuentas globales (sede "todas") no entran aquí.
  */
 export function esGestorTiendaRealzza(u: any): boolean {
   const rol = (u?.rol || '').toString().toLowerCase();

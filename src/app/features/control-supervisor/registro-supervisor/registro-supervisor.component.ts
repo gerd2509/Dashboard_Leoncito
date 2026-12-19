@@ -47,7 +47,7 @@ export class RegistroSupervisorComponent implements OnInit {
 
   readonly tiendasOpciones = TIENDAS_REALZZA;
   readonly tiendaGestor = esGestorTiendaRealzza(this.auth.getUsuario()) ? tiendaFijaRealzza(this.auth.getUsuario()) : '';
-  tiendaFiltro = this.tiendaGestor || 'REALZZA';
+  tiendaFiltro: string = this.tiendaGestor || 'REALZZA';
 
   // Chiclayo/Piura/Lima: las 3 salen del Maestro CAP (ver AsesoresPorTienda).
   get asesores(): string[] { return this.tiendas.listaDe(this.tiendaFiltro) ?? []; }

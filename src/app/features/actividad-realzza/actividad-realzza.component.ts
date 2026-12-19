@@ -61,7 +61,7 @@ export class ActividadRealzzaComponent implements OnInit {
 
   readonly tiendasOpciones = TIENDAS_REALZZA;
   readonly tiendaGestor = esGestorTiendaRealzza(this.auth.getUsuario()) ? tiendaFijaRealzza(this.auth.getUsuario()) : '';
-  tiendaFiltro = this.tiendaGestor || 'REALZZA';
+  tiendaFiltro: string = this.tiendaGestor || 'REALZZA';
 
   private readonly CORTOS: Record<string, string> = {
     'MONTALVO LUYO ERNESTO ADOLFO': 'ERNESTO', 'PEREZ TINEO MARICIELO TATIANA': 'TATIANA',
