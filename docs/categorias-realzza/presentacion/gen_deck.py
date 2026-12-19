@@ -254,10 +254,10 @@ slides['cover'] = sec('cover', 'dark cover', f'''<div class="cover-txt">
 <p class="eyebrow">Realzza · Chiclayo, Piura y Lima</p>
 <h1>Categorías de vendedores 2027</h1>
 <p class="lead">Cómo se gana cada categoría, cómo se evalúa y qué la identifica</p>
-<p class="meta">Inicia el 7 de enero de 2027</p>
+<p class="meta">Inicia el 2 de enero de 2027</p>
 </div>
 <div class="cover-art">{lion_svg('diamante', 360, 'León Diamante')}{lion_svg('nitro', 360, 'León Nitro')}</div>''',
- 'El 1 de enero es feriado: por eso la medición inicia el jueves 7. Presentación para vendedores y jefes de tienda. Todo lo que dice "por confirmar" aún puede cambiar antes del 31 de diciembre.')
+ 'El 1 de enero es feriado: por eso la medición inicia el sábado 2. Presentación para vendedores y jefes de tienda.')
 
 slides['objetivo'] = sec('objetivo', 'light', '''<p class="eyebrow">Por qué</p>
 <h2>Reconocer a quien vende, gestiona y se prepara</h2>
@@ -308,7 +308,7 @@ slides['niveles-ventas'] = sec('niveles-ventas', 'light', f'''<p class="eyebrow"
 <p>Las ventas sin derivación no suman al vendedor.</p>
 <p><b>Gestión de 90% o más</b> en todos los niveles.</p>
 </div>
-</div>''' + FOOT, 'La nota mínima de 4.5 para Diamante está por confirmar; 3.0, 3.5 y 4.0 ya estaban definidas.')
+</div>''' + FOOT, 'Diamante es el nivel más alto de ventas: S/ 130,000 a más, nota 4.5 y bono de S/ 500.')
 
 slides['niveles-motos'] = sec('niveles-motos', 'light', f'''<p class="eyebrow">Categoría Motos · Chiclayo, Piura y Lima</p>
 <h2>Niveles de motos</h2>
@@ -319,7 +319,7 @@ slides['niveles-motos'] = sec('niveles-motos', 'light', f'''<p class="eyebrow">C
 <p>Una moto anulada solo resta si se anula en el mismo mes.</p>
 <p><b>Gestión de 90% o más</b> en todos los niveles.</p>
 </div>
-</div>''' + FOOT, 'Nitro es el nombre propuesto para el nivel más alto. La nota mínima de 4.5 está por confirmar.')
+</div>''' + FOOT, 'Nitro es el nivel más alto de motos: 15 a más, nota 4.5 y bono de S/ 500.')
 
 slides['nota'] = sec('nota', 'light', '''<p class="eyebrow">Condición 2</p>
 <h2>La nota: se evalúa cada semana</h2>
@@ -586,28 +586,28 @@ slides['insignias'] = sec('insignias', 'light', '<p class="eyebrow">Insignias</p
 slides['beneficios'] = sec('beneficios', 'light', '''<p class="eyebrow">Bonos</p>
 <h2>A mayor nivel, mayor bono</h2>
 <div class="bonos">''' + ''.join(f'''<div class="bono"><p class="bn">Nivel {i + 1}</p><p class="bm">S/ {m}</p><div class="tb">{badge_svg(v, 150, 'Insignia ' + NOMBRE[v])}{badge_svg(k, 150, 'Insignia ' + NOMBRE[k])}</div><p class="bl"><b>{NOMBRE[v]}</b> en ventas<br><b>{NOMBRE[k]}</b> en motos</p></div>''' for i, (m, v, k) in enumerate([(100, 'bronce', 'arranque'), (200, 'plata', 'aceleracion'), (300, 'oro', 'turbo'), (500, 'diamante', 'nitro')])) + '''</div>
-<p class="note">Los montos son iguales en ventas y en motos. Además: insignia, diploma y reconocimiento en Mi Panel.</p>''' + FOOT,
- 'Por confirmar: si quien gana las dos categorías cobra los dos bonos y si se suman a los bonos actuales. Siguen en evaluación la prioridad de descanso, el vale de combustible y la prioridad de leads.')
+<p class="note"><b>Si ganas las dos categorías, cobras los dos bonos.</b> Oro en ventas y Turbo en motos: S/ 300 + S/ 300 = S/ 600. Se suman a los bonos que ya tienes por ventas.</p>''' + FOOT,
+ 'Quien gana una sola categoría cobra solo ese bono. En Piura y Lima aplica el bono de motos. Además del bono hay insignia, diploma y reconocimiento en Mi Panel. Siguen en evaluación la prioridad de descanso, el vale de combustible y la prioridad de leads.')
 
 slides['cronograma'] = sec('cronograma', 'light', '''<p class="eyebrow">Cronograma</p>
 <h2>De aquí al primer cierre</h2>
 <div class="timeline">
-<div class="step"><p class="when">Antes del 31 dic</p><p>Decisiones finales: nombres, notas y bonos</p></div>
+<div class="step"><p class="when">Antes del 31 dic</p><p>Presentación al equipo y últimos ajustes</p></div>
 <div class="step"><p class="when">Diciembre</p><p>Marcha blanca: se calcula sin efecto, para probar</p></div>
-<div class="step hl"><p class="when">7 de enero</p><p>Inicia la medición de 2027 (el 1 es feriado)</p></div>
+<div class="step hl"><p class="when">2 de enero</p><p>Inicia la medición de 2027 (el 1 es feriado)</p></div>
 <div class="step"><p class="when">Enero</p><p>Avance diario en Mi Panel y en el módulo de jefes</p></div>
 <div class="step"><p class="when">Inicio de febrero</p><p>Primer cierre y primeras categorías</p></div>
 </div>''' + FOOT)
 
-slides['pendientes'] = sec('pendientes', 'dark', '''<p class="eyebrow">Estado de la propuesta</p>
-<h2>Qué está definido y qué falta</h2>
+slides['pendientes'] = sec('pendientes', 'dark', '''<p class="eyebrow">Resumen</p>
+<h2>Lo que ya está definido</h2>
 <div class="rules dark-rules">
-<p><b>Definido:</b> 4 niveles por categoría, con sus cortes y bonos de S/ 100, 200, 300 y 500.</p>
-<p><b>Definido:</b> Chiclayo con ventas y motos; Piura y Lima solo con motos. Evaluación semanal y gestión de 90%.</p>
-<p><b>Por confirmar:</b> el nombre Nitro y la nota mínima de 4.5 para el nivel más alto.</p>
-<p><b>Por confirmar:</b> si los bonos de ventas y motos se suman entre sí y con los bonos actuales.</p>
-<p><b>Por confirmar:</b> si las ventas del 1 al 6 de enero cuentan para el primer mes.</p>
-</div>''', 'Lo que está en espera no bloquea el inicio en las 3 tiendas.')
+<p><b>Niveles:</b> Bronce, Plata, Oro y Diamante en ventas; Arranque, Aceleración, Turbo y Nitro en motos.</p>
+<p><b>Tiendas:</b> Chiclayo con ventas y motos; Piura y Lima solo con motos.</p>
+<p><b>Requisitos:</b> gestión de 90% o más y nota mínima de 3.0, 3.5, 4.0 o 4.5 según el nivel.</p>
+<p><b>Bonos:</b> S/ 100, 200, 300 y 500. Ventas y motos se suman, además de los bonos actuales.</p>
+<p><b>Inicio:</b> 2 de enero de 2027. Primer cierre a inicios de febrero.</p>
+</div>''', 'Siguen en evaluación otros beneficios: prioridad de descanso, vale de combustible y prioridad de leads.')
 
 slides['cierre'] = sec('cierre', 'dark cover', f'''<div class="cover-txt">
 <p class="eyebrow">Realzza 2027</p>
@@ -632,7 +632,7 @@ deck = {"v": 5, "createdOnFiles": {"v": 1, "at": "2026-12-17T16:30:15Z"}, "lists
                      "s3": {"description": "Cómo se define la categoría, reglas y bonos", "start": "regla"},
                      "s6": {"description": "Mi Panel: avance, reconocimiento, insignias y diploma", "start": "vista"},
                      "s4": {"description": "Identidad: leones e insignias", "start": "mascotas"},
-                     "s5": {"description": "Cronograma y pendientes", "start": "cronograma"}},
+                     "s5": {"description": "Cronograma y resumen", "start": "cronograma"}},
         "faces": {"oswald": {"family": "Oswald", "href": "https://fonts.googleapis.com/css2?family=Oswald:wght@400..700&display=swap"},
                   "dm-sans": {"family": "DM Sans", "href": "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap"}},
         "designSystems": []}
