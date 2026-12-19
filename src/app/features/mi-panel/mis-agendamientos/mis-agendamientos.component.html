@@ -26,7 +26,7 @@
 
     <div class="ma-vacio" *ngIf="error"><mat-icon>cloud_off</mat-icon> No se pudieron cargar tus agendamientos.
       <button type="button" class="ma-link" (click)="cargar()">Reintentar</button></div>
-    <div class="ma-vacio" *ngIf="!error && cargando && !filas.length">Cargando tus agendamientos…</div>
+    <app-skeleton *ngIf="!error && cargando && !filas.length" tipo="tabla" [filas]="3" [columnas]="4" mensaje="Cargando tus agendamientos…"></app-skeleton>
     <div class="ma-vacio" *ngIf="!error && !cargando && !filas.length">
       <mat-icon>task_alt</mat-icon>
       {{ vista === 'hoy' ? 'No tienes agendamientos pendientes para hoy.'

@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { AuthService } from '../../../services/auth.service';
 import { PermissionsService } from '../../../services/permissions.service';
 import { SHARED_MATERIAL_IMPORTS } from '../../common_imports';
+import { SkeletonComponent } from '../../../shared/skeleton/skeleton.component';
 import { DX_COMMON_MODULES } from '../../dx_common_modules';
 import { RegistroGestionComponent } from '../../registro-gestion/registro-gestion.component';
 import { RegistroKommoComponent } from '../../registro-kommo/registro-kommo.component';
@@ -33,7 +34,7 @@ const POR_PAGINA = 30;
 @Component({
   selector: 'app-mis-agendamientos',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, RegistroGestionComponent, RegistroKommoComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, SkeletonComponent, RegistroGestionComponent, RegistroKommoComponent],
   templateUrl: './mis-agendamientos.component.html',
   styleUrl: './mis-agendamientos.component.css',
 })

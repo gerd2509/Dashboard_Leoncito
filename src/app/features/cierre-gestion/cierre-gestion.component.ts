@@ -17,6 +17,8 @@ import * as FileSaver from 'file-saver';
 import { DxSchedulerComponent } from 'devextreme-angular';
 
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
+import { BarraCargaComponent } from '../../shared/skeleton/barra-carga.component';
 import { MedicionProvisionalComponent, ConteoDiaAsesor } from './medicion-provisional/medicion-provisional.component';
 import { detectorAtrasados, clavesCliente } from './medicion-provisional/atrasados';
 
@@ -76,7 +78,7 @@ interface AgendaTienda { key: string; nombre: string; filas: AgendaFilaAsesor[];
 
 @Component({
   selector: 'app-cierre-gestion',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, MedicionProvisionalComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, SkeletonComponent, BarraCargaComponent, MedicionProvisionalComponent],
   templateUrl: './cierre-gestion.component.html',
   styleUrl: './cierre-gestion.component.css'
 })
@@ -369,6 +371,8 @@ export class CierreGestionComponent implements OnInit {
   chartConformidad: any[] = [];
 
   isLoading = false;
+  /** Se está trayendo un mes distinto al que se ve: va el skeleton (si es el mismo mes, solo la barra). */
+  cargaNueva = false;
   kpiSeleccionado: string | null = null;
 
   @ViewChild(DxSchedulerComponent, { static: false }) scheduler!: DxSchedulerComponent;
@@ -406,7 +410,7 @@ export class CierreGestionComponent implements OnInit {
   }
 
   async ngOnInit() {
-    this.isLoading = true;
+    this.isLoading = this.cargaNueva = true;
     try {
       await this.tiendas.cargar();
       const r = this.rangoMes();
@@ -491,6 +495,7 @@ export class CierreGestionComponent implements OnInit {
     // bajar el mes entero (call + realzza + kommo). Mes actual → solo lo de hoy; mes pasado
     // → solo se recalcula. La carga completa horaria sigue recogiendo correcciones.
     if (!opciones.completo && this.mesCargado === this.claveMes() && Date.now() - this.ultimaCargaCompleta < 60 * 60 * 1000) {
+      this.cargaNueva = false;
       this.isLoading = true;
       try {
         if (this.viendoMesActual()) await this.actualizarSoloHoy();
@@ -498,6 +503,7 @@ export class CierreGestionComponent implements OnInit {
       } finally { this.isLoading = false; }
       return;
     }
+    this.cargaNueva = this.mesCargado !== this.claveMes();
     this.isLoading = true;
     try {
       await this.tiendas.cargar();

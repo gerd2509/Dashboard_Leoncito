@@ -544,3 +544,6 @@
 .ag-bajar mat-icon { font-size: 16px; width: 16px; height: 16px; }
 .ag-det-head { display: flex; align-items: center; gap: 10px; height: 40px; }
 .ag-det-total { font-weight: 700; color: #37474f; }
+
+/* Skeleton de las 3 tablas por tienda */
+.cg-sk { flex: 1; }

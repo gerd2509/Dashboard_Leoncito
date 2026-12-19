@@ -1,6 +1,5 @@
 
-<app-loading-overlay [full]="true" [visible]="isLoading" mensaje="Cargando cierre…"
-  submensaje="Consultando la gestión…" icon="fact_check"></app-loading-overlay>
+<app-barra-carga [visible]="isLoading && !cargaNueva" mensaje="Actualizando el cierre…"></app-barra-carga>
 
 <form class="form mt-2" [formGroup]="formCierreGestion">
     <dx-date-box formControlName="fechaGestion" type="date" [openOnFieldClick]="true" label="Fecha de Gestión"
@@ -12,12 +11,12 @@
     </dx-select-box>
     <span class="cs-tienda-fija" *ngIf="tiendaGestor"><mat-icon>storefront</mat-icon> {{ tiendaGestor }}</span>
 
-    <button class="cg-btn-actualizar" mat-flat-button [disabled]="formCierreGestion.invalid" (click)="actualizar()">
+    <button class="cg-btn-actualizar" mat-flat-button [disabled]="formCierreGestion.invalid || isLoading" (click)="actualizar()">
         <mat-icon>search</mat-icon>
         Actualizar
     </button>
 
-    <button *ngIf="esAdmin" class="cg-btn-reporte" mat-stroked-button type="button" (click)="abrirReporte()">
+    <button *ngIf="esAdmin" class="cg-btn-reporte" mat-stroked-button type="button" [disabled]="isLoading" (click)="abrirReporte()">
         <mat-icon>emoji_events</mat-icon>
         Reporte de objetivos
     </button>
@@ -233,7 +232,15 @@
     </div>
 </dx-popup>
 
-<div class="grid-container">
+<!-- Silueta mientras se trae el mes -->
+<div class="mt-3" *ngIf="isLoading && cargaNueva">
+    <app-skeleton class="mb-4" tipo="kpis" [cantidad]="soloRealzza ? 3 : 5" [alto]="205" [porFilaMovil]="2" mensaje="Cargando el cierre de gestión…"></app-skeleton>
+    <div class="firstContainer mb-4" *ngFor="let t of [1, 2]">
+        <app-skeleton class="cg-sk" *ngFor="let g of [1, 2, 3]" tipo="tabla" [filas]="8" [columnas]="4" mensaje=""></app-skeleton>
+    </div>
+</div>
+
+<div class="grid-container" *ngIf="!(isLoading && cargaNueva)">
     <div class="contenedorPrincipal mt-3">
 
         <!-- KPIs RESUMEN -->

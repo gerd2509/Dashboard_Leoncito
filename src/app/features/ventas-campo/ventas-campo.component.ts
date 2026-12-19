@@ -8,6 +8,8 @@ import { DxDataGridComponent } from 'devextreme-angular';
 import { formatNumber } from 'devextreme/localization';
 import * as XLSX from 'xlsx';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
+import { BarraCargaComponent } from '../../shared/skeleton/barra-carga.component';
 import { AuthService } from '../../services/auth.service';
 import { TIENDAS_REALZZA, esGestorTiendaRealzza, esSedeRealzza, tiendaDeSedeRealzza, tiendaFijaRealzza } from '../../shared/canal-usuario';
 import { CapSedesService } from '../../services/cap-sedes.service';
@@ -19,7 +21,7 @@ import { catchError } from 'rxjs/operators';
 
 @Component({
   selector: 'app-ventas-campo',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, SkeletonComponent, BarraCargaComponent],
   templateUrl: './ventas-campo.component.html',
   styleUrl: './ventas-campo.component.css'
 })
@@ -104,7 +106,10 @@ export class VentasCampoComponent implements OnInit {
     this.buscarMotosFuente();
   }
   importando = false;   // overlay animado mientras se procesa el Excel
-  cargandoBD = false;   // overlay mientras se trae la data de ventas_realzza (BD)
+  cargandoBD = false;   // se está trayendo la data de ventas_realzza (BD)
+  /** Lo que se trae es de otra tienda o rango que lo que se ve: va el skeleton (si no, solo la barra). */
+  cargaNueva = true;
+  private claveMostrada = '';
   /** Partes que no se pudieron traer en la última carga (se avisa en vez de mostrar S/ 0). */
   fallosCarga: string[] = [];
 
@@ -368,6 +373,7 @@ export class VentasCampoComponent implements OnInit {
   }
 
   async ngOnInit() {
+    this.cargandoBD = true;
     await this.tiendas.cargar();   // el CAP debe estar listo ANTES de procesar (atribuye por vendedor)
     this.refrescarAsesores();
     this.cargarDesdeBD();   // carga la data real de ventas_realzza al abrir el módulo
@@ -381,9 +387,11 @@ export class VentasCampoComponent implements OnInit {
    * quedan vacíos; se pueden traer con "Importar Excel" si se necesitan.
    */
   cargarDesdeBD(): void {
-    if (!this.formVentas.valid) return;
+    if (!this.formVentas.valid) { this.cargandoBD = false; return; }
     const ini = new Date(this.formVentas.value.fechaInicio);
     const fin = new Date(this.formVentas.value.fechaFin);
+    const clave = `${this.tiendaVentas}|${ini.toDateString()}|${fin.toDateString()}`;
+    this.cargaNueva = clave !== this.claveMostrada;
     const anios = new Set<number>();
     if (!isNaN(ini.getTime())) anios.add(ini.getFullYear());
     if (!isNaN(fin.getTime())) anios.add(fin.getFullYear());
@@ -407,10 +415,11 @@ export class VentasCampoComponent implements OnInit {
         this.setMetasTipoBase(([] as any[]).concat(...metas));   // pobla metasPorMes desde la BD
         this.setEvolutivo(evo);        // gráfico evolutivo (neto por mes) desde ventas_realzza
         this.generarMesesGlobalGo();   // arma el selector de Mes + filtroGlobalGo (Detalle Global GO)
+        this.claveMostrada = clave;
         this.cargandoBD = false;
         this.actualizarFiltros();
       },
-      error: () => { this.cargandoBD = false; this.fallosCarga = ['ventas']; this.actualizarFiltros(); },
+      error: () => { this.claveMostrada = ''; this.cargandoBD = false; this.fallosCarga = ['ventas']; this.actualizarFiltros(); },
     });
   }
 

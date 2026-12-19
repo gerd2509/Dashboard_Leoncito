@@ -1,5 +1,3 @@
-<app-loading-overlay [visible]="cargando" mensaje="Cargando tu panel…" icon="dashboard"></app-loading-overlay>
-
 <div class="mp-wrap">
 
   <!-- Sin vendedor asignado -->
@@ -211,6 +209,7 @@
       </div>
     </section>
 
+    <app-skeleton *ngIf="aplicaSueldo && cargando" tipo="paneles" [cantidad]="1" mensaje=""></app-skeleton>
     <section class="mp-panel sueldo" *ngIf="aplicaSueldo && !cargando && !error" [class.open]="abiertos['sueldo']">
       <button class="mp-panel-head" type="button" (click)="togglePanel('sueldo')">
         <span class="ph-ico" style="background:linear-gradient(135deg,#2E7D32,#43A047);"><mat-icon>savings</mat-icon></span>
@@ -338,9 +337,7 @@
             </button>
           </div>
 
-          <div *ngIf="gestCargando" class="mp-cargando">
-            <div class="skeleton skeleton-row" *ngFor="let r of [1,2,3]"></div>
-          </div>
+          <app-skeleton *ngIf="gestCargando" tipo="kpis" [cantidad]="4" mensaje="Cargando tus gestiones…"></app-skeleton>
 
           <ng-container *ngIf="!gestCargando">
 
@@ -491,9 +488,7 @@
       <span class="mp-hint">Sin rango = todas tus ventas. (No afecta a las gestiones del día.)</span>
     </form>
 
-    <div *ngIf="cargando" class="mp-cargando">
-      <div class="skeleton skeleton-row" *ngFor="let r of [1,2,3,4]"></div>
-    </div>
+    <app-skeleton *ngIf="cargando" tipo="paneles" [cantidad]="4" mensaje="Cargando tus ventas…"></app-skeleton>
     <div *ngIf="error" class="mp-aviso error"><mat-icon>error_outline</mat-icon> {{ error }}</div>
 
     <ng-container *ngIf="!cargando && !error">

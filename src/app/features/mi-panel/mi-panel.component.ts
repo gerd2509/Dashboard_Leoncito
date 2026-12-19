@@ -25,13 +25,13 @@ interface HistMes {
   proyeccion: number | null;  // solo el mes en curso
 }
 
-import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { LionIconComponent } from '../../shared/lion-icon/lion-icon.component';
 import { MisAgendamientosComponent, ResumenAgenda } from './mis-agendamientos/mis-agendamientos.component';
 
 @Component({
   selector: 'app-mi-panel',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, LionIconComponent, MisAgendamientosComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, SkeletonComponent, LionIconComponent, MisAgendamientosComponent],
   templateUrl: './mi-panel.component.html',
   styleUrl: './mi-panel.component.css',
 })

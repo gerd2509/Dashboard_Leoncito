@@ -1,7 +1,6 @@
 <app-loading-overlay [visible]="importando" mensaje="Procesando Excel de Ventas Realzza…"
   submensaje="Cruzando ventas, notas de crédito y margen…" icon="insert_chart"></app-loading-overlay>
-<app-loading-overlay [visible]="cargandoBD" mensaje="Cargando Ventas Realzza…"
-  submensaje="Trayendo la data consolidada de la base…" icon="cloud_download"></app-loading-overlay>
+<app-barra-carga [visible]="cargandoBD && !cargaNueva" mensaje="Actualizando Ventas Realzza…"></app-barra-carga>
 
 <div class="vd-shell">
 <!-- ===== ZONA FIJA: filtros + KPIs (no scrollea) ===== -->
@@ -39,7 +38,8 @@
 </form>
 
 <!-- ===== KPIs ===== -->
-<div class="kpi-grid">
+<app-skeleton *ngIf="cargandoBD && cargaNueva" style="margin: 16px 0" tipo="kpis" [cantidad]="6" mensaje="Cargando Ventas Realzza…"></app-skeleton>
+<div class="kpi-grid" *ngIf="!(cargandoBD && cargaNueva)">
     <div class="card-resumen">
         <div class="titulo">Total Monto Ventas <small>(incluye NC)</small></div>
         <div class="valor">S/. {{ totalMontoVentas | number:'1.0-0' }}</div>
@@ -67,7 +67,7 @@
 </div>
 
 <!-- ===== VENTAS CRUZADAS ENTRE TIENDAS REALZZA ===== -->
-<div class="rz-cruce" *ngIf="tiendaVentas !== 'TODAS' && (detEntranRz.length || detSalenRz.length)">
+<div class="rz-cruce" *ngIf="!(cargandoBD && cargaNueva) && tiendaVentas !== 'TODAS' && (detEntranRz.length || detSalenRz.length)">
     <div class="rz-cruce-col" *ngIf="detEntranRz.length">
         <div class="rz-cruce-titulo">
             <mat-icon>call_received</mat-icon> Ventas de otras tiendas que SUMAN aquí (por vendedor)
@@ -94,7 +94,11 @@
 </div><!-- /vd-fixed -->
 
 <!-- ===== ZONA CON SCROLL: tablas, gráficos y análisis ===== -->
-<div class="vd-scroll">
+<div class="vd-scroll" *ngIf="cargandoBD && cargaNueva">
+    <app-skeleton style="margin: 16px 0" tipo="tabla" [filas]="9" [columnas]="8" mensaje=""></app-skeleton>
+    <app-skeleton tipo="grafico" mensaje=""></app-skeleton>
+</div>
+<div class="vd-scroll" *ngIf="!(cargandoBD && cargaNueva)">
 <!-- ===== TABLA BONOS POR ASESOR ===== -->
 <div *ngIf="tablaBonosAsesor.length > 0" style="margin: 16px 0;">
     <div class="section-header">
