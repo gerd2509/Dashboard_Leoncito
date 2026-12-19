@@ -399,7 +399,7 @@ slides['reglas'] = sec('reglas', 'light', '''<p class="eyebrow">Reglas</p>
 <p><b>Sin derivación:</b> esas ventas no suman al vendedor.</p>
 <p><b>Motos:</b> para el vendedor de la venta, al cierre del mes.</p>
 <p><b>Mes cerrado:</b> no cambia después del cierre.</p>
-<p><b>Reconocimiento:</b> insignia y diploma al cierre del mes.</p>
+<p><b>Reconocimiento:</b> apenas alcanzas un nivel. Insignia y diploma, al cierre.</p>
 <p><b>Cortes:</b> motos, igual en las 3 tiendas; ventas, solo Chiclayo. Se revisan en abril.</p>
 <p><b>Evaluación semanal:</b> la nota del mes es el promedio de las semanas.</p>
 <p><b>Revisión:</b> puedes pedir que gerencia revise tu caso.</p>
@@ -412,7 +412,7 @@ slides['vista'] = sec('vista', 'light', '''<p class="eyebrow">Seguimiento</p>
 <p class="row">Tu categoría de hoy y cuánto falta para la siguiente</p>
 <p class="row">Tu nota, tu gestión y el requisito que te frena</p>
 <p class="row">Tus insignias y diplomas ganados</p>
-<p class="row">Un reconocimiento cuando ganas un nivel</p></div>
+<p class="row">Un reconocimiento apenas alcanzas un nivel</p></div>
 <div class="card panel"><p class="tag">Jefe de tienda · Categorías Realzza</p>
 <p class="row">Ranking del mes por tienda</p>
 <p class="row">Vendedores con evaluación pendiente</p>
@@ -461,8 +461,8 @@ slides['panel-ganar'] = sec('panel-ganar', 'light', '''<p class="eyebrow">Mi Pan
 <tr><td>Nota del mes</td><td>3.7</td><td>4.0</td><td><span class="pend">Subir tu promedio 0.3</span></td></tr>
 <tr><td>Gestión</td><td>93%</td><td>90%</td><td><span class="listo">✓ Cumplido: mantén tus metas diarias</span></td></tr>
 </table>
-<div class="cards two ganab"><div class="card"><p class="tag">Durante el mes</p><p>Ves tu avance cada día. Todavía puede subir o bajar.</p></div>
-<div class="card"><p class="tag">Al cierre del mes</p><p>La categoría queda fija y recibes tu insignia y tu diploma.</p></div></div>''' + MODELO,
+<div class="cards two ganab"><div class="card"><p class="tag">Apenas alcanzas un nivel</p><p>Sale tu reconocimiento en Mi Panel, en ese momento.</p></div>
+<div class="card"><p class="tag">Al cierre del mes</p><p>Se confirman tu categoría, insignia, diploma y bono.</p></div></div>''' + MODELO,
  'El mismo cuadro sirve para motos: cambia el monto por las motos del mes.')
 
 def insignia_panel(k, n):
@@ -492,12 +492,12 @@ def confeti():
     return '<svg class="conf" data-alt="decorative" width="1920" height="1080" viewBox="0 0 1920 1080" xmlns="http://www.w3.org/2000/svg">' + ''.join(o) + '</svg>'
 
 slides['reconocimiento'] = sec('reconocimiento', 'dark recon', confeti() + '<div class="pop">' + ri('leon-corona-oro-anim', 'popl', 'León Realzza con corona de Oro', 349, 620)
- + '''<div class="popt"><p class="eyebrow">Mi Panel · Reconocimiento</p><h2>¡Felicidades! Eres Oro en ventas</h2>
-<p class="pl">Cerraste enero con S/ 104,200, nota 4.1 y gestión de 95%.</p>
-<div class="popb">''' + badge_svg('oro', 150, 'Insignia Oro') + '''<div class="popbt"><p class="pl"><b>Ganaste tu insignia Oro</b></p><p class="pl">Bono de la categoría: S/ 300</p></div></div>
-<div class="btns"><p class="bt1">Ver mi diploma</p><p class="bt2">Continuar</p></div></div></div>
-<p class="foot">Modelo con datos de ejemplo. Aparece una sola vez, al entrar a Mi Panel.</p>''',
- 'Durante el mes, al pasar un corte, sale un aviso breve: «Vas en Oro». Este reconocimiento completo aparece con la categoría ya confirmada, al cierre. En motos sale el león con su casco y su moto.')
+ + '''<div class="popt"><p class="eyebrow">Mi Panel · Reconocimiento</p><h2>¡Felicidades! Llegaste a Oro en ventas</h2>
+<p class="pl">Ya vendiste S/ 104,200 en enero.</p>
+<div class="popb">''' + badge_svg('oro', 150, 'Insignia Oro') + '''<div class="popbt"><p class="pl"><b>Insignia Oro y bono de S/ 300</b></p><p class="pl">Se confirman al cierre, con tu nota y tu gestión.</p></div></div>
+<div class="btns"><p class="bt1">Ver qué me falta</p><p class="bt2">Continuar</p></div></div></div>
+<p class="foot">Modelo con datos de ejemplo. Aparece apenas alcanzas un nivel, y de nuevo cada vez que subes a otro.</p>''',
+ 'No hay que esperar al cierre: sale apenas el vendedor llega al monto o a las motos de un nivel. Al cierre, con la nota y la gestión, se confirman la insignia, el diploma y el bono. En motos sale el león con su casco y su moto.')
 
 slides['diploma'] = sec('diploma', 'light dip', '''<div class="marco"><div class="marco2">
 <p class="eyebrow">Realzza · Reconocimiento del mes</p>
