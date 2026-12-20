@@ -120,6 +120,8 @@ export class EvalVendedorService {
   private http = inject(HttpClient);
   private g = environment.gestionBase;
   private v = environment.ventasBase;
+  /** Ficha que debe abrirse al entrar al módulo (desde el Panel de Supervisión). */
+  abrirFicha: { vendedor: string; semana: string } | null = null;
 
   motos(anio: number, mes: number): Observable<MotosVendedor> {
     return this.http.get<MotosVendedor>(`${this.v}/ventas-realzza/motos-vendedor`, { params: new HttpParams().set('anio', anio).set('mes', mes) });

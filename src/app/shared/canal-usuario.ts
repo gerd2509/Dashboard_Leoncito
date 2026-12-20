@@ -95,6 +95,13 @@ export function esGestorTiendaRealzza(u: any): boolean {
   return (rol === 'gerente' || rol === 'supervisor') && !!tiendaFijaRealzza(u);
 }
 
+/** Jefatura de Realzza (una tienda o general): ve el Panel de Supervisión, la Plantilla de Cierre y los avisos por hora. */
+export function esJefaturaRealzza(u: any): boolean {
+  const rol = (u?.rol || '').toString().toLowerCase();
+  if (rol !== 'gerente' && rol !== 'supervisor') return false;
+  return esGestorTiendaRealzza(u) || canalDeUsuario(u) === 'REALZZA' || esGerenteRealzzaGeneral(u);
+}
+
 /** Opciones de tienda Realzza para los filtros (Chiclayo = histórico, sin Piura/Lima). */
 export const TIENDAS_REALZZA = [
   { value: 'REALZZA', viewValue: 'REALZZA CHICLAYO' },

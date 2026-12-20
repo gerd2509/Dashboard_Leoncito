@@ -149,10 +149,10 @@
     <div class="cd-card">
       <div class="cd-card-head"><mat-icon>schedule</mat-icon> Cronograma diario de reportes de gestión, ventas y cierre
         <span class="sp"></span>
-        <button mat-stroked-button type="button" (click)="verRecordatorio(null)"><mat-icon>visibility</mat-icon> Ver panel del día</button>
+        <button mat-stroked-button type="button" (click)="verRecordatorio(null)"><mat-icon>visibility</mat-icon> Ir al panel</button>
       </div>
-      <p class="cd-ayuda">A los <b>gerentes y supervisores de Realzza</b> les aparece este cronograma al entrar al sistema, y en cada hora
-        salta un aviso grande con lo que deben enviar (con sonido y check de lo enviado). Total: <b>{{ totalReportes }} reportes al día</b>.</p>
+      <p class="cd-ayuda">Los <b>gerentes y supervisores de Realzza</b> marcan estos reportes en su Panel de Supervisión, la primera pantalla al entrar.
+        Si a la hora de un corte están en otra pantalla, aparece un aviso pequeño con sonido. Total: <b>{{ totalReportes }} reportes al día</b>.</p>
       <div class="push-box">
         <div class="push-head">📲 <b>Avisos en el celular</b>
           <span class="push-estado" [ngClass]="estadoPush">{{ estadoPush === 'activo' ? 'Activados en este dispositivo' : estadoPush === 'bloqueado' ? 'Bloqueados en este navegador' : estadoPush === 'ios-instalar' ? 'iPhone: falta agregar a inicio' : estadoPush === 'no-soportado' ? 'Este navegador no los permite' : 'No activados en este dispositivo' }}</span>

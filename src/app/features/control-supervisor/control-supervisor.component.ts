@@ -467,7 +467,7 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
   private detalleDesdeDia = false;   // true si el detalle se abrió desde la lista del día
 
   // Cuota diaria de supervisiones que debe ingresar el supervisor.
-  readonly metaDia = 50;
+  readonly metaDia = 30;
   get claseMetaDia(): string {
     const n = this.diaCitas.length;
     return n >= this.metaDia ? 'meta-ok' : n >= this.metaDia * 0.6 ? 'meta-mid' : 'meta-low';

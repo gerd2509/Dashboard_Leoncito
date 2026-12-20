@@ -1,0 +1,226 @@
+<app-carga [visible]="cargando" [clave]="[anio, mes]" forma="kpis:4 tabla:7:5"></app-carga>
+
+<div class="ps-caja"><div class="ps">
+  <div class="ps-error" *ngIf="error"><mat-icon>cloud_off</mat-icon><span>{{ error }}</span><button type="button" class="btn" (click)="cargar()">Reintentar</button></div>
+
+  <ng-container *ngIf="data as d">
+    <!-- ═════════ Comparativo de tiendas ═════════ -->
+    <ng-container *ngIf="!t">
+      <header class="cab">
+        <div class="cab-txt">
+          <div class="cab-tit" role="heading" aria-level="1">{{ saludo }}, {{ nombre }}</div>
+          <p>Supervisión Realzza · {{ fechaLarga }}</p>
+        </div>
+      </header>
+      <div class="tiendas">
+        <button type="button" class="tienda {{ claseTienda(x.tienda) }}" *ngFor="let x of d.tiendas" (click)="verTienda(x)">
+          <span class="ti-cab">
+            <mat-icon>storefront</mat-icon>
+            <span><b>{{ nombreTienda(x.tienda) }}</b><small>{{ x.supervisor | titlecase }}</small></span>
+          </span>
+          <span class="ti-mes">
+            <span class="anillo medio-t {{ tono(x.mes.pct) }}" [style.--p]="x.mes.pct || 0"><b>{{ x.mes.pct === null ? '–' : x.mes.pct + '%' }}</b></span>
+            <span><b>Cumplimiento de {{ nombreMes }}</b><span class="estado {{ tono(x.mes.pct) }}">{{ textoTono(x.mes.pct) }}</span></span>
+          </span>
+          <span class="ti-av"><span>Reportes de hoy<b>{{ x.hoy.marcas.length }} de {{ totalDia }}</b></span><span class="barra" [class.bien]="x.hoy.marcas.length >= totalDia"><i [style.width.%]="x.hoy.marcas.length / totalDia * 100"></i></span></span>
+          <span class="ti-av"><span>Re-llamadas de hoy<b>{{ x.hoy.controles }} de {{ d.metas.rellamadas }}</b></span><span class="barra" [class.bien]="x.hoy.controles >= d.metas.rellamadas"><i [style.width.%]="x.hoy.controles / d.metas.rellamadas * 100"></i></span></span>
+          <span class="ti-datos">
+            <span><b>{{ x.semana ? x.semana.aTiempo + ' de ' + x.semana.esperados : '–' }}</b>{{ x.semana ? 'Evaluados esta semana' : 'Evaluados: desde 21 dic.' }}</span>
+            <span><b>{{ agenda ? atrasadosDe(agenda[x.tienda] || []) : '…' }}</b>Agendas atrasadas</span>
+            <span><b class="t-{{ !x.hoy.cierreAyer ? 'bajo' : x.hoy.cierreAyer.tarde ? 'medio' : 'bien' }}">{{ x.hoy.cierreAyer?.hora || 'No' }}</b>{{ !x.hoy.cierreAyer ? 'Envió cierre ayer' : x.hoy.cierreAyer.tarde ? 'Cierre de ayer tarde' : 'Cierre de ayer' }}</span>
+          </span>
+          <span class="ti-ver">Ver su panel <mat-icon>arrow_forward</mat-icon></span>
+        </button>
+      </div>
+      <p class="nota">El porcentaje es el cumplimiento de {{ nombreMes }}: promedio de sus procesos en los días ya cerrados. Es solo informativo.</p>
+    </ng-container>
+
+    <!-- ═════════ Panel de una tienda ═════════ -->
+    <ng-container *ngIf="t as t">
+      <button type="button" class="volver" *ngIf="d.tiendas.length > 1" (click)="verTienda(null)"><mat-icon>arrow_back</mat-icon> Todas las tiendas</button>
+
+      <header class="cab">
+        <div class="cab-txt">
+          <div class="cab-tit" role="heading" aria-level="1">{{ esAdmin ? 'Realzza ' + nombreTienda(t.tienda) : saludo + ', ' + nombre }}</div>
+          <p>{{ esAdmin ? (t.supervisor | titlecase) : 'Realzza ' + nombreTienda(t.tienda) }} · {{ fechaLarga }}</p>
+          <div class="cab-sig" *ngIf="!esAdmin && siguiente as s">
+            <span>{{ s.texto }}</span>
+            <button type="button" class="btn claro" *ngIf="s.boton" (click)="hacerSiguiente()">{{ s.boton }}</button>
+          </div>
+        </div>
+        <div class="cab-anillo">
+          <span class="anillo grande blanco" [style.--p]="pctHoy"><b>{{ hechosDia }}<small>de {{ totalDia }}</small></b></span>
+          <span>Reportes de hoy</span>
+        </div>
+      </header>
+
+      <div class="ps-aviso" *ngIf="aviso" role="status"><mat-icon>info</mat-icon>{{ aviso }}</div>
+
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" *ngFor="let x of tabs" [attr.aria-selected]="tab === x.id" [class.on]="tab === x.id" (click)="tab = x.id">
+          <mat-icon>{{ x.icono }}</mat-icon>{{ esAdmin ? x.texto.replace('Mi semana', 'Su semana').replace('Mi desempeño', 'Su desempeño') : x.texto }}
+          <i *ngIf="x.id === 'semana' && pendientesEvaluar && d.midiendo">{{ pendientesEvaluar }}</i>
+        </button>
+        <button type="button" class="push" *ngIf="!esAdmin && estadoPush && estadoPush !== 'activo' && estadoPush !== 'no-soportado'" (click)="activarPush()" [disabled]="pushOcupado">
+          <mat-icon>notifications_active</mat-icon>Activar avisos
+        </button>
+      </nav>
+
+      <!-- ── Hoy ── -->
+      <ng-container *ngIf="tab === 'hoy'">
+        <section class="card" id="ps-reportes">
+          <div class="linea">
+            <button type="button" *ngFor="let c of cortes" class="paso {{ estadoCorte(c) }}" [class.on]="corteSel === c" [attr.aria-pressed]="corteSel === c" (click)="corteSel = c">
+              <span class="punto"><mat-icon *ngIf="estadoCorte(c) === 'listo'; else num">check</mat-icon><ng-template #num>{{ hechosDe(c) }}/{{ c.items.length }}</ng-template></span>
+              <b [attr.aria-label]="hora(c)">{{ hora(c).slice(0, -6) }}<span>{{ hora(c).slice(-6) }}</span></b>
+            </button>
+          </div>
+          <div class="reps">
+            <div class="reps-cab">
+              <h3>{{ corteSel.titulo }}</h3>
+              <span class="chip {{ estadoCorte(corteSel) }}">{{ textoCorte(corteSel) }}</span>
+              <span class="sp"></span>
+              <button type="button" class="btn suave" *ngIf="corteSel.cierre && !esAdmin" (click)="ir('cierre-diario-realzza')">{{ t.hoy.cierre ? 'Ver plantilla' : 'Llenar plantilla' }}</button>
+              <button type="button" class="btn suave" *ngIf="puedeMarcar && estadoCorte(corteSel) !== 'listo' && estadoCorte(corteSel) !== 'luego'" (click)="todos(corteSel)">Marcar todo</button>
+            </div>
+            <label class="rep" *ngFor="let it of corteSel.items; let i = index" [class.ok]="marca(corteSel, i)">
+              <input type="checkbox" [checked]="!!marca(corteSel, i)" [disabled]="!puedeMarcar || marca(corteSel, i)?.mio === false" (change)="marcar(corteSel, [i], !marca(corteSel, i))">
+              <span>{{ it }}</span>
+              <small *ngIf="marca(corteSel, i)?.hora as h">{{ h }}</small>
+            </label>
+          </div>
+        </section>
+
+        <div class="tareas">
+          <article class="card tarea" *ngFor="let x of tareas" [class.lista]="x.listo">
+            <span class="ico"><mat-icon>{{ x.listo ? 'check' : x.icono }}</mat-icon></span>
+            <h3>{{ x.titulo }}</h3>
+            <div class="cifra" *ngIf="x.modulo !== 'agenda'; else cifraAgenda">{{ x.hecho }}<small>de {{ x.meta }}</small></div>
+            <ng-template #cifraAgenda><div class="cifra">{{ agenda ? x.hecho : '…' }}</div></ng-template>
+            <div class="barra" *ngIf="x.modulo !== 'agenda'"><i [style.width.%]="x.pct"></i></div>
+            <p>{{ x.texto }}</p>
+            <button type="button" class="btn suave" *ngIf="!esAdmin || x.modulo === 'agenda'" [disabled]="x.modulo === 'agenda' && !agenda && !agendaError" (click)="ir(x.modulo)">{{ x.boton }}</button>
+          </article>
+        </div>
+
+        <section class="card">
+          <div class="sec fila"><div><h3>{{ esAdmin ? 'Su equipo hoy' : 'Mi equipo hoy' }}</h3><p>De quienes ya cumplieron a quienes les falta más. No suma la gestión de agendamientos atrasados.</p></div>
+            <div class="ges" *ngIf="gestionEquipo as g"><span class="anillo {{ tono(g.pct) }}" [style.--p]="g.pct"><b>{{ g.pct }}%</b></span><span><b>Gestión del equipo</b>{{ g.llegan }} de {{ g.de }} {{ g.de === 1 ? 'asesor llega' : 'asesores llegan' }} al 90 %</span></div></div>
+          <div class="desliza">
+            <table class="tabla equipo">
+              <thead><tr><th class="l">Asesor</th><th class="mg">% Gestión<small>del día</small></th><th class="m0">Llamadas<small>meta {{ d.metas.llamadas }}</small></th><th class="m1">Agenda<span>mientos</span><small>meta {{ d.metas.agenda }}</small></th>
+                <th class="m2">Market Place<small>meta {{ d.metas.market }}</small></th><th class="m3">KOMMO<small>meta {{ d.metas.kommo }}</small></th></tr></thead>
+              <tbody>
+                <tr *ngFor="let a of equipo; trackBy: porAsesor" [class.gris]="a.descansa">
+                  <td class="l" [title]="a.asesor">{{ a.corto }}<small *ngIf="a.descansa">Descansa hoy</small></td>
+                  <td class="mg"><span class="estado {{ tono(a.avance) }}" *ngIf="!a.descansa; else nadaG">{{ a.avance }}%</span><ng-template #nadaG><span class="nada">–</span></ng-template></td>
+                  <td *ngFor="let c of a.celdas; let i = index" class="m{{ i }}"><span class="nada" *ngIf="!c.aplica">No aplica</span><span class="cel" *ngIf="c.aplica" [class.ok]="c.v >= c.meta"><b>{{ c.v }}</b><span class="barra mini"><i [style.width.%]="c.pct"></i></span><mat-icon [attr.aria-label]="c.v >= c.meta ? 'Meta cumplida' : null">{{ c.v >= c.meta ? 'check_circle' : '' }}</mat-icon></span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </ng-container>
+
+      <!-- ── Semana ── -->
+      <section class="card" *ngIf="tab === 'semana'">
+        <div class="sec fila">
+          <div><h3>Semana del {{ rangoSemana }}</h3>
+            <p>{{ d.midiendo ? 'Evalúa a todo tu equipo hasta el sábado y anota cada día el apoyo que le das.' : 'Las evaluaciones semanales empiezan el lunes 21 de diciembre como práctica y cuentan desde el 4 de enero.' }}</p></div>
+          <span class="chip {{ t.semana && !t.semana.faltan ? 'listo' : 'ahora' }}" *ngIf="t.semana as s">{{ s.aTiempo }} de {{ s.esperados }} evaluados</span>
+          <span class="chip" *ngIf="d.prueba && d.midiendo">Semana de práctica</span>
+        </div>
+        <div class="desliza">
+          <table class="tabla semana">
+            <thead><tr><th class="l">Asesor</th><th *ngFor="let x of diasSemana" [class.hoy]="x.hoy">{{ x.letra }}</th><th>Evaluación</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let a of equipoSemana; trackBy: porAsesor">
+                <td class="l" [title]="a.asesor">{{ a.corto }}</td>
+                <td *ngFor="let x of diasSemana">
+                  <span class="dia ok" *ngIf="a.seguimiento.includes(x.fecha); else vacio" title="Seguimiento anotado"><mat-icon>check</mat-icon></span>
+                  <ng-template #vacio>
+                    <button type="button" class="dia mas" *ngIf="x.hoy && !esAdmin && !a.descansa; else nada" (click)="evaluar(a)" [attr.aria-label]="'Anotar seguimiento de hoy a ' + a.corto"><mat-icon>add</mat-icon></button>
+                  </ng-template>
+                  <ng-template #nada><span class="dia" [class.fut]="x.futuro"></span></ng-template>
+                </td>
+                <td>
+                  <span class="chip listo" *ngIf="a.evaluacion === 'a_tiempo'">Evaluado</span>
+                  <span class="chip ahora" *ngIf="a.evaluacion === 'tarde'">Evaluado tarde</span>
+                  <span class="chip" *ngIf="a.evaluacion === 'excluido'">{{ a.exclusion | titlecase }}</span>
+                  <ng-container *ngIf="a.evaluacion === 'pendiente' || a.evaluacion === 'falta'">
+                    <button type="button" class="btn chico" *ngIf="!esAdmin; else pend" (click)="evaluar(a)">Evaluar</button>
+                    <ng-template #pend><span class="chip">Pendiente</span></ng-template>
+                  </ng-container>
+                  <span *ngIf="!a.evaluacion" class="nada">–</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="nota">Las letras son los días de la semana: el check indica que ese día se anotó seguimiento al asesor.</p>
+      </section>
+
+      <!-- ── Desempeño ── -->
+      <ng-container *ngIf="tab === 'desempeno'">
+        <section class="card desemp">
+          <div class="de-izq">
+            <div class="mes">
+              <button type="button" (click)="moverMes(-1)" [disabled]="!hayMesAnterior" aria-label="Mes anterior"><mat-icon>chevron_left</mat-icon></button>
+              <b>{{ nombreMes | titlecase }} {{ anio }}</b>
+              <button type="button" (click)="moverMes(1)" [disabled]="!hayMesSiguiente" aria-label="Mes siguiente"><mat-icon>chevron_right</mat-icon></button>
+            </div>
+            <span class="anillo enorme {{ tono(t.mes.pct) }}" [style.--p]="t.mes.pct || 0"><b>{{ t.mes.pct === null ? '–' : t.mes.pct + '%' }}</b></span>
+            <span class="estado {{ tono(t.mes.pct) }}">{{ textoTono(t.mes.pct) }}</span>
+            <p>Promedio de los procesos ya medidos en {{ t.mes.dias }} {{ t.mes.dias === 1 ? 'día' : 'días' }}. Solo informativo.</p>
+          </div>
+          <div class="procs">
+            <div class="proc {{ tono(p.pct) }}" *ngFor="let p of t.mes.procesos">
+              <mat-icon>{{ proceso(p.k).icono }}</mat-icon>
+              <div><b>{{ proceso(p.k).titulo }}</b><small>{{ p.pct === null ? sinMedir(p.k) : proceso(p.k).detalle(p.hecho, p.meta) }}</small>
+                <div class="barra {{ tono(p.pct) }}" *ngIf="p.pct !== null"><i [style.width.%]="p.pct"></i></div></div>
+              <strong *ngIf="p.pct !== null; else sinPct">{{ p.pct }}%</strong><ng-template #sinPct><span class="chip">Sin medir</span></ng-template>
+            </div>
+          </div>
+        </section>
+
+        <div class="dos">
+          <section class="card con-cab">
+            <div class="cab-c c-azul"><mat-icon>calendar_month</mat-icon><div><h3>Reportes por día</h3><p>Cuántos de los {{ totalDia }} reportes diarios se marcaron</p></div></div>
+            <div class="cal">
+              <span *ngFor="let l of ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do']">{{ l }}</span>
+              <ng-container *ngFor="let x of calendario">
+                <i *ngIf="!x" class="hueco"></i>
+                <i *ngIf="x" class="{{ claseDia(x) }}" [title]="textoDia(x)"><small>{{ +x.fecha.slice(8) }}</small>{{ x.estado === 'futuro' ? '' : x.estado === 'descanso' ? 'Desc.' : x.reportes }}</i>
+              </ng-container>
+            </div>
+            <div class="ley"><span class="bien">90 % o más</span><span class="medio">70 a 89 %</span><span class="bajo">Menos de 70 %</span><span class="desc">Descanso: un día sin actividad por semana</span></div>
+          </section>
+
+          <div class="col">
+            <section class="card con-cab">
+              <div class="cab-c c-violeta"><mat-icon>military_tech</mat-icon><div><h3>Asesores evaluados por semana</h3><p>De lunes a sábado se evalúa a todo el equipo</p></div></div>
+              <div class="vacio" *ngIf="!t.mes.semanas.length"><mat-icon>event_upcoming</mat-icon><p>{{ textoSinSemanas }}</p></div>
+              <div class="sem" *ngFor="let s of t.mes.semanas">
+                <span><b>{{ rango(s.lunes, s.sabado) }}</b><small *ngIf="s.prueba">Práctica, no cuenta</small></span>
+                <span class="barra" [class.bien]="s.resultado === 'cumplio'" [class.bajo]="s.cerrada && s.resultado !== 'cumplio'"><i [style.width.%]="s.esperados ? s.aTiempo / s.esperados * 100 : 0"></i></span>
+                <strong>{{ s.aTiempo }} de {{ s.esperados }}</strong>
+                <span class="chip {{ s.resultado === 'cumplio' ? 'listo' : s.cerrada ? 'falta' : 'ahora' }}">{{ s.resultado === 'cumplio' ? 'Completa' : s.cerrada ? 'Incompleta' : 'En curso' }}</span>
+              </div>
+            </section>
+
+            <section class="card con-cab" *ngIf="t.mes.motos as m">
+              <div class="cab-c c-teal"><mat-icon>two_wheeler</mat-icon><div><h3>Motos vendidas por el equipo</h3><p>No entra en el porcentaje del supervisor</p></div></div>
+              <div class="mo-tot"><strong>{{ m.total }}</strong><div><b>de {{ m.meta }} motos en {{ nombreMes }}</b><small>Meta: {{ d.metas.motos }} por cada uno de los {{ t.asesores.length }} asesores activos</small></div>
+                <span class="chip {{ m.enMeta ? 'listo' : '' }}">{{ m.enMeta === 1 ? '1 asesor llegó' : m.enMeta ? m.enMeta + ' asesores llegaron' : 'Nadie llegó aún' }} a {{ d.metas.motos }}</span></div>
+              <div class="mo-ases">
+                <div *ngFor="let a of m.porAsesor" [title]="a.asesor"><span>{{ corto(a.asesor) }}<small *ngIf="a.retirado">Se retiró</small></span><span class="barra" [class.bien]="a.motos >= d.metas.motos"><i [style.width.%]="a.motos / d.metas.motos * 100"></i></span><b>{{ a.motos }}</b></div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </ng-container>
+    </ng-container>
+  </ng-container>
+</div></div>
+
+<app-agenda-equipo *ngIf="agendaVista as rows" [rows]="rows" (cerrar)="agendaVista = null"></app-agenda-equipo>

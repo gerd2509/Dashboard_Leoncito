@@ -166,18 +166,19 @@
       </div>
 
       <!-- Ruge Realzza: nota semanal -->
-      <div class="f-sec ruge-sec no-print" *ngIf="semanasMes.length">
+      <div class="f-sec ruge-sec no-print" *ngIf="semanasFicha.length">
         <div class="f-sec-tit"><mat-icon>emoji_events</mat-icon> Nota semanal · Ruge Realzza
           <span class="sp"></span><span class="prom-form" *ngIf="sel.notaSem !== null">Nota del mes <b>{{ sel.notaSem }}</b> / 5</span></div>
         <p class="ruge-ayuda">Evalúa a cada asesor en la misma semana, de lunes a sábado. La nota del mes es el promedio de las semanas y define la categoría
           (3.0 Bronce/Arranque · 3.5 Plata/Aceleración · 4.0 Oro/Turbo · 4.5 Diamante/Nitro). Si falta una semana, la categoría queda pendiente.</p>
         <div class="sem-tabs">
-          <button type="button" *ngFor="let s of semanasMes" [class.on]="semSel === s.lunes"
+          <button type="button" *ngFor="let s of semanasFicha" [class.on]="semSel === s.lunes"
             [class.hecha]="notaDeSemana(sel, s.lunes)" [class.pend]="!notaDeSemana(sel, s.lunes) && s.estado === 'pendiente'" (click)="elegirSemana(s.lunes)">
             <span>{{ rangoSemana(s.lunes, s.domingo) }}</span>
             <b>{{ notaDeSemana(sel, s.lunes)?.nota ?? (s.estado === 'pendiente' ? 'Pendiente' : 'En curso') }}</b>
           </button>
         </div>
+        <div class="f-meta" *ngIf="cuentaEnOtroMes as m">Esta semana cruza dos meses: su nota cuenta en <b>{{ m }}</b>.</div>
         <ng-container *ngIf="formSem">
           <div class="var" *ngFor="let v of variablesRuge">
             <div class="var-l">{{ v.label }}</div>

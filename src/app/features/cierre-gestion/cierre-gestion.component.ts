@@ -7,7 +7,7 @@ import { SheetsService } from '../../services/service-google.service';
 import { AuthService } from '../../services/auth.service';
 import { CargaVentasService, VentaCliente } from '../../services/carga-ventas.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
-import { nombreCorto as nombreCortoCompartido } from '../../shared/asesores';
+import { manejaKommo, nombreCorto as nombreCortoCompartido } from '../../shared/asesores';
 import { AsesoresPorTienda, NOMBRE_CORTO_PIURA } from '../../shared/asesores-por-tienda';
 import { TIENDAS_REALZZA, esGestorTiendaRealzza, tiendaFijaRealzza } from '../../shared/canal-usuario';
 import { HorariosService, HorarioReglas, HorarioCambio, estadoDiaAsesor } from '../../services/horarios.service';
@@ -627,7 +627,9 @@ export class CierreGestionComponent implements OnInit {
       const tieneMetaChiclayo = d.key === 'REALZZA';
       if (tieneMetaChiclayo) {
         contactabilidad = this.conMetaPct(contactabilidad, this.META_RZ_LLAMADAS);
-        kommo = this.conMetaPct(kommo, this.META_RZ_KOMMO);
+        // Sin meta (null) para quien no maneja KOMMO: dice "No aplica" y no baja el promedio.
+        kommo = this.conMetaPct(kommo, this.META_RZ_KOMMO)
+          .map((f, i) => manejaKommo(d.asesoresKommo[i].viewValue) ? f : { ...f, 'META_PCT': null });
         market = this.conMetaPct(market, this.META_RZ_MARKET);
       }
 
@@ -1202,11 +1204,8 @@ export class CierreGestionComponent implements OnInit {
 
   // Ámbitos que NO aplican a un asesor (no maneja esa herramienta) — no tienen meta ni
   // cuentan para "cumplió todos". Ernesto (Chiclayo) no maneja KOMMO.
-  private readonly AMBITOS_NO_APLICA: Record<string, AmbitoRz[]> = {
-    'MONTALVO LUYO ERNESTO ADOLFO': ['kommo'],
-  };
   private ambitoAplica(asesor: string, k: AmbitoRz): boolean {
-    return !(this.AMBITOS_NO_APLICA[asesor.toUpperCase().trim()] || []).includes(k);
+    return k !== 'kommo' || manejaKommo(asesor);
   }
   /** Asesores con días laborables a los que aplica el ámbito (denominador de los chips). */
   aplicanA(t: TiendaObjetivo, k: AmbitoRz): number {
@@ -2090,7 +2089,10 @@ export class CierreGestionComponent implements OnInit {
         else if (valor < 50) { this.pintarCelda(e.cellElement, '#d68e3bff', 'black'); }
       }
       // Cumplimiento de meta diaria (Realzza Chiclayo): verde cumplido, naranja intermedio, rojo falta.
-      if (e.column?.dataField === 'META_PCT') {
+      if (e.column?.dataField === 'META_PCT' && e.value === null) {
+        e.cellElement.textContent = 'No aplica';
+        e.cellElement.style.color = '#64748B';
+      } else if (e.column?.dataField === 'META_PCT') {
         const valor = (e.value ?? 0) * 100;
         if (valor >= 100) { this.pintarCelda(e.cellElement, '#4CAF50', 'white'); }
         else if (valor >= 50) { this.pintarCelda(e.cellElement, '#FFA726', 'black'); }

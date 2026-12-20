@@ -68,6 +68,8 @@ import { LionIconComponent } from '../shared/lion-icon/lion-icon.component';
 import { RecordatorioPulsoComponent } from '../shared/recordatorio-pulso/recordatorio-pulso.component';
 import { RecordatorioCronogramaComponent } from '../shared/recordatorio-cronograma/recordatorio-cronograma.component';
 import { CierreDiarioRealzzaComponent } from '../features/cierre-diario-realzza/cierre-diario-realzza.component';
+import { PanelSupervisorComponent } from '../features/panel-supervisor/panel-supervisor.component';
+import { esJefaturaRealzza } from '../shared/canal-usuario';
 import { EvaluacionVendedorComponent } from '../features/evaluacion-vendedor/evaluacion-vendedor.component';
 import { PermissionsService } from '../services/permissions.service';
 import { SedeConfigService } from '../services/sede-config.service';
@@ -93,6 +95,7 @@ interface MenuItem {
     RecordatorioCronogramaComponent,
     CierreDiarioRealzzaComponent,
     EvaluacionVendedorComponent,
+    PanelSupervisorComponent,
     AgendamientosComponent,
     GestionContactXHoraComponent,
     CierreGestionComponent,
@@ -310,6 +313,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
     { icon: 'flag',                 label: 'Metas por Sede',      modulo: 'maestro-metas-sede', adminOnly: true },
     { icon: 'request_quote',        label: 'Registro Cobranza',   modulo: 'registro-cobranza', adminOnly: true },
     { icon: 'admin_panel_settings', label: 'Seguridad',           modulo: 'seguridad', adminOnly: true },
+    // Primera pantalla del administrador y de las jefaturas de Realzza (va arriba en el menú; se
+    // declara al final para no cambiar los colores de los demás grupos).
+    { icon: 'space_dashboard', label: 'Panel de Supervisión', modulo: 'panel-supervisor' },
   ];
 
   constructor(
@@ -322,12 +328,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     this.aplicarViewport();   // en celular el menú arranca cerrado (drawer)
 
+    // El Panel de Supervisión no depende de la matriz: se abre ya, sin esperar los permisos.
+    if (this.vePanelSupervision) this.moduloSeleccionado = 'panel-supervisor';
+
     // Trae la matriz de permisos desde la BD (Neon) antes de armar el menú.
     await this.permissions.cargarDesdeBackend();
     this.menuItemsVisibles = this.calcularMenuVisible();
 
     const u = this.auth.getUsuario();
-    if (u && u.rol !== 'admin') {
+    if (u && !this.vePanelSupervision) {
       // Los vendedores siempre entran a "Mi Panel" como primera vista.
       const vendedorConPanel = u.rol === 'vendedor'
         && this.permissions.canAccess('mi-panel', u.rol, u.sede, u.modulos);
@@ -384,10 +393,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
     this.celebrarTimer = setTimeout(() => (this.celebrando = false), 1300);
   }
 
+  /** Administrador y jefaturas de Realzza: no necesita asignarse en Seguridad. */
+  private get vePanelSupervision(): boolean {
+    const u = this.auth.getUsuario();
+    return u?.rol === 'admin' || esJefaturaRealzza(u);
+  }
+
   private calcularMenuVisible(): MenuItem[] {
     const u = this.auth.getUsuario();
     if (!u) return [];
-    if (u.rol === 'admin') return this.menuItems;
+    const esPanel = (i: MenuItem) => i.modulo === 'panel-supervisor';
+    if (u.rol === 'admin') return [...this.menuItems.filter(esPanel), ...this.menuItems.filter(i => !esPanel(i))];
 
     const esGlobal = ['todas', 'call'].includes(u.sede.toLowerCase());
     const nombreSede = esGlobal ? 'Sedes' : (this.sedeConfig.getConfig(u.sede)?.nombre ?? u.sede);
@@ -396,6 +412,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const visibles = this.menuItems
       .map(item => {
         if (item.adminOnly) return null;
+        if (esPanel(item)) return this.vePanelSupervision ? item : null;
         if (item.submenu) {
           const subs = item.submenu
             .filter(s => this.permissions.canAccess(s.modulo, u.rol, u.sede, u.modulos))
@@ -425,7 +442,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     // Orden solicitado al iniciar sesión (por perfil de sede). Los ítems no
     // listados conservan su orden original al final.
     const orden = [
-      'mi-panel', 'Control & Sedes', 'Supervisión Realzza', 'Gestión', 'Ventas',
+      'panel-supervisor', 'mi-panel', 'Control & Sedes', 'Supervisión Realzza', 'Gestión', 'Ventas',
       'Agendamientos', 'Análisis', 'Herramientas',
     ];
     const pos = (it: MenuItem): number => {

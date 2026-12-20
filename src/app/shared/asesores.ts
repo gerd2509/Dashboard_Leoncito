@@ -68,6 +68,12 @@ export const ALIAS_REALZZA: Record<string, string> = {};
 export const nombresCall = () => ASESORES_CALL.map(a => a.nombre);
 export const nombresRealzza = () => ASESORES_REALZZA.map(a => a.nombre);
 
+/** Asesores que NO manejan KOMMO: su gestión se evalúa solo con llamadas, agendamientos
+ *  y Market Place en toda la plataforma. Fuente única: no repetir esta lista en otro lado. */
+const SIN_KOMMO = ['MONTALVO LUYO ERNESTO ADOLFO'];
+export const manejaKommo = (asesor: string): boolean =>
+  !SIN_KOMMO.includes((asesor || '').trim().toUpperCase());
+
 /** Nombre completo (mayúsculas) → nombre corto para mostrar. Fuente única. */
 export const NOMBRES_CORTOS: Record<string, string> = {
   // Realzza

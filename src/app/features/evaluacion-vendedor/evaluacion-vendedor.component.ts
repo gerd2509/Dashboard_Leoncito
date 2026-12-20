@@ -120,7 +120,7 @@ export class EvaluacionVendedorComponent implements OnInit {
     const f = this.filas.find(x => x.vendedor === vendedor);
     if (!f) { this.aviso('Ese asesor ya no está activo en el CAP.', 'error'); return; }
     this.abrir(f);
-    if (this.semanasMes.some(s => s.lunes === semana)) this.elegirSemana(semana);
+    if (this.semanasFicha.some(s => s.lunes === semana)) this.elegirSemana(semana);
   }
 
   // ── Ficha ──
@@ -135,7 +135,12 @@ export class EvaluacionVendedorComponent implements OnInit {
     for (let a = y; a >= 2025; a--) this.anios.push(a);
   }
 
-  ngOnInit(): void { this.cargar(); }
+  async ngOnInit(): Promise<void> {
+    const ficha = this.srv.abrirFicha;
+    this.srv.abrirFicha = null;
+    await this.cargar();
+    if (ficha && this.filas.length) this.evaluarAsesor(ficha.vendedor, ficha.semana);
+  }
 
   // ───────────── Datos ─────────────
   private calcularTiendas(): { id: string; nombre: string }[] {
@@ -164,7 +169,8 @@ export class EvaluacionVendedorComponent implements OnInit {
     this.cargando = true;
     try {
       this.semanasMes = this.calcularSemanas();
-      const sems = this.semanasMes;
+      this.semanasFicha = this.conSemanaEnCurso(this.semanasMes);
+      const sems = this.semanasFicha;
       const [mot, ev, notasSem] = await Promise.all([
         lastValueFrom(this.srv.motos(this.anio, this.mes)),
         lastValueFrom(this.srv.delMes(this.anio, this.mes)),
@@ -269,6 +275,25 @@ export class EvaluacionVendedorComponent implements OnInit {
   // Semanas del mes = las que tienen su jueves en el mes (como la semana ISO). Solo las ya
   // empezadas y desde la marcha blanca. La categoría del mes usa el promedio de estas notas.
   semanasMes: { lunes: string; domingo: string; estado: 'hecha' | 'pendiente' | 'en_curso' }[] = [];
+  /** Las que se pueden evaluar en la ficha: las del mes y, si se ve el mes actual, siempre la semana
+   *  en curso aunque cruce dos meses. Esa no entra en los conteos ni en el promedio de este mes. */
+  semanasFicha: typeof this.semanasMes = [];
+  private conSemanaEnCurso(del: typeof this.semanasMes): typeof this.semanasMes {
+    const h = new Date();
+    if (this.anio !== h.getFullYear() || this.mes !== h.getMonth() + 1) return del;
+    const l = new Date(h.getFullYear(), h.getMonth(), h.getDate() - (h.getDay() + 6) % 7), lunes = this.iso(l);
+    if (lunes < RUGE_DESDE || del.some(s => s.lunes === lunes)) return del;
+    const dom = this.iso(new Date(l.getFullYear(), l.getMonth(), l.getDate() + 6));
+    const sab = this.iso(new Date(l.getFullYear(), l.getMonth(), l.getDate() + 5));
+    const s = { lunes, domingo: dom, estado: (sab < this.hoyIso() ? 'pendiente' : 'en_curso') as 'pendiente' | 'en_curso' };
+    return [...del, s].sort((a, b) => a.lunes.localeCompare(b.lunes));
+  }
+  /** Mes en el que cuenta la semana elegida, si no es el que se está viendo ('' = el mismo). */
+  get cuentaEnOtroMes(): string {
+    if (!this.semSel || this.semanasMes.some(s => s.lunes === this.semSel)) return '';
+    const j = new Date(`${this.semSel}T12:00:00`); j.setDate(j.getDate() + 3);
+    return `${MESES[j.getMonth()]} ${j.getFullYear()}`.toLowerCase();
+  }
   semSel = '';
   formSem: NotaSemanal | null = null;
 
@@ -293,7 +318,7 @@ export class EvaluacionVendedorComponent implements OnInit {
     return out;
   }
   private promedioSemanas(ns: NotaSemanal[]): number | null {
-    const v = ns.map(n => n.nota).filter((x): x is number => x != null);
+    const v = ns.filter(n => this.semanasMes.some(s => s.lunes === n.semana)).map(n => n.nota).filter((x): x is number => x != null);
     return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100 : null;
   }
   notaDeSemana(f: Fila, lunes: string): NotaSemanal | null { return f.semanas.find(n => n.semana === lunes) || null; }
@@ -407,9 +432,9 @@ export class EvaluacionVendedorComponent implements OnInit {
     };
     this.nueva = this.bitacoraVacia(f.vendedor);
     // Nota semanal: abre la semana en curso si falta evaluarla; si no, la primera atrasada (o la última del mes)
-    const sinNota = this.semanasMes.filter(s => !this.notaDeSemana(f, s.lunes));
+    const sinNota = this.semanasFicha.filter(s => !this.notaDeSemana(f, s.lunes));
     const pend = sinNota.find(s => s.estado === 'en_curso') || sinNota[0];
-    const ult = this.semanasMes[this.semanasMes.length - 1];
+    const ult = this.semanasFicha[this.semanasFicha.length - 1];
     this.semSel = ''; this.formSem = null;
     if (pend || ult) this.elegirSemana((pend || ult).lunes);
     this.bitacora = [];

@@ -7,7 +7,7 @@ import { AuthService } from '../../services/auth.service';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { SedeConfigService } from '../../services/sede-config.service';
 import { SheetsService } from '../../services/service-google.service';
-import { ASESORES_CALL } from '../../shared/asesores';
+import { ASESORES_CALL, manejaKommo } from '../../shared/asesores';
 import { sedeRealzzaDeUsuario } from '../../shared/canal-usuario';
 import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
@@ -380,6 +380,9 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     return this.esRealzza && sedeRealzzaDeUsuario(this.auth.getUsuario()) === 'REALZZA';
   }
 
+  /** Quien no maneja KOMMO tiene solo 3 metas: llamadas, agendamientos y Market Place. */
+  get manejaKommo(): boolean { return manejaKommo(this.vendedor); }
+
   /** Meta del día vs. lo avanzado, por categoría — solo Realzza Chiclayo. */
   get metaGestionDia(): { clave: string; icono: string; actual: number; meta: number; falta: number; pct: number }[] {
     if (!this.esRealzzaChiclayo) return [];
@@ -389,7 +392,7 @@ export class MiPanelComponent implements OnInit, OnDestroy {
       { clave: 'KOMMO', icono: 'public', actual: this.kommoTotal, meta: this.META_RZ_KOMMO },
       { clave: 'Market Place', icono: 'storefront', actual: this.mpTotal, meta: this.META_RZ_MARKET },
     ];
-    return items.map(i => ({
+    return items.filter(i => i.clave !== 'KOMMO' || this.manejaKommo).map(i => ({
       ...i,
       falta: Math.max(i.meta - i.actual, 0),
       pct: i.meta > 0 ? Math.min(Math.round((i.actual / i.meta) * 100), 100) : 0,

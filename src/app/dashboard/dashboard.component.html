@@ -168,6 +168,7 @@
                 @case ('embudo-market-place') { @defer (on immediate) { <app-embudo-market-place></app-embudo-market-place> } }
                 @case ('control-call-sedes') { @defer (on immediate) { <app-control-call-sedes></app-control-call-sedes> } }
                 @case ('evolucion-registros') { @defer (on immediate) { <app-evolucion-registros></app-evolucion-registros> } }
+                @case ('panel-supervisor') { @defer (on immediate) { <app-panel-supervisor (abrirModulo)="irAModulo($event)"></app-panel-supervisor> } }
                 @case ('mi-panel') { @defer (on immediate) { <app-mi-panel></app-mi-panel> } }
                 @case ('registro-asistencia') { @defer (on immediate) { <app-registro-asistencia></app-registro-asistencia> } }
                 @case ('pizarra-metas') { @defer (on immediate) { <app-pizarra-metas></app-pizarra-metas> } }
@@ -211,5 +212,5 @@
 <!-- Recordatorios de Pulso comercial para el asesor (aparecen en grande sobre cualquier pantalla) -->
 <app-recordatorio-pulso></app-recordatorio-pulso>
 
-<!-- Cronograma diario de reportes para las jefaturas de Realzza (aviso al entrar y en cada hora de corte) -->
-<app-recordatorio-cronograma (abrirModulo)="irAModulo($event)"></app-recordatorio-cronograma>
+<!-- Aviso por hora del cronograma de reportes para las jefaturas de Realzza -->
+<app-recordatorio-cronograma [moduloActivo]="moduloSeleccionado" (abrirModulo)="irAModulo($event)"></app-recordatorio-cronograma>
