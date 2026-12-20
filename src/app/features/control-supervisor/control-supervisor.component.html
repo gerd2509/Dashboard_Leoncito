@@ -29,7 +29,9 @@
   </div>
 </div>
 
-<div class="cs-kpis-wrap">
+<div>
+<app-carga [visible]="isLoading" [barra]="false" [clave]="[form.value.fechaInicio, form.value.fechaFin]" forma="kpis:8"></app-carga>
+<div class="cs-kpis-wrap" *ngIf="!error">
   <div class="cs-kpis" *ngIf="vista !== 'MARKET_PLACE'">
     <div class="kpi kpi-total"><span>{{ citasFiltradas.length }}</span><small>Supervisados</small></div>
     <div class="kpi kpi-ok"><span>{{ kCoincide }}</span><small>Coinciden</small></div>
@@ -43,8 +45,9 @@
     <div class="kpi kpi-mpupd"><span>{{ kActualizado }}</span><small>Actualizados</small></div>
   </div>
 </div>
+</div>
 
-<div *ngIf="error" class="cs-error">{{ error }}</div>
+<div *ngIf="error && !isLoading" class="cs-error">{{ error }}</div>
 
 <div class="cs-grid-wrap">
   <app-carga [visible]="isLoading" [clave]="[form.value.fechaInicio, form.value.fechaFin]" forma="tabla:10:7" mensaje="Cargando control…"></app-carga>
@@ -67,9 +70,9 @@
   </div>
 
   <dx-scheduler class="cs-scheduler"
-    [dataSource]="citasFiltradas"
+    [dataSource]="vistaActual === 'month' ? sinCitas : citasFiltradas"
     [currentDate]="currentDate"
-    [views]="['month', 'week', 'day']"
+    [views]="vistasCalendario"
     [currentView]="vistaActual"
     [firstDayOfWeek]="1"
     [height]="780"
@@ -81,6 +84,7 @@
     startDateExpr="startDate"
     endDateExpr="endDate"
     appointmentTemplate="appt"
+    (onOptionChanged)="onNavegar($event)"
     (onAppointmentClick)="onCitaClick($event)"
     (onAppointmentDblClick)="onCitaDblClick($event)"
     (onAppointmentFormOpening)="onFormOpening($event)"
@@ -92,6 +96,19 @@
       label="Estado"
       [useColorAsDefault]="true">
     </dxi-resource>
+
+    <!-- Día del mes: una etiqueta con el total y, debajo, cuántos hay de cada color de la leyenda -->
+    <div *dxTemplate="let celda of 'diaMes'">
+      <div class="cs-celda">
+        <span class="cs-celda-num">{{ celda.text }}</span>
+        <ng-container *ngIf="resumenDias.get(claveDia(celda.startDate)) as r">
+          <span class="cs-celda-total">{{ r.total }}<em> {{ r.total === 1 ? 'registro' : 'registros' }}</em></span>
+          <span class="cs-celda-colores">
+            <i *ngFor="let c of r.colores" [style.background]="c.color" [title]="c.texto">{{ c.n }}</i>
+          </span>
+        </ng-container>
+      </div>
+    </div>
 
     <!-- Cita compacta (gestión: DNI + C/NC · market place: 🛒 asesor + estado) -->
     <div *dxTemplate="let model of 'appt'">

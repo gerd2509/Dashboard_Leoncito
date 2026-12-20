@@ -174,7 +174,7 @@ export class EvaluacionVendedorComponent implements OnInit {
       const [mot, ev, notasSem] = await Promise.all([
         lastValueFrom(this.srv.motos(this.anio, this.mes)),
         lastValueFrom(this.srv.delMes(this.anio, this.mes)),
-        sems.length ? lastValueFrom(this.srv.notasSemanales(sems[0].lunes, sems[sems.length - 1].lunes)).catch(() => [] as NotaSemanal[]) : Promise.resolve([] as NotaSemanal[]),
+        sems.length ? lastValueFrom(this.srv.notasSemanales(sems[0].lunes, sems[sems.length - 1].lunes)).catch(e => { console.error(e); return null; }) : Promise.resolve([] as NotaSemanal[]),
         this.asesores.cargar(),
         this.cargarCumplimiento(),
       ]);
@@ -185,6 +185,7 @@ export class EvaluacionVendedorComponent implements OnInit {
         if (!this.tiendas.some(t => t.id === this.tiendaSel)) this.tiendaSel = this.tiendas.length === 1 ? this.tiendas[0].id : '';
       }
       this.tiendasListas = true;
+      this.notasError = notasSem === null;
       const semPorVend = new Map<string, NotaSemanal[]>();
       for (const n of notasSem || []) {
         const v = (n.vendedor || '').toUpperCase().trim();
@@ -294,6 +295,8 @@ export class EvaluacionVendedorComponent implements OnInit {
     const j = new Date(`${this.semSel}T12:00:00`); j.setDate(j.getDate() + 3);
     return `${MESES[j.getMonth()]} ${j.getFullYear()}`.toLowerCase();
   }
+  /** No llegaron las notas semanales: no se deja calificar, porque se podría pisar una nota ya puesta. */
+  notasError = false;
   semSel = '';
   formSem: NotaSemanal | null = null;
 
@@ -352,7 +355,7 @@ export class EvaluacionVendedorComponent implements OnInit {
     return f;
   }
   async guardarSemana(): Promise<void> {
-    if (!this.formSem || !this.sel) return;
+    if (!this.formSem || !this.sel || this.notasError) return;
     if (this.faltaSem.length) { this.aviso('Falta: ' + this.faltaSem.join(', '), 'error'); return; }
     this.guardando = true;
     try {

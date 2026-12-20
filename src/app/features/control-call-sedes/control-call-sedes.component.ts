@@ -78,6 +78,11 @@ export class ControlCallSedesComponent implements OnInit, OnDestroy {
   private readonly VNC_KEY          = this.normalizar('VENTA NO CONCRETADA');
 
   sincronizando = false;
+  /** Aviso visible si falla la carga; `sinDatos` = además no hay nada que mostrar de esa fecha. */
+  errorCarga = '';
+  sinDatos = false;
+  private diaCargado = '';
+  private horaCargada = '';
 
   constructor(
     private fb: UntypedFormBuilder,
@@ -145,11 +150,19 @@ export class ControlCallSedesComponent implements OnInit, OnDestroy {
 
   // Solo trae la data del form (sin calcular).
   private async cargarListData(): Promise<void> {
+    const dia = this.rangoDia().desde.toDateString();
     try {
       this.listData = await lastValueFrom(this.sheetsService.getCallSedesDB(this.rangoDia()));
+      this.diaCargado = dia;
+      this.horaCargada = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+      this.errorCarga = ''; this.sinDatos = false;
     } catch (e) {
       console.error('Error al cargar datos de gestión de sedes:', e);
-      this.listData = [];
+      // Falló el refresco del mismo día: se conserva lo que ya se veía, avisando de qué hora es.
+      this.sinDatos = this.diaCargado !== dia;
+      this.errorCarga = this.sinDatos ? 'No se pudo cargar la gestión de esta fecha. Revisa tu conexión y vuelve a intentar.'
+        : `No se pudo actualizar. Estás viendo los datos de las ${this.horaCargada}.`;
+      if (this.sinDatos) { this.listData = []; this.diaCargado = ''; }
     }
   }
 
@@ -204,14 +217,8 @@ export class ControlCallSedesComponent implements OnInit, OnDestroy {
     this.ultimaCarga = Date.now();
     try {
       // Form de gestión (contacto / no contacto / motivo interés). Hoy contiene Ferreñafe (+ Motupe).
-      this.listData = await lastValueFrom(this.sheetsService.getCallSedesDB(this.rangoDia()));
+      await this.cargarListData();
       this.calcular();
-    } catch (e) {
-      console.error('Error al cargar datos de gestión de sedes:', e);
-      this.listData = [];
-      this.asesoresData = [];
-      this.vncDetalle = [];
-      this.vncPorAsesor = [];
     } finally {
       this.isLoading = false;
     }

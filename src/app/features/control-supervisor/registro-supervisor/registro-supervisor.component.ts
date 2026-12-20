@@ -160,7 +160,10 @@ export class RegistroSupervisorComponent implements OnInit {
   private normalizarGestion(g: any, esKommoFuente: boolean): GestionRapida | null {
     const asesor = (g['ASESOR REALZZA'] || '').toString().trim();
     if (!asesor) return null;
-    const dni = this.soloDig(esKommoFuente ? g['DNI CLIENTE REALZZA'] : g['DNI CLIENTE']);
+    // `id` (sin ceros a la izquierda) solo sirve para comparar; se guarda el DNI completo.
+    const dniCrudo = (esKommoFuente ? g['DNI CLIENTE REALZZA'] : g['DNI CLIENTE']) ?? '';
+    const id = this.soloDig(dniCrudo);
+    const dni = id ? dniCrudo.toString().replace(/\D/g, '') : '';
     const celular = this.soloDig(esKommoFuente ? g['CELULAR GESTIONADO REALZZA'] : g['CELULAR GESTIONADO']);
     // Gestión Realzza exige DNI. En Kommo / Market Place el cliente puede venir con DNI,
     // con celular o con ambos (sin DNI se identifica por el celular). Las de Kommo sin
@@ -177,7 +180,7 @@ export class RegistroSupervisorComponent implements OnInit {
       fuente = this.mpSubtipo === 'MARKET PLACE GESTION' ? 'MARKET PLACE' : 'KOMMO';
     }
     return {
-      key: `${this.identidad(dni, celular, cliente || this.horaDe(g['Marca temporal']))}|${this.norm(asesor)}`,
+      key: `${this.identidad(id, celular, cliente || this.horaDe(g['Marca temporal']))}|${this.norm(asesor)}`,
       asesor,
       dni,
       dniVer: dni || 'SIN DNI',

@@ -26,6 +26,10 @@
   </div>
 
   <app-carga [visible]="cargando" forma="kpis:5 tabla:8:9 grafico" mensaje="Cargando actividad…"></app-carga>
+  <div class="ar-error" *ngIf="errorCarga && !cargando" role="alert">
+    <mat-icon>cloud_off</mat-icon><span>No se pudo cargar la actividad. Revisa tu conexión y vuelve a intentar.</span>
+    <button class="ar-btn" type="button" (click)="cargar()"><mat-icon>refresh</mat-icon> Reintentar</button>
+  </div>
   <ng-container *ngIf="!cargando && yaCargo">
 
     <!-- Pestañas: Mapa de Actividad / Control de Cumplimiento -->

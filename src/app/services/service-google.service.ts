@@ -209,11 +209,12 @@ export class SheetsService {
     'DETALLE(COMENTARIO) POLITICA FEM': r.detalle_politica_fem,
     _origen: r.origen,
   });
-  getGestionSedesDB(rango?: { desde?: Date; hasta?: Date; sedekeys?: string[] }): Observable<any[]> {
+  getGestionSedesDB(rango?: { desde?: Date; hasta?: Date; sedekeys?: string[]; soloFem?: boolean }): Observable<any[]> {
     const base = environment.gestionBase || environment.apiBase;
     let params = new HttpParams();
     // sedekeys: claves normalizadas (sedeConfig.normalizar) → el servidor filtra la sede.
     if (rango?.sedekeys?.length) params = params.set('sedekeys', rango.sedekeys.join(','));
+    if (rango?.soloFem) params = params.set('fem', '1');   // solo motivo "Política FEM"
     if (rango?.desde) params = params.set('desde', this.fechaISO(rango.desde));
     if (rango?.hasta) params = params.set('hasta', this.fechaISO(rango.hasta));
     return this.http.get<any[]>(`${base}/gestion`, { params }).pipe(map(rows => (rows || []).map(this.mapGestionDbToSheet)));

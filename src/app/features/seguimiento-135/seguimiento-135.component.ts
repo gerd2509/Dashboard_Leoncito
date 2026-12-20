@@ -167,6 +167,11 @@ export class Seguimiento135Component {
       if (!e.celular) e.celular = this.dig(g['CELULAR GESTIONADO']);
     }
 
+    // Los días de colchón solo completan los hitos de clientes contactados en el mes: quien recién
+    // fue contactado en el mes siguiente pertenece a ese mes.
+    const finMes = new Date(anio, mes, 0);
+    for (const [dni, e] of idx) if (!e.rows.some(r => r.fecha <= finMes)) idx.delete(dni);
+
     // Ventas efectivas por DNI → set de ASESORES que cerraron esa venta (por DNI).
     const ventaByDni = new Map<string, Set<string>>();
     for (const v of (ven || [])) {

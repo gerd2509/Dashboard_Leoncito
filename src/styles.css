@@ -375,8 +375,7 @@ body {
 /* Citas del mes: que NO desborden la celda (DevExtreme les mete min-width) */
 .cs-scheduler .dx-scheduler-work-space-month .dx-scheduler-appointment,
 .cs-scheduler .dx-scheduler-appointment {
-  min-width: 0 !important;
-  max-width: 100% !important;
+  min-width: 0 !important;   /* sin max-width en %: su contenedor mide 0 y las citas desaparecían */
   border-radius: 5px !important;
   box-shadow: none !important;
   box-sizing: border-box;

@@ -135,6 +135,7 @@
                 Haz clic en un número para ver el detalle.
             </p>
             <app-carga [visible]="atencionCargando" forma="tabla:9:9" mensaje="Cargando agendamientos…"></app-carga>
+            <div class="ag-error" *ngIf="atencionError">No se pudieron traer las gestiones del mes siguiente y, sin ellas, saldrían agendamientos «No atendido» que sí se atendieron. Cierra y vuelve a abrir el reporte para reintentar.</div>
             <div class="ag-error" *ngIf="ventasAgendaError">No se pudieron traer las ventas, por eso esa columna sale con «—». Cierra y vuelve a abrir el reporte para reintentar.</div>
             <div class="ag-leyenda">
                 <span class="ag-atendido">Atendido</span><span class="ag-tarde">Atendido tarde</span>
@@ -232,6 +233,11 @@
     </div>
 </dx-popup>
 
+<div class="cg-error" *ngIf="errorCarga && !isLoading" role="alert">
+    <mat-icon>cloud_off</mat-icon><span>{{ errorCarga }}</span>
+    <button mat-stroked-button type="button" (click)="actualizar({ completo: true })">Reintentar</button>
+</div>
+
 <!-- Silueta mientras se trae el mes -->
 <div class="mt-3" *ngIf="isLoading && cargaNueva">
     <app-skeleton class="mb-4" tipo="kpis" [cantidad]="soloRealzza ? 3 : 5" [alto]="205" [porFilaMovil]="2" mensaje="Cargando el cierre de gestión…"></app-skeleton>
@@ -240,7 +246,7 @@
     </div>
 </div>
 
-<div class="grid-container" *ngIf="!(isLoading && cargaNueva)">
+<div class="grid-container" *ngIf="!(isLoading && cargaNueva) && !sinDatosMes">
     <div class="contenedorPrincipal mt-3">
 
         <!-- KPIs RESUMEN -->

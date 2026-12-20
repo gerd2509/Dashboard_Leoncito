@@ -25,9 +25,14 @@
   </div>
 </div>
 
+<div class="cgs-error" *ngIf="error" role="alert">
+  <mat-icon>cloud_off</mat-icon><span>{{ error }}</span>
+  <button class="cgs-btn" (click)="cargar()"><mat-icon>refresh</mat-icon> Reintentar</button>
+</div>
+
 <!-- ═══════════ KPIs de la vista actual ═══════════ -->
 <app-carga [visible]="isLoading" [clave]="[form.value.fechaInicio, form.value.fechaFin, form.value.sede]" forma="kpis:5" mensaje="Cargando gestión de sedes…"></app-carga>
-<div class="kpi-row">
+<div class="kpi-row" *ngIf="!error">
   <div class="kpi-card" [style.borderLeftColor]="colorActual">
     <div class="kpi-ico" [style.background]="colorActual"><mat-icon>call</mat-icon></div>
     <div class="kpi-body"><span class="kpi-lbl">Llamadas</span><b class="kpi-val">{{ kpi.llamadas | number }}</b></div>
@@ -55,7 +60,7 @@
 </div>
 </div><!-- /.cgs-top (solo header + KPIs quedan estáticos) -->
 
-<div class="cgs-scroll vd-scroll" #cgsScroll>
+<div class="cgs-scroll vd-scroll" #cgsScroll *ngIf="!error">
 <app-carga [visible]="isLoading" [clave]="[form.value.fechaInicio, form.value.fechaFin, form.value.sede]" forma="grafico tabla:8:7" mensaje="Cargando gestión de sedes…" [barra]="false"></app-carga>
 
 <!-- ═══════════ Resumen coloreado por sede (solo "Todas") ═══════════ -->

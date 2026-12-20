@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, AfterViewInit, ElementRef, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, OnDestroy, AfterViewInit, ElementRef, ViewChild, inject } from '@angular/core';
 import { DxSchedulerComponent } from 'devextreme-angular';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
@@ -118,6 +118,7 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
     this.repaintTimer = setTimeout(() => this.scheduler?.instance?.repaint(), 120);
   }
 
+  private cdr = inject(ChangeDetectorRef);
   private srv = inject(ControlSupervisorService);
   private sheets = inject(SheetsService);
   private snack = inject(MatSnackBar);
@@ -147,6 +148,28 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
   // Vista del calendario controlada por botones propios (Día/Semana/Mes).
   vistaActual: 'day' | 'week' | 'month' = 'month';
   setVista(v: 'day' | 'week' | 'month'): void { this.vistaActual = v; this.redibujarCalendario(); }
+
+  // El mes muestra un resumen por día (`resumenDias`); Semana y Día, cada registro.
+  readonly vistasCalendario: any[] = [{ type: 'month', dataCellTemplate: 'diaMes' }, 'week', 'day'];
+  readonly sinCitas: CitaControl[] = [];
+  resumenDias = new Map<string, { total: number; colores: { color: string; n: number; texto: string }[] }>();
+  claveDia(d: Date | string): string { const f = new Date(d); return `${f.getFullYear()}-${f.getMonth()}-${f.getDate()}`; }
+  private resumirDias(): void {
+    const dias: typeof this.resumenDias = new Map();
+    for (const c of this.citasFiltradas) {
+      const k = this.claveDia(c.startDate);
+      let d = dias.get(k); if (!d) dias.set(k, d = { total: 0, colores: [] });
+      d.total++;
+      const rec = this.recursosColor.find(x => x.id === c.color);
+      const color = rec?.color ?? '#546E7A', texto = rec?.text ?? 'Otro';
+      const e = d.colores.find(x => x.color === color);
+      if (!e) d.colores.push({ color, n: 1, texto });
+      else { e.n++; if (!e.texto.split(' / ').includes(texto)) e.texto += ' / ' + texto; }
+    }
+    const orden = (color: string) => this.recursosColor.findIndex(x => x.color === color);
+    for (const d of dias.values()) d.colores.sort((a, b) => orden(a.color) - orden(b.color));
+    this.resumenDias = dias;
+  }
 
   // KPIs de gestión.
   kTotal = 0; kCoincide = 0; kDiscrepancia = 0; kSinGestion = 0;
@@ -203,14 +226,40 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
     return isNaN(d.getTime()) ? null : d;
   }
 
-  async cargar(): Promise<void> {
+  private turno = 0;   // si piden otro mes mientras carga, gana la última petición
+
+  /** Flechas ‹ › del calendario: si van a un día fuera de las fechas cargadas, se trae ese mes
+   *  (antes el calendario quedaba vacío, como si no hubiera registros). */
+  onNavegar(e: any): void {
+    if (e?.name !== 'currentDate' || !e.value) return;
+    const f = new Date(e.value);
+    if (this.mismaFecha(f, this.currentDate)) return;   // lo movió cargar(), no la persona
+    this.currentDate = f;
+    const dia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const ini = new Date(this.form.value.fechaInicio), fin = new Date(this.form.value.fechaFin);
+    const primero = new Date(f.getFullYear(), f.getMonth(), 1), ultimo = new Date(f.getFullYear(), f.getMonth() + 1, 0);
+    const hoy = new Date();
+    const hasta = primero <= hoy && ultimo > hoy ? hoy : ultimo;
+    const cubierto = this.vistaActual === 'month' ? dia(ini) <= dia(primero) && dia(fin) >= dia(hasta) : dia(f) >= dia(ini) && dia(f) <= dia(fin);
+    if (cubierto) return;
+    setTimeout(() => {   // fuera del evento del calendario
+      // Si había otra carga en curso se da por cerrada: así la nueva empieza con su skeleton.
+      this.isLoading = false;
+      this.cdr.detectChanges();
+      this.form.patchValue({ fechaInicio: primero, fechaFin: hasta });
+      this.cargar(f > hasta ? hasta : f);
+    });
+  }
+
+  async cargar(irA?: Date): Promise<void> {
+    const turno = ++this.turno;
     this.isLoading = true;
     this.error = '';
     try {
       const desde = new Date(this.form.value.fechaInicio); desde.setHours(0, 0, 0, 0);
       const hasta = new Date(this.form.value.fechaFin); hasta.setHours(23, 59, 59, 999);
       // El calendario se centra en la fecha fin (para que Día/Semana caigan en datos).
-      this.currentDate = new Date(this.form.value.fechaFin);
+      this.currentDate = irA ?? new Date(this.form.value.fechaFin);
 
       const [controles, gestion, kommo] = await Promise.all([
         lastValueFrom(this.srv.listar({ desde, hasta })),
@@ -252,6 +301,7 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
       });
 
       await this.tiendas.cargar();
+      if (turno !== this.turno) return;
       this.citas = (controles || [])
         .map(c => (c.tipo_control === 'MARKET_PLACE' ? this.armarCitaMp(c) : this.armarCita(c, idxDni, idxKommo)))
         .filter((c): c is CitaControl => c !== null);
@@ -259,11 +309,12 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
       this.aplicarFiltroAsesor();
     } catch (e) {
       console.error('❌ control-supervisor:', e);
+      if (turno !== this.turno) return;
       this.error = 'No se pudieron cargar los controles (revisa la conexión al servidor).';
       this.citas = []; this.citasFiltradas = [];
       this.recalcularKpis();
     } finally {
-      this.isLoading = false;
+      if (turno === this.turno) this.isLoading = false;
     }
   }
 
@@ -297,6 +348,14 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
       candidatos = idxDni.get(dni) || [];
       fuenteGestion = 'Gestión Realzza';
     }
+    // Sin registro donde se esperaba: puede estar en el OTRO formulario. Se cruza con ese y se
+    // avisa, en vez de marcar "Sin gestión" a quien sí gestionó.
+    let enOtroFormulario = false;
+    if (!candidatos.length) {
+      candidatos = (esKommoMp ? idxDni : idxKommo).get(dni) || [];
+      enOtroFormulario = candidatos.length > 0;
+      if (enOtroFormulario) fuenteGestion = esKommoMp ? 'Gestión Realzza' : 'Gestión Kommo (Realzza)';
+    }
 
     // SIEMPRE la ÚLTIMA gestión del cliente por DNI: la más reciente EN o ANTES de
     // la fecha del control (la que el supervisor estaba verificando); si no hay
@@ -322,8 +381,11 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
       fechaGestion = hit.fecha ? `${String(hit.fecha.getDate()).padStart(2, '0')}/${String(hit.fecha.getMonth() + 1).padStart(2, '0')}/${hit.fecha.getFullYear()} ${this.horaDe(hit.fecha)}` : '';
       resultado = estadoAsesor === estadoSup ? 'COINCIDE' : 'DISCREPANCIA';
 
+      if (enOtroFormulario) {
+        avisoTipo = `Registrado en otro formulario: el supervisor marcó ${tb || 'gestión normal'}, pero el asesor lo registró en ${esKommoMp ? 'la gestión normal' : 'KOMMO / Market Place'}`;
+      }
       // Kommo/Market Place: avisar si la clasificación de la gestión no calza.
-      if (esKommoMp) {
+      if (esKommoMp && !enOtroFormulario) {
         const gestMkt = hit.mp === 'SI';
         fuenteGestion = `Gestión Kommo (Realzza) · gestión: ${gestMkt ? 'MARKET PLACE' : 'KOMMO'}`;
         if (gestMkt !== esMarketPlace) {
@@ -438,6 +500,7 @@ export class ControlSupervisorComponent implements OnInit, AfterViewInit, OnDest
   get asesoresEdicion(): string[] { return this.tiendas.listaDe(this.tiendaFiltro) ?? []; }
 
   private recalcularKpis(): void {
+    this.resumirDias();
     const g = this.citasFiltradas.filter(c => c.tipo === 'GESTION');
     this.kTotal = g.length;
     this.kCoincide = g.filter(c => c.resultado === 'COINCIDE').length;

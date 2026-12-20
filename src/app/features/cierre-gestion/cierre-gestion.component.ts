@@ -212,6 +212,10 @@ export class CierreGestionComponent implements OnInit {
   intervaloCincoMin: any = null;
   /** Momento de la última carga COMPLETA del mes (las demás actualizaciones traen solo hoy). */
   private ultimaCargaCompleta = 0;
+  /** Aviso visible cuando no se pudo traer la información (nunca mostrar ceros como si fueran reales). */
+  errorCarga = '';
+  /** true = el mes elegido no llegó a cargarse: se ocultan las tablas, que serían de otro mes. */
+  sinDatosMes = false;
   protected mesCargado = '';   // 'aaaa-m' del mes que está en memoria (para no re-bajarlo al cambiar de día)
   /** Momento de la última actualización (completa o de hoy). */
   protected ultimaActualizacion = 0;
@@ -410,34 +414,7 @@ export class CierreGestionComponent implements OnInit {
   }
 
   async ngOnInit() {
-    this.isLoading = this.cargaNueva = true;
-    try {
-      await this.tiendas.cargar();
-      const r = this.rangoMes();
-      const horariosPromise = this.cargarHorarios(r.desde);
-      const [dataCall, dataRealzza, dataKOMMO] = await Promise.all([
-        lastValueFrom(this.service.getSheetDataCallRango(r)),   // BD gestion_call (mes)
-        lastValueFrom(this.service.getSheetDataCampoRango(r)),  // BD gestion_realzza (mes)
-        // Postventa: ya no se usa — se deja comentada la carga.
-        // lastValueFrom(this.service.getSheetDataPostVenta()),
-        lastValueFrom(this.service.getSheetKOMMORango(r))       // BD gestion_kommo (mes)
-      ]);
-      await horariosPromise;
-
-      this.dataOriginal = dataCall;
-      this.dataRealzza = dataRealzza;
-      // this.dataPostVenta = dataPost;
-      this.dataKOMMO = dataKOMMO;
-
-      this.calcularIndicadoresCompletos();
-      this.mesCargado = this.claveMes();
-      this.ultimaCargaCompleta = this.ultimaActualizacion = Date.now();
-
-    } catch (error) {
-      console.error('Error al cargar datos iniciales:', error);
-    } finally {
-      this.isLoading = false;
-    }
+    await this.actualizar({ completo: true });
 
     this.limpiarTimers();
     this.programarActualizacionCadaCincoMinutos();
@@ -495,7 +472,8 @@ export class CierreGestionComponent implements OnInit {
     // bajar el mes entero (call + realzza + kommo). Mes actual → solo lo de hoy; mes pasado
     // → solo se recalcula. La carga completa horaria sigue recogiendo correcciones.
     if (!opciones.completo && this.mesCargado === this.claveMes() && Date.now() - this.ultimaCargaCompleta < 60 * 60 * 1000) {
-      this.cargaNueva = false;
+      this.cargaNueva = this.sinDatosMes = false;
+      this.errorCarga = '';
       this.isLoading = true;
       try {
         if (this.viendoMesActual()) await this.actualizarSoloHoy();
@@ -503,7 +481,8 @@ export class CierreGestionComponent implements OnInit {
       } finally { this.isLoading = false; }
       return;
     }
-    this.cargaNueva = this.mesCargado !== this.claveMes();
+    const clave = this.claveMes();   // el mes que se está pidiendo, aunque cambien la fecha mientras carga
+    this.cargaNueva = this.mesCargado !== clave;
     this.isLoading = true;
     try {
       await this.tiendas.cargar();
@@ -523,9 +502,13 @@ export class CierreGestionComponent implements OnInit {
       this.dataKOMMO = dataKOMMO;
       this.calcularIndicadoresCompletos();
       this.ultimaCargaCompleta = this.ultimaActualizacion = Date.now();
-      this.mesCargado = this.claveMes();
+      this.mesCargado = clave;
+      this.errorCarga = ''; this.sinDatosMes = false;
     } catch (error) {
       console.error('Error al actualizar datos:', error);
+      this.sinDatosMes = this.mesCargado !== clave;
+      this.errorCarga = this.sinDatosMes
+        ? 'No se pudo cargar la gestión de este mes. Revisa tu conexión y vuelve a intentar.' : this.textoDesactualizado();
     } finally {
       this.isLoading = false;
     }
@@ -548,9 +531,17 @@ export class CierreGestionComponent implements OnInit {
       this.dataKOMMO = [...(kommoHoy || []), ...sinHoy(this.dataKOMMO)];
       this.calcularIndicadoresCompletos();
       this.ultimaActualizacion = Date.now();
+      this.errorCarga = '';
     } catch (error) {
       console.error('Error al actualizar las gestiones de hoy:', error);
+      this.calcularIndicadoresCompletos();   // por si cambió el día elegido
+      this.errorCarga = this.textoDesactualizado();
     }
+  }
+
+  private textoDesactualizado(): string {
+    const h = new Date(this.ultimaActualizacion).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+    return `No se pudo actualizar. Estás viendo los datos de las ${h}.`;
   }
 
   /** ¿La fecha seleccionada cae en el mes actual? (si no, los datos ya no cambian). */
@@ -565,8 +556,10 @@ export class CierreGestionComponent implements OnInit {
   private async actualizacionAutomatica(): Promise<void> {
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
     if (!this.viendoMesActual()) return;
+    // Eligieron otro mes y aún no pulsan "Actualizar": no se mezcla lo de hoy con el mes en memoria.
+    if (this.mesCargado && this.mesCargado !== this.claveMes() && !this.sinDatosMes) return;
     const unaHora = 60 * 60 * 1000;
-    if (Date.now() - this.ultimaCargaCompleta >= unaHora) await this.actualizar({ completo: true });
+    if (this.sinDatosMes || Date.now() - this.ultimaCargaCompleta >= unaHora) await this.actualizar({ completo: true });
     else await this.actualizar({ soloHoy: true });
   }
 
@@ -674,9 +667,15 @@ export class CierreGestionComponent implements OnInit {
 
   reporteVista: 'objetivos' | 'agenda' = 'objetivos';
 
-  abrirReporte(): void {
+  async abrirReporte(): Promise<void> {
+    // Cambiaron la fecha a otro mes sin pulsar "Actualizar": primero se trae ese mes (antes salía todo en 0).
+    if (this.mesCargado !== this.claveMes()) {
+      await this.actualizar({ completo: true });
+      if (this.mesCargado !== this.claveMes()) return;   // falló: queda el aviso en pantalla
+    }
     this.reporteVisible = true;
     this.ventasAgenda = null;   // vuelve a traer las ventas al abrir
+    this.atencionExtra = null;  // y las gestiones del mes siguiente
     this.generarReporte();
     if (this.reporteVista === 'agenda') this.generarAtencion();
   }
@@ -716,6 +715,8 @@ export class CierreGestionComponent implements OnInit {
   atencion: AgendaTienda[] = [];
   atencionDetalle: AgendaDetalle[] = [];
   atencionFiltro: { asesor?: string; estado?: string } = {};
+  /** No llegaron las gestiones del mes siguiente: sin ellas saldrían falsos "No atendido". */
+  atencionError = false;
   private atencionExtra: { clave: string; realzza: any[]; kommo: any[] } | null = null;
 
   // Lista FIJA para la grilla del popup de detalle (un getter devolvía un arreglo nuevo en
@@ -760,6 +761,7 @@ export class CierreGestionComponent implements OnInit {
   private async calcularAtencion(turno: number): Promise<void> {
     const f: Date = this.formCierreGestion?.value?.fechaGestion;
     if (!f) { this.atencion = []; this.atencionDetalle = []; return; }
+    this.atencionError = false;
     const anio = f.getFullYear(), mes = f.getMonth() + 1, diaSel = f.getDate();
     const hoy = new Date();
     const hoy0 = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
@@ -770,15 +772,19 @@ export class CierreGestionComponent implements OnInit {
     if (!esMesActual) {
       const clave = `${anio}-${mes}`;
       if (this.atencionExtra?.clave !== clave) {
-        {
-          const desde = new Date(anio, mes, 1);
-          const finExtra = new Date(anio, mes, 31);
-          const hasta = finExtra > hoy ? hoy : finExtra;
+        const desde = new Date(anio, mes, 1);
+        const finExtra = new Date(anio, mes, 31);
+        const hasta = finExtra > hoy ? hoy : finExtra;
+        try {
           const [r, k] = desde <= hasta ? await Promise.all([
-            lastValueFrom(this.service.getSheetDataCampoRango({ desde, hasta })).catch(() => [] as any[]),
-            lastValueFrom(this.service.getSheetKOMMORango({ desde, hasta })).catch(() => [] as any[]),
+            lastValueFrom(this.service.getSheetDataCampoRango({ desde, hasta })),
+            lastValueFrom(this.service.getSheetKOMMORango({ desde, hasta })),
           ]) : [[] as any[], [] as any[]];
           this.atencionExtra = { clave, realzza: r || [], kommo: k || [] };
+        } catch (e) {
+          console.error(e);
+          if (turno === this.atencionTurno) { this.atencionError = true; this.atencion = []; this.atencionDetalle = []; }
+          return;
         }
       }
       realzza = [...realzza, ...this.atencionExtra!.realzza];

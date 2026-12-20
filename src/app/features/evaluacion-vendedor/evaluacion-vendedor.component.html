@@ -48,6 +48,11 @@
   </div>
 
   <!-- KPIs (clic = filtrar) -->
+  <div class="ev-msg error" *ngIf="notasError && !cargando" role="alert">
+    <mat-icon>cloud_off</mat-icon> No se pudieron cargar las notas semanales: las semanas aparecen sin nota aunque ya estén evaluadas.
+    <button mat-stroked-button type="button" (click)="cargar()">Reintentar</button>
+  </div>
+
   <app-carga [visible]="cargando" [clave]="[anio, mes]" forma="kpis:6 tabla:9:9" mensaje="Cargando evaluación…"></app-carga>
   <app-cumplimiento-supervisores *ngIf="vista === 'supervisores'" [data]="cumplimiento" [tienda]="tiendaSel" [etiquetaMes]="etiquetaMes"
     (cambio)="cargarCumplimiento()" (evaluar)="evaluarAsesor($event.vendedor, $event.semana)"></app-cumplimiento-supervisores>
@@ -166,7 +171,7 @@
       </div>
 
       <!-- Ruge Realzza: nota semanal -->
-      <div class="f-sec ruge-sec no-print" *ngIf="semanasFicha.length">
+      <div class="f-sec ruge-sec no-print" *ngIf="semanasFicha.length && !notasError">
         <div class="f-sec-tit"><mat-icon>emoji_events</mat-icon> Nota semanal · Ruge Realzza
           <span class="sp"></span><span class="prom-form" *ngIf="sel.notaSem !== null">Nota del mes <b>{{ sel.notaSem }}</b> / 5</span></div>
         <p class="ruge-ayuda">Evalúa a cada asesor en la misma semana, de lunes a sábado. La nota del mes es el promedio de las semanas y define la categoría

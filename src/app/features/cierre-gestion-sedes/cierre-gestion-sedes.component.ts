@@ -46,6 +46,10 @@ export class CierreGestionSedesComponent implements OnInit {
   private rawGestion:  any[] = [];
   private rawMarket:   any[] = [];
   private rawDeriv:    any[] = [];
+  /** Registros Política FEM de TODAS las sedes del rango (el gráfico siempre las compara). */
+  private rawFem:      any[] = [];
+  error = '';
+  private turno = 0;   // si cambian de sede mientras carga, gana la última petición
   llamadasCartas: any[] = [];
   market:         any[] = [];
   derivaciones:   any[] = [];
@@ -132,25 +136,33 @@ export class CierreGestionSedesComponent implements OnInit {
   }
 
   async cargar(): Promise<void> {
+    const turno = ++this.turno;
     this.isLoading = true;
+    this.error = '';
     try {
       const r = this.rango();
-      const [g, m, d] = await Promise.all([
+      const unaSede = this.esVistaSede;
+      const [g, m, d, fem] = await Promise.all([
         // Con una sede elegida, el servidor manda solo esa sede (antes, todas).
         lastValueFrom(this.service.getGestionSedesDB({ ...r, sedekeys: this.esVistaSede ? [this.sedeConfig.normalizar(this.form.value.sede)] : [] })),
         lastValueFrom(this.service.getCallSedesDB(r)),
         lastValueFrom(this.service.getDerivacionesDB(r)),
+        unaSede && !this.bloquearSede ? lastValueFrom(this.service.getGestionSedesDB({ ...r, soloFem: true })) : null,
       ]);
+      if (turno !== this.turno) return;
       this.rawGestion = g || [];
       this.rawMarket  = m || [];
       this.rawDeriv   = d || [];
+      this.rawFem     = fem || this.rawGestion;
       this.aplicar();
     } catch (e) {
       console.error('Error al cargar Cierre Gestión Sedes:', e);
-      this.rawGestion = this.rawMarket = this.rawDeriv = [];
+      if (turno !== this.turno) return;
+      this.error = 'No se pudo cargar la gestión de sedes. Revisa tu conexión y vuelve a intentar.';
+      this.rawGestion = this.rawMarket = this.rawDeriv = this.rawFem = [];
       this.aplicar();
     } finally {
-      this.isLoading = false;
+      if (turno === this.turno) this.isLoading = false;
       // El DOM recién se arma/reordena con la data nueva (secciones que aparecen o
       // desaparecen arriba): el navegador a veces "ancla" el scroll a algo que ya no
       // está en su lugar y deja el contenedor desplazado — se ve como si el título y
@@ -308,12 +320,12 @@ export class CierreGestionSedesComponent implements OnInit {
   }
 
   /** Conteo de registros con motivo "Política FEM" por sede, SIEMPRE sobre el rango
-   *  completo (this.rawGestion, sin filtrar por la sede elegida en el combo) — para
+   *  completo (this.rawFem, sin filtrar por la sede elegida en el combo) — para
    *  que el gráfico comparativo esté visible sin tener que entrar a cada sede. */
   private construirResumenFEM(): ResumenFEM[] {
     const norm = (s: any) => this.sedeConfig.normalizar(s);
     const map = new Map<string, ResumenFEM>();
-    for (const r of this.rawGestion) {
+    for (const r of this.rawFem) {
       if (!this.motivoPoliticaFEM(r)) continue;
       const key = norm(r['TIENDA SEDE']);
       if (!key) continue;

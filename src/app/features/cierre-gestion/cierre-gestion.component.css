@@ -547,3 +547,8 @@
 
 /* Skeleton de las 3 tablas por tienda */
 .cg-sk { flex: 1; }
+
+/* Aviso cuando no se pudo traer la información */
+.cg-error { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: #fdecec; color: #b71c1c; font-weight: 600; font-size: 13.5px; }
+.cg-error mat-icon { flex: 0 0 auto; }
+.cg-error span { flex: 1 1 200px; }

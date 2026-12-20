@@ -517,3 +517,23 @@
 .cs-rep-badge { font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
 .cs-rep-badge.bad { background: #fdecec; color: #c62828; }
 .cs-rep-badge.none { background: #eef2f6; color: #607d8b; }
+/* ── Día del mes: etiqueta gris con el total + contadores por color ── */
+.cs-celda { position: relative; min-height: 60px; margin: 0 4px; text-align: right; }
+.cs-celda-total {
+  position: absolute; top: 0; left: 0; right: 32px; height: 20px; line-height: 20px;
+  background: #5b6b86; color: #fff; border-radius: 6px; font-size: 12px; font-weight: 600; text-align: center;
+  cursor: pointer; white-space: nowrap; overflow: hidden;
+}
+.cs-celda-total em { font-style: normal; }
+.cs-celda-colores { position: absolute; top: 28px; left: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.cs-celda-colores i {
+  min-width: 22px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; box-sizing: border-box;
+  color: #fff; font-style: normal; font-size: 11px; font-weight: 700; text-align: center;
+}
+@media (max-width: 768px) {
+  .cs-celda { margin: 0 1px; }
+  .cs-celda-total { right: 22px; font-size: 11px; }
+  .cs-celda-total em { display: none; }
+  .cs-celda-colores { gap: 2px; }
+  .cs-celda-colores i { min-width: 18px; height: 16px; line-height: 16px; padding: 0 3px; font-size: 10px; }
+}

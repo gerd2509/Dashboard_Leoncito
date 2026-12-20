@@ -449,3 +449,8 @@
 .cap-critico, .cap-error { background: #FDECEA; border-color: #EF9A9A; color: #8E1C1C; }
 .cap-barra { margin-top: 6px; height: 6px; border-radius: 3px; background: rgba(0,0,0,.1); overflow: hidden; }
 .cap-barra > div { height: 100%; background: currentColor; }
+
+/* Aviso cuando no se pudo traer la información */
+.cgs-error { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: #fdecec; color: #b71c1c; font-weight: 600; font-size: 13.5px; }
+.cgs-error mat-icon { flex: 0 0 auto; }
+.cgs-error span { flex: 1 1 200px; }

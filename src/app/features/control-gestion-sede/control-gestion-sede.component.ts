@@ -232,6 +232,13 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
     return !cierre || fecha < cierre;
   }
 
+  /** Aviso visible si falla la carga; `sinDatos` = además no hay nada que mostrar de esa fecha. */
+  errorCarga = '';
+  sinDatos = false;
+  private fechaCargada = '';   // día de `listData`
+  private horaCargada = '';
+  private rosterListo = false;
+
   private listData: any[] = [];
   private sedesObjetivo: { key: string; nombre: string }[] = [];
   // Roster de vendedores ACTIVOS por sede, tomado del CAP (nombres correctos).
@@ -328,7 +335,10 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
   // Roster de vendedores ACTIVOS por sede desde el CAP (no bloquea el render).
   private async cargarRosterCap(): Promise<void> {
     await this.cap.cargar();
+    this.rosterListo = true;
+    if (this.cap.error) { if (this.fechaCargada) this.calcular(); return; }   // se reintenta en la próxima carga
     for (const s of this.sedesObjetivo) {
+      if (this.supPorSede.has(s.key)) continue;   // ya se tiene
       this.capPorSede.set(s.key, await this.cap.vendedoresActivos(s.key));
       const sup = await this.cap.supervisoresPorVendedor(s.key);
       // Quien ya no figura ACTIVO conserva el supervisor de su última fila CAP (no "sin supervisor").
@@ -338,7 +348,7 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
       }
       this.supPorSede.set(s.key, sup);
     }
-    if (this.listData.length) this.calcular();
+    if (this.fechaCargada) this.calcular();
   }
 
   private inicializarBloquesSkeleton() {
@@ -385,6 +395,7 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
   async cargarDatos() {
     this.isLoading = true;
     this.ultimaCarga = Date.now();
+    const dia = this.claveFecha(this.formCtrl.value.fechaGestion as Date);
     try {
       // Recalcula sedesObjetivo primero: si el usuario cambió la fecha a un mes
       // donde una sede hoy cerrada seguía operando, debe reaparecer.
@@ -397,11 +408,19 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
       this.listData = await lastValueFrom(
         this.sheetsService.getGestionSedesDB({ desde: fecha, hasta: fecha })
       );
-      this.calcular();
+      this.fechaCargada = dia;
+      this.horaCargada = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+      this.errorCarga = ''; this.sinDatos = false;
+      // Al ver fechas anteriores reaparecen sedes ya cerradas: también necesitan su supervisor.
+      if (this.rosterListo && this.sedesObjetivo.some(s => !this.supPorSede.has(s.key))) await this.cargarRosterCap();
+      else this.calcular();
     } catch (e) {
       console.error('Error al cargar datos de sedes:', e);
-      this.listData = [];
-      this.sedesBloques = [];
+      // Falló el refresco del mismo día: se conserva lo que ya se veía, avisando de qué hora es.
+      this.sinDatos = this.fechaCargada !== dia;
+      this.errorCarga = this.sinDatos ? 'No se pudo cargar la gestión de esta fecha. Revisa tu conexión y vuelve a intentar.'
+        : `No se pudo actualizar. Estás viendo los datos de las ${this.horaCargada}.`;
+      if (this.sinDatos) { this.listData = []; this.sedesBloques = []; this.fechaCargada = ''; }
     } finally {
       this.isLoading = false;
     }

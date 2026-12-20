@@ -266,10 +266,15 @@
   </div>
 </dx-popup>
 
+<div class="cgs-error" *ngIf="errorCarga && !isLoading" role="alert">
+    <mat-icon>cloud_off</mat-icon><span>{{ errorCarga }}</span>
+    <button mat-stroked-button type="button" (click)="actualizar()">Reintentar</button>
+</div>
+
 <div class="grid-container">
 
     <!-- ── TABLA RESUMEN POR SEDE ── -->
-    <div class="resumen-bloque">
+    <div class="resumen-bloque" *ngIf="isLoading || !sinDatos">
         <div class="resumen-header" (click)="toggleResumen()">
             <div class="sede-header-left">
                 <mat-icon class="chevron" [class.open]="resumenVisible">expand_more</mat-icon>
@@ -557,7 +562,7 @@
             </div>
         </div>
 
-        <div class="sin-sedes" *ngIf="!isLoading && sedesBloques.length === 0">
+        <div class="sin-sedes" *ngIf="!isLoading && !sinDatos && sedesBloques.length === 0">
             <mat-icon>info_outline</mat-icon>
             No hay sedes disponibles para tu usuario.
         </div>

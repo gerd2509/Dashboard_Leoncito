@@ -103,6 +103,7 @@ export class ActividadRealzzaComponent implements OnInit {
   form!: UntypedFormGroup;
   cargando = false;
   yaCargo = false;
+  errorCarga = false;   // falló la consulta: no se muestran datos de otro rango
 
   vista: 'mapa' | 'cumplimiento' = 'mapa';
   setVista(v: 'mapa' | 'cumplimiento'): void { this.vista = v; }
@@ -147,6 +148,7 @@ export class ActividadRealzzaComponent implements OnInit {
     const hasta = this.form.value.hasta as Date;
     if (!desde || !hasta) return;
     this.cargando = true;
+    this.errorCarga = false;
     this.rangoDesde = desde; this.rangoHasta = hasta;
     const rango = { desde, hasta };
     this.tiendas.cargar().then(() => forkJoin({
@@ -158,8 +160,14 @@ export class ActividadRealzzaComponent implements OnInit {
         this.aplicarVista();
         this.cargando = false; this.yaCargo = true;
       },
-      error: () => { this.cargando = false; this.yaCargo = true; },
-    }));
+      error: (e) => this.alFallar(e),
+    })).catch(e => this.alFallar(e));
+  }
+
+  private alFallar(e: unknown): void {
+    console.error(e);
+    this.cargando = this.yaCargo = false;
+    this.errorCarga = true;
   }
 
   setTienda(t: string): void {

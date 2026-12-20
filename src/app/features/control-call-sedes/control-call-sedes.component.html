@@ -32,7 +32,13 @@
     <button mat-flat-button color="primary" (click)="reintentarCap()" [disabled]="isLoading">Reintentar</button>
 </div>
 
-<div class="grid-container">
+<div class="cap-error" *ngIf="errorCarga && !isLoading" role="alert">
+    <mat-icon>cloud_off</mat-icon>
+    <span>{{ errorCarga }}</span>
+    <button mat-flat-button color="primary" (click)="actualizar()">Reintentar</button>
+</div>
+
+<div class="grid-container" *ngIf="isLoading || !sinDatos">
     <app-carga [visible]="isLoading" [clave]="[formCtrl.value.fechaGestion, formCtrl.value.sede]" forma="kpis:4 tabla:8:8" mensaje="Cargando control…"></app-carga>
 
     <div class="contenedorPrincipal mt-3">
