@@ -270,16 +270,26 @@ export class SheetsService {
 
   // 📞 CALL SEDES / MARKET PLACE (tabla gestion_call_sedes). Mapea a la forma del sheet
   // "ferre" (incluida la columna dinámica ASESOR {SEDE} que usa control-call-sedes).
+  // Columna de la BD → nombre de la hoja (el mismo CCS_MAP del backend).
+  private static readonly CCS_COLUMNAS: [string, string][] = [
+    ['sede', 'SEDE'], ['market_place', 'MARKET PLACE'], ['dni_cliente', 'DNI CLIENTE'],
+    ['celular_gestionado', 'CELULAR GESTIONADO'], ['tipo_cliente', 'TIPO DE CLIENTE'],
+    ['estado_gestion', 'ESTADO DE GESTIÓN'], ['medio_primer_contacto', 'MEDIO DE PRIMER CONTACTO'],
+    ['resultado_gestion', 'RESULTADO DE GESTIÓN'], ['producto_interes', 'PRODUCTO INTERÉS'],
+    ['motivo_interes', 'MOTIVO INTERÉS'], ['motivo_agendamiento', 'MOTIVO AGENDAMIENTO'],
+    ['fecha_agendamiento', 'FECHA DE INTERÉS AGENDAMIENTO'], ['hora_agendamiento', 'HORA APROXIMADA INTERÉS AGENDAMIENTO'],
+    ['comentario_agendamiento', 'COMENTARIO ADICIONAL AGENDAMIENTO'], ['fecha_derivacion', 'FECHA DE INTERÉS DERIVACIÓN'],
+    ['hora_derivacion', 'HORA APROXIMADA INTERÉS DERIVACIÓN'], ['comentario_derivacion', 'COMENTARIO ADICIONAL DERIVACIÓN'],
+    ['motivo_no_interes', 'MOTIVO NO INTERÉS'], ['comentario_no_interes', 'COMENTARIO ADICIONAL NO INTERES'],
+    ['motivo_no_atendible', 'MOTIVO NO ATENDIBLE'], ['comentario_no_atendible', 'COMENTARIO ADICIONAL NO ATENDIBLE'],
+    ['motivos_tercero', 'MOTIVOS TERCERO RELACIONADO'], ['fecha_rellamada', 'FECHA DE RE-LLAMADA'],
+    ['hora_rellamada', 'HORA DE RELLAMADA'], ['numero_titular', 'NÚMERO TITULAR ACTUAL'],
+    ['motivo_no_contacto', 'MOTIVO NO CONTACTO'], ['motivo_no_cierre', 'MOTIVO DE NO CIERRE'],
+    ['comentario_venta_no_concretada', 'COMENTARIO VENTA NO CONCRETADA'], ['fecha_primer_contacto', 'FECHA PRIMER CONTACTO'],
+  ];
   private mapCallSedeDbToSheet = (r: any) => {
-    const o: any = {
-      id: r.id, 'Marca temporal': r.marca, 'SEDE': r.sede, 'MARKET PLACE': r.market_place,
-      'DNI CLIENTE': r.dni_cliente, 'CELULAR GESTIONADO': r.celular_gestionado, 'TIPO DE CLIENTE': r.tipo_cliente,
-      'ESTADO DE GESTIÓN': r.estado_gestion, 'MEDIO DE PRIMER CONTACTO': r.medio_primer_contacto,
-      'RESULTADO DE GESTIÓN': r.resultado_gestion, 'PRODUCTO INTERÉS': r.producto_interes,
-      'MOTIVO INTERÉS': r.motivo_interes, 'MOTIVO DE NO CIERRE': r.motivo_no_cierre,
-      'COMENTARIO VENTA NO CONCRETADA': r.comentario_venta_no_concretada, 'ASESOR': r.asesor,
-      _origen: r.origen,
-    };
+    const o: any = { id: r.id, 'Marca temporal': r.marca, 'ASESOR': r.asesor, _origen: r.origen };
+    for (const [c, h] of SheetsService.CCS_COLUMNAS) o[h] = r[c] ?? '';
     if (r.sede) o['ASESOR ' + r.sede.toString().toUpperCase()] = r.asesor;
     return o;
   };
@@ -319,6 +329,16 @@ export class SheetsService {
     if (rango?.desde) params = params.set('desde', this.fechaISO(rango.desde));
     if (rango?.hasta) params = params.set('hasta', this.fechaISO(rango.hasta));
     return this.http.post<any>(`${base}/call-sedes/sync`, {}, { params });
+  }
+
+  // 📋 Pizarra de Metas (tabla pizarra_metas): un tablero por sede + día.
+  obtenerPizarra(sede: string, fecha: string): Observable<{ data: any | null; actualizado_en: string | null }> {
+    const base = environment.gestionBase || environment.apiBase;
+    return this.http.get<any>(`${base}/pizarra`, { params: new HttpParams().set('sede', sede).set('fecha', fecha) });
+  }
+  guardarPizarra(sede: string, fecha: string, data: any): Observable<any> {
+    const base = environment.gestionBase || environment.apiBase;
+    return this.http.put(`${base}/pizarra`, { sede, fecha, data });
   }
 
   // 📞 Formulario de gestión de Ferreñafe (contacto / no contacto)

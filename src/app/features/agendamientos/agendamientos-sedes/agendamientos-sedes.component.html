@@ -24,6 +24,8 @@
     <span class="sede-chip" *ngIf="esAdmin">🛡️ Admin · {{ sedeNombre }}</span>
 </form>
 
+<app-aviso-error [mensaje]="errorCarga" (reintentar)="actualizar()"></app-aviso-error>
+
 <div class="grid-container">
     <!-- Spinner superpuesto -->
     <app-carga [visible]="isLoading" [clave]="[formAgendamientos.value.fechaGestion, formAgendamientos.value.sede]" forma="tabla:10:7" mensaje="Cargando agendamientos…"></app-carga>

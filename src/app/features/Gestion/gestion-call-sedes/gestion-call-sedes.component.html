@@ -1,11 +1,11 @@
 
 <div class="gk-head">
   <span class="gk-title"><span class="gk-chip"><mat-icon>call</mat-icon></span>
-    <div><b>Gestión Call Sedes</b><small>Call por sede{{ !esAdmin ? ' · 📍 ' + sedeNombre : '' }}</small></div>
+    <div><b>Gestión Call Sedes</b><small>Call por sede{{ !eligeSede ? ' · 📍 ' + sedeNombre : '' }}</small></div>
   </span>
   <div class="gk-actions">
     <form class="gk-filtros" [formGroup]="formGestion">
-      <dx-select-box *ngIf="esAdmin" width="170" formControlName="sede" [items]="sedesDisponibles"
+      <dx-select-box *ngIf="eligeSede" width="170" formControlName="sede" [items]="sedesDisponibles"
           displayExpr="nombre" valueExpr="key" label="Sede" labelMode="floating"
           stylingMode="outlined" (onValueChanged)="onSedeChange($event)" />
       <dx-select-box width="220" formControlName="asesor" [dataSource]="asesores"
@@ -20,6 +20,8 @@
     <button class="gk-btn excel" (click)="exportar()"><mat-icon>table_view</mat-icon> Excel</button>
   </div>
 </div>
+
+<app-aviso-error [mensaje]="errorCarga" (reintentar)="cargarData()"></app-aviso-error>
 
 <div class="grid-container">
     <app-carga [visible]="isLoading" [clave]="[formGestion.value.fechaInicio, formGestion.value.fechaFin, formGestion.value.sede]" forma="tabla:10:8" mensaje="Cargando gestión…"></app-carga>

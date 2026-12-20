@@ -7,6 +7,7 @@ import { GestionKommoService, GestionKommo } from '../../services/gestion-kommo.
 import { ASESORES_CALL } from '../../shared/asesores';
 import { canalDeUsuario, asesorGestion, esGestorTiendaRealzza, sedeRealzzaDeUsuario, Canal } from '../../shared/canal-usuario';
 import { CapSedesService } from '../../services/cap-sedes.service';
+import { sedeAbierta } from '../../services/sede-config.service';
 import type { AgendaPendiente } from '../mi-panel/mis-agendamientos/mis-agendamientos.component';
 
 // Modelo del formulario (todos string para el binding de DevExtreme).
@@ -75,8 +76,9 @@ export class RegistroKommoComponent implements OnInit {
   readonly motivosNoCierre = ['MUY CARO', 'FALTA DE STOCK O DISPONIBILIDAD DE PRODUCTO',
     'DESISTIO DE LA COMPRA (CAMBIO DE OPINION EL TITULAR)', 'NO CALIFICA (PROBLEMAS CREDITICIOS O REQUISITOS)',
     'INCONTACTABLE POSTERIOR AL INTERES (DEJO DE CONTESTAR)', 'FALTA DE INICIAL'];
+  // Las sedes cerradas (Chongoyape, Jayanca, Cayaltí, Oyotún) ya no se ofrecen para registrar.
   readonly sedes = ['Lambayeque', 'Realzza', 'Realzza Piura', 'Realzza Lima', 'Fuera de Zona', 'Ferreñafe', 'Chongoyape', 'La Victoria',
-    'Olmos', 'Jayanca', 'Cayalti', 'Motupe', 'Mochumi', 'Morrope', 'Oyotun'];
+    'Olmos', 'Jayanca', 'Cayalti', 'Motupe', 'Mochumi', 'Morrope', 'Oyotun'].filter(s => sedeAbierta(s));
 
   private readonly asesoresCall = ASESORES_CALL.map(a => a.nombre).sort();
   // Chiclayo/Piura/Lima: ambos salen del Maestro CAP (ya no hay lista hardcodeada).

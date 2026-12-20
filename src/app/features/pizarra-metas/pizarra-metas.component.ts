@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { MatIconModule } from '@angular/material/icon';
@@ -6,6 +6,7 @@ import { AuthService } from '../../services/auth.service';
 import { SedeConfigService } from '../../services/sede-config.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { CargaVentasService } from '../../services/carga-ventas.service';
+import { SheetsService } from '../../services/service-google.service';
 import { lastValueFrom } from 'rxjs';
 import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
@@ -30,24 +31,42 @@ interface Cabecera {
 
 // Lo que se guarda por sede + fecha (valores por asesor + cabecera).
 interface Board { cabecera: Cabecera; vals: Record<string, Record<string, number | string>>; }
+// Copia de respaldo en este equipo: `t` = cuándo se escribió (para comparar con la base).
+interface BoardLocal extends Board { t?: number; }
 
+// La pizarra se guarda en la BASE (GET/PUT /pizarra); localStorage queda solo como
+// respaldo y para subir lo que se había escrito antes de este cambio.
 const STORAGE_KEY = 'gd_pizarra_v2';
+const ESPERA_GUARDADO_MS = 1200;
 
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { cuentaOperacion, esReductora } from '../../shared/cierre-mes';
+import { AvisoErrorComponent } from '../../shared/aviso-error/aviso-error.component';
 
 @Component({
   selector: 'app-pizarra-metas',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, MatIconModule, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, MatIconModule, CargaComponent, AvisoErrorComponent],
   templateUrl: './pizarra-metas.component.html',
   styleUrls: ['./pizarra-metas.component.css'],
 })
-export class PizarraMetasComponent implements OnInit {
+export class PizarraMetasComponent implements OnInit, OnDestroy {
   private auth = inject(AuthService);
   private sedeConfig = inject(SedeConfigService);
   private cap = inject(CapSedesService);
   private ventasSvc = inject(CargaVentasService);
+  private sheets = inject(SheetsService);
+
+  // ── Guardado en la base ──
+  /** No se pudo leer la pizarra de la base: se muestra el aviso y NO se guarda (se pisaría). */
+  errorServidor = '';
+  /** Las ventas (KPIs de tienda) no se pudieron traer. */
+  errorVentas = '';
+  guardadoError = false;
+  private bloqueado = false;
+  private pendiente: { sede: string; fecha: string; data: Board } | null = null;
+  private timerGuardado: any = null;
+  private cargaSeq = 0;
 
   // KPIs (Avance/Operaciones/Ticket) calculados desde PostgreSQL.
   cargandoVentas = false;
@@ -104,13 +123,14 @@ export class PizarraMetasComponent implements OnInit {
 
     if (this.esGlobal) {
       this.sedesDisponibles = this.sedeConfig.getSedesConGestionCall()
+        .filter(s => this.sedeConfig.sedeAbierta(s.key))
         .sort((a, b) => a.nombre.localeCompare(b.nombre));
       this.sedeSeleccionada = this.sedesDisponibles[0]?.key ?? '';
     } else if (u) {
       // Una o varias sedes/zonas asignadas (las zonas se expanden a sus sedes).
       const sedesFisicas = this.sedeConfig.expandirSedes(sedesU);
       this.sedesDisponibles = this.sedeConfig.getSedesConGestionCall()
-        .filter(s => sedesFisicas.includes(s.key)).sort((a, b) => a.nombre.localeCompare(b.nombre));
+        .filter(s => sedesFisicas.includes(s.key) && this.sedeConfig.sedeAbierta(s.key)).sort((a, b) => a.nombre.localeCompare(b.nombre));
       if (!this.sedesDisponibles.length) {
         const key = this.sedeConfig.normalizar(u.sede);
         this.sedesDisponibles = [{ key, nombre: this.sedeConfig.getConfig(key)?.nombre ?? u.sede }];
@@ -127,8 +147,11 @@ export class PizarraMetasComponent implements OnInit {
     return this.sedeConfig.getConfig(this.sedeSeleccionada)?.nombre ?? this.sedeSeleccionada;
   }
 
-  onSedeChanged(): void { this.cargar(); }
-  onFechaChanged(): void { this.cargar(); }
+  // Antes de cambiar de tablero se envía lo pendiente (ya lleva su sede y fecha).
+  onSedeChanged(): void { this.enviarPendiente(); this.cargar(); }
+  onFechaChanged(): void { this.enviarPendiente(); this.cargar(); }
+
+  ngOnDestroy(): void { this.enviarPendiente(); }
 
   get capError(): boolean { return this.cap.error; }
   async reintentar(): Promise<void> {
@@ -145,7 +168,7 @@ export class PizarraMetasComponent implements OnInit {
     const f = this.fecha;
     return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
   }
-  private leerStore(): Record<string, Board> {
+  private leerStore(): Record<string, BoardLocal> {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return JSON.parse(raw);
@@ -157,14 +180,39 @@ export class PizarraMetasComponent implements OnInit {
    *  con los valores guardados de esta sede+fecha. */
   async cargar(): Promise<void> {
     if (!this.sedeSeleccionada) return;
+    const seq = ++this.cargaSeq;
     this.cargando = true;
+    this.guardadoError = false;
     try {
-      const board = this.leerStore()[this.claveActual()];
+      const sede = this.sedeSeleccionada, fecha = this.fechaISO();
+      const local = this.leerStore()[this.claveActual()];
+      let board: Board | undefined;
+      let subirLocal = false;
+      try {
+        const srv = await lastValueFrom(this.sheets.obtenerPizarra(sede, fecha));
+        if (seq !== this.cargaSeq) return;   // el usuario ya cambió de sede o fecha
+        const tSrv = srv?.actualizado_en ? Date.parse(srv.actualizado_en) : 0;
+        if (srv?.data && !(local?.t && local.t > tSrv)) {
+          board = srv.data;
+        } else if (local) {
+          // Lo de este equipo es más nuevo (o la base aún no tiene ese día): se usa y se sube.
+          board = local; subirLocal = true;
+        }
+        this.bloqueado = false;
+        this.errorServidor = '';
+      } catch (e) {
+        if (seq !== this.cargaSeq) return;
+        console.error('❌ Pizarra: no se pudo leer de la base:', e);
+        board = local;
+        this.bloqueado = true;
+        this.errorServidor = 'No se pudo leer la pizarra guardada. Lo que escribas ahora no se guardará hasta que vuelva la conexión.';
+      }
       // Si ya hay datos guardados se usan; si no, se aplican las metas fijas por sede.
       this.cabecera = board?.cabecera ? { ...this.cabeceraVacia(), ...board.cabecera } : this.cabeceraDefault(this.sedeSeleccionada);
       const guardado = board?.vals ?? {};
 
-      const grupos = await this.cap.vendedoresPorCanal(this.sedeSeleccionada);
+      const grupos = await this.cap.vendedoresPorCanal(sede);
+      if (seq !== this.cargaSeq) return;
       this.canales = grupos.map(g => g.canal);
 
       const filas: Fila[] = [];
@@ -175,12 +223,14 @@ export class PizarraMetasComponent implements OnInit {
         }
       }
       this.filas = filas;
-      this.guardadoEn = board ? 'Cargado' : '';
+      this.guardadoEn = this.bloqueado ? '' : board ? 'Cargado' : '';
 
       // KPIs de tienda (Avance/Operaciones/Ticket) desde las ventas en PostgreSQL.
       await this.aplicarKpisVentas();
+      if (seq !== this.cargaSeq) return;
+      if (subirLocal) this.persistir();   // migra lo escrito antes en este equipo
     } finally {
-      this.cargando = false;
+      if (seq === this.cargaSeq) this.cargando = false;
     }
   }
 
@@ -202,6 +252,7 @@ export class PizarraMetasComponent implements OnInit {
     const diaTope = this.fecha.getDate();
     const key = `${anio}-${mes}`;
     this.cargandoVentas = true;
+    this.errorVentas = '';
     try {
       // El endpoint (con mes) trae ventas del mes por CV + afectaciones (NC/INC)
       // por AF de ese mes. Cacheamos por año-mes para no re-descargar al cambiar
@@ -261,9 +312,16 @@ export class PizarraMetasComponent implements OnInit {
       this.cabecera.margen = sumValor > 0 ? Math.round((sumMargen / sumValor) * 1000) / 10 : 0;
     } catch (e) {
       console.error('❌ Pizarra: no se pudieron traer las ventas:', e);
+      this.mesCacheKey = ''; this.margenCacheKey = '';   // que el reintento vuelva a pedirlas
+      this.errorVentas = 'No se pudieron traer las ventas: Avance, Operaciones, Ticket y Margen pueden no estar al día.';
     } finally {
       this.cargandoVentas = false;
     }
+  }
+
+  async reintentarVentas(): Promise<void> {
+    this.mesCacheKey = ''; this.margenCacheKey = '';
+    await this.aplicarKpisVentas();
   }
 
   /** "SEDE RELENOR CAYALTI" → clave normalizada ("cayalti") para cruzar con la sede seleccionada. */
@@ -272,14 +330,39 @@ export class PizarraMetasComponent implements OnInit {
     return this.sedeConfig.normalizar(limpio);
   }
 
+  /** Cada cambio: respaldo inmediato en este equipo y envío a la base un momento después
+   *  (se agrupan los cambios seguidos). El envío lleva la sede y fecha del momento. */
   persistir(): void {
-    if (!this.sedeSeleccionada) return;
+    if (!this.sedeSeleccionada || this.bloqueado) return;
     const vals: Record<string, Record<string, number | string>> = {};
     this.filas.forEach(f => { vals[f.asesor] = f.vals; });
-    const store = this.leerStore();
-    store[this.claveActual()] = { cabecera: this.cabecera, vals };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-    this.guardadoEn = 'Guardado ' + new Date().toLocaleTimeString('es-PE');
+    const data: Board = JSON.parse(JSON.stringify({ cabecera: this.cabecera, vals }));
+    try {
+      const store = this.leerStore();
+      store[this.claveActual()] = { ...data, t: Date.now() };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    } catch { /* sin espacio local: la base sigue siendo la que manda */ }
+    this.pendiente = { sede: this.sedeSeleccionada, fecha: this.fechaISO(), data };
+    this.guardadoError = false;
+    this.guardadoEn = 'Guardando…';
+    clearTimeout(this.timerGuardado);
+    this.timerGuardado = setTimeout(() => this.enviarPendiente(), ESPERA_GUARDADO_MS);
+  }
+
+  private async enviarPendiente(): Promise<void> {
+    clearTimeout(this.timerGuardado);
+    this.timerGuardado = null;
+    const p = this.pendiente;
+    if (!p) return;
+    this.pendiente = null;
+    const esActual = () => p.sede === this.sedeSeleccionada && p.fecha === this.fechaISO() && !this.pendiente;
+    try {
+      await lastValueFrom(this.sheets.guardarPizarra(p.sede, p.fecha, p.data));
+      if (esActual()) { this.guardadoError = false; this.guardadoEn = 'Guardado ' + new Date().toLocaleTimeString('es-PE'); }
+    } catch (e) {
+      console.error('❌ Pizarra: no se pudo guardar:', e);
+      if (esActual()) { this.guardadoError = true; this.guardadoEn = 'No se pudo guardar (quedó en este equipo; vuelve a editar para reintentar)'; }
+    }
   }
 
   limpiar(): void {

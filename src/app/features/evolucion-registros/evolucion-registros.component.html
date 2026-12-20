@@ -1,6 +1,7 @@
 <div class="carga-escudo" *ngIf="isLoading" aria-hidden="true"></div>
 
 <div class="ev-wrap">
+  <app-aviso-error [mensaje]="errorCarga" (reintentar)="cargarDatos()"></app-aviso-error>
 
     <!-- Controles -->
     <form class="ev-form" [formGroup]="formCtrl">

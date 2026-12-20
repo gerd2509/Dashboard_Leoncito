@@ -6,6 +6,12 @@ import { ExcelExportService } from '../../services/excel/excel.service';
 import { DxDataGridComponent } from 'devextreme-angular';
 import * as XLSX from 'xlsx';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { ASESORES_CALL, ASESORES_REALZZA, nombreCorto } from '../../shared/asesores';
+
+// Códigos que ya no están en las listas actuales pero pueden venir en Excel antiguos.
+const ASESORES_HISTORICOS: Record<string, string> = {
+  CC3: 'FELICITA', CC11: 'ARIADNE', CC13: 'FRANCIS', CC14: 'ANYELA', CC16: 'ROSSMERY',
+};
 
 
 @Component({
@@ -32,18 +38,13 @@ export class VentaXPlazoAvComponent implements OnInit {
   protected showFilterRow: boolean = true;
   protected currentFilter: string = 'auto';
 
-  listaAsesores = [
-    { value: 'CC1', viewValue: 'PATRICIA' },
-    { value: 'CC3', viewValue: 'FELICITA' },
-    { value: 'CC5', viewValue: 'KAREN' },
-    { value: 'CC6', viewValue: 'MARIA' },
-    { value: 'CC8', viewValue: 'KELLY' },
-    { value: 'CC11', viewValue: 'ARIADNE' },
-    { value: 'CC13', viewValue: 'FRANCIS' },
-    { value: 'CC14', viewValue: 'ANYELA' },
-    { value: 'CC15', viewValue: 'ESMERALDA' },
-    { value: 'CC16', viewValue: 'ROSSMERY' }
-  ];
+  // Lista actual de Call (y las CC que pasaron a Realzza) desde la fuente única
+  // shared/asesores, + los códigos antiguos para los Excel de meses pasados.
+  listaAsesores: { value: string; viewValue: string }[] = [
+    ...Object.entries(ASESORES_HISTORICOS).map(([value, viewValue]) => ({ value, viewValue })),
+    ...[...ASESORES_CALL, ...ASESORES_REALZZA.filter(a => a.value.startsWith('CC'))]
+      .map(a => ({ value: a.value, viewValue: nombreCorto(a.nombre) })),
+  ].filter((a, i, arr) => arr.map(b => b.value).lastIndexOf(a.value) === i);   // si un código se repite, gana la lista actual
 
   @ViewChild(DxDataGridComponent, { static: false }) dataGrid!: DxDataGridComponent;
 

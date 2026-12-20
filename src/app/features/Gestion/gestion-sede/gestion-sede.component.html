@@ -23,6 +23,8 @@
   </div>
 </div>
 
+<app-aviso-error [mensaje]="errorCarga" (reintentar)="cargarData()"></app-aviso-error>
+
 <div class="grid-container">
     <app-carga [visible]="isLoading" [clave]="[formGestion.value.fechaInicio, formGestion.value.fechaFin, formGestion.value.sedes]" forma="tabla:10:8" mensaje="Cargando gestión…"></app-carga>
 

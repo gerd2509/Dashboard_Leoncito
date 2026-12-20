@@ -22,6 +22,8 @@
   </div>
 </div>
 
+<app-aviso-error [mensaje]="errorCarga" (reintentar)="cargarData()"></app-aviso-error>
+
 <div class="grid-container">
     <app-carga [visible]="isLoading" [clave]="[formFiltro.value.fechaInicio, formFiltro.value.fechaFin, formFiltro.value.sede]" forma="tabla:10:8" mensaje="Cargando derivaciones…"></app-carga>
 

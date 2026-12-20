@@ -25,9 +25,12 @@
       </dx-date-box>
 
       <span class="pz-saved loading" *ngIf="cargandoVentas"><mat-icon class="spin">autorenew</mat-icon>Actualizando ventas…</span>
-      <span class="pz-saved" *ngIf="guardadoEn && !cargandoVentas"><mat-icon>cloud_done</mat-icon>{{ guardadoEn }}</span>
+      <span class="pz-saved" [class.err]="guardadoError" *ngIf="guardadoEn && !cargandoVentas"><mat-icon>{{ guardadoError ? 'cloud_off' : 'cloud_done' }}</mat-icon>{{ guardadoEn }}</span>
     </div>
   </header>
+
+  <app-aviso-error [mensaje]="errorServidor" (reintentar)="cargar()"></app-aviso-error>
+  <app-aviso-error [mensaje]="errorVentas" (reintentar)="reintentarVentas()"></app-aviso-error>
 
   <!-- ── Tarjetas KPI de tienda (editables) ── -->
   <app-carga [visible]="cargando" [clave]="[sedeSeleccionada, fecha]" forma="kpis:4 tabla:10:9" mensaje="Cargando pizarra…"></app-carga>

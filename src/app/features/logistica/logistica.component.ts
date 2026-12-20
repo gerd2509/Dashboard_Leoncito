@@ -62,6 +62,8 @@ export class LogisticaComponent implements OnInit {
   rolUsuario = '';                  // 'chofer' | 'almacenero' | ...
   vehiculoUsuario = '';             // chofer: su carro asignado (AZUL/VERDE/NARANJA)
   sedeOptions: { key: string; nombre: string }[] = [];
+  /** Para crear entregas nuevas: sin las sedes cerradas (los filtros sí las muestran). */
+  sedeOptionsAlta: { key: string; nombre: string }[] = [];
   readonly estados = ['PENDIENTE', 'ENTREGADO', 'ANULADO'];
 
   ngOnInit(): void {
@@ -77,7 +79,8 @@ export class LogisticaComponent implements OnInit {
     this.sedeOptions = this.esAdmin || fisicas.length !== 1
       ? this.sedeCfg.getSedesParaCombo()
       : this.sedeCfg.getSedesParaCombo().filter(s => s.key === this.sedeUsuario);
-    this.f.sede = this.sedeUsuario || (this.sedeOptions[0]?.key ?? '');
+    this.sedeOptionsAlta = this.sedeOptions.filter(s => this.sedeCfg.sedeAbierta(s.key));
+    this.f.sede = this.sedeUsuario || (this.sedeOptionsAlta[0]?.key ?? '');
     this.filtro.sede = this.esAdmin ? '' : this.sedeUsuario;
     this.calcAltura();
     if (this.vista === 'despacho') this.cargarUsuariosLogistica();

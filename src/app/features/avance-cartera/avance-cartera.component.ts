@@ -10,6 +10,8 @@ import { SedeConfigService } from '../../services/sede-config.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { AuthService } from '../../services/auth.service';
 import { CargaVentasService } from '../../services/carga-ventas.service';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { cuentaOperacion } from '../../shared/cierre-mes';
 
 /** Columnas de teléfono a considerar de la cartera importada. */
 const COLUMNAS_TELEFONO = [
@@ -218,6 +220,7 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
   private sedeCfg = inject(SedeConfigService);
   private auth = inject(AuthService);
   private ventasSrv = inject(CargaVentasService);
+  private snack = inject(MatSnackBar);
   private cap = inject(CapSedesService);
 
   // Consolidado Piso: ventas de la BASE (por DNI del cliente en la cartera) + metas.
@@ -957,8 +960,9 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     return porSede;
   }
 
-  /** Piso: ventas de la BASE = ventas (tabla `ventas`) de los DNIs de la cartera, del mes,
-   *  efectivas (sin NC/incautación). Se indexa por DNI y, dentro de cada DNI, por la SEDE
+  /** Piso: ventas de la BASE = ventas (tabla `ventas`) de los DNIs de la cartera HECHAS en
+   *  el mes (hasta la fecha de corte). La venta cuenta en su mes aunque después se anule; no
+   *  cuenta si se anuló en el mismo mes ni si es refacturación (cuentaOperacion). Se indexa por DNI y, dentro de cada DNI, por la SEDE
    *  DONDE SE CERRÓ la venta (no la de la base) — así la venta cuenta donde se cerró. Cada
    *  venta se cuenta 1 vez por `codigo_cv` (si el cliente compró 2 → cuentan 2). */
   private async cargarVentasYMetasSede(): Promise<void> {
@@ -970,13 +974,15 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     const previas = lastValueFrom(this.ventasSrv.obtenerComprasPrevias(anio, mes))
       .then(r => new Map((r || []).map(x => [x.dni, x.ultima] as [string, string]))).catch(() => null);
     const vistos = new Set<string>();   // codigo_cv ya contados (evita duplicados)
+    // Si algo falla se lanza el error: la pantalla muestra el aviso con "Reintentar" en vez
+    // de un cuadro en 0 que parecería real.
     try {
-      const rows = await lastValueFrom(this.ventasSrv.obtenerVentas(anio, { mes }));
+      const rows = await lastValueFrom(this.ventasSrv.obtenerVentas(anio, { mes, refact: true }));
       for (const r of (rows || [])) {
+        if (+r.anio_cv !== anio || +r.mes_cv !== mes) continue;   // /ventas?mes= trae también NC de otros meses
         const fv = new Date(Number(r.anio_cv) || 0, (Number(r.mes_cv) || 1) - 1, Number(r.dia_cv) || 1);
         if (fv > corte) continue;   // respeta la fecha de corte elegida
-        const est = (r.estado_venta || '').toString().toUpperCase();
-        if (/NOTA DE/.test(est) || /INCAUTAC/.test(est)) continue;   // solo ventas efectivas
+        if (!cuentaOperacion(r)) continue;   // anulada en el mismo mes o refacturación
         const monto = Number(r.monto_consolidado) || 0;
         if (monto <= 0) continue;
         const dni = this.soloDigitos(String(r.doc_identidad ?? ''));
@@ -999,17 +1005,20 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
         });
         this.ventasLista.set(dni, listaDni);
       }
-    } catch { /* sin ventas → el cuadro muestra 0 */ }
+    } catch (e) {
+      console.error('❌ ventas de piso (avance de cartera):', e);
+      throw new Error('No se pudieron traer las ventas del mes (revisa la conexión).');
+    }
     this.comprasPrevias = await previas;
     this.ventasCallPorAsesor = new Map();
     try {
       const rowsCall = await lastValueFrom(this.ventasSrv.obtenerVentasCanal('call', { anio, mes }));
       const vistosCall = new Set<string>();
       for (const r of (rowsCall || [])) {
+        if (+r.anio_cv !== anio || +r.mes_cv !== mes) continue;
         const fv = new Date(Number(r.anio_cv) || 0, (Number(r.mes_cv) || 1) - 1, Number(r.dia_cv) || 1);
         if (fv > corte) continue;
-        const est = (r.estado_venta || '').toString().toUpperCase();
-        if (/NOTA DE/.test(est) || /INCAUTAC/.test(est)) continue;
+        if (!cuentaOperacion(r)) continue;
         const monto = Number(r.monto_consolidado) || 0;
         if (monto <= 0) continue;
         const cv = String(r.codigo_cv ?? '');
@@ -1025,10 +1034,16 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
         porDni.set(dni, cur);
         this.ventasCallPorAsesor.set(nombre, porDni);
       }
-    } catch { /* sin ventas de Call → Call Center muestra 0 */ }
+    } catch (e) {
+      console.error('❌ ventas de Call (avance de cartera):', e);
+      throw new Error('No se pudieron traer las ventas de Call del mes (revisa la conexión).');
+    }
     try {
       this.metasCartera = (await lastValueFrom(this.ventasSrv.obtenerMetasAvance())) || {};
-    } catch { this.metasCartera = {}; }
+    } catch (e) {
+      console.error('❌ metas (avance de cartera):', e);
+      throw new Error('No se pudieron traer las metas por sede (revisa la conexión).');
+    }
   }
 
   /** Normaliza la sede de una venta al mismo esquema de clave que la cartera (quita el
@@ -1512,7 +1527,10 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
     r.meta = Number(String(valor).replace(/[^0-9.]/g, '')) || 0;
     r.avanceMeta = r.meta > 0 ? Math.round((r.monto / r.meta) * 100) : 0;
     this.metasCartera[r.metaKey] = r.meta;
-    this.ventasSrv.guardarMetaAvance(r.metaKey, r.meta).subscribe({ error: () => {} });
+    this.ventasSrv.guardarMetaAvance(r.metaKey, r.meta).subscribe({
+      error: () => this.snack.open('No se pudo guardar la meta. Vuelve a escribirla cuando tengas conexión.', 'OK',
+        { duration: 5000, panelClass: 'toast-error' }),
+    });
   }
   claseMeta(pct: number): string { return pct >= 80 ? 'av-ok' : pct >= 40 ? 'av-medio' : 'av-bajo'; }
   soles(n: number): string { return 'S/ ' + Math.round(n || 0).toLocaleString('es-PE'); }

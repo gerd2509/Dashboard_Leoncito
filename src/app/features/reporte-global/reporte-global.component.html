@@ -398,6 +398,7 @@
 </div>
 
 <!-- ══════════ KPIs (estáticos) ══════════ -->
+<app-aviso-error [mensaje]="errorCarga" (reintentar)="cargar()"></app-aviso-error>
 <app-carga [visible]="isLoading" [clave]="[form.value.anio, form.value.mes, mismoCorte]" forma="kpis:4 tabla:8:7 tabla:8:7" mensaje="Cargando reporte global…"></app-carga>
 <div class="rg-kpis">
   <div class="rg-kpi"><div class="rg-k-ico" style="background:#1A5FAD"><mat-icon>payments</mat-icon></div>
@@ -632,7 +633,8 @@
     </div>
     <div class="rg-detalle-body">
       <app-skeleton *ngIf="detalleCargando" tipo="tabla" [filas]="8" [columnas]="7" mensaje="Cargando detalle…"></app-skeleton>
-      <table class="am-table rg-detalle-tabla rg-det-full" *ngIf="!detalleCargando && detalleCompleto">
+      <app-aviso-error *ngIf="!detalleCargando" [mensaje]="detalleError"></app-aviso-error>
+      <table class="am-table rg-detalle-tabla rg-det-full" *ngIf="!detalleCargando && !detalleError && detalleCompleto">
         <thead><tr><th>Código CV</th><th>Fecha</th><th class="ta-l">Sede</th><th class="ta-l">Cliente</th><th>DNI</th><th class="ta-l">Producto</th><th class="ta-l">Entidad</th><th>Monto</th><th>Nota de crédito</th><th>NC en mes posterior</th></tr></thead>
         <tbody>
           <tr *ngFor="let f of detalleFilas" [class.rg-fila-refact]="f.es_refacturacion">
@@ -660,7 +662,7 @@
           <tr *ngIf="!detalleFilas.length" class="vacio"><td colspan="10">Sin ventas para esta celda</td></tr>
         </tbody>
       </table>
-      <table class="am-table rg-detalle-tabla" *ngIf="!detalleCargando && !detalleCompleto">
+      <table class="am-table rg-detalle-tabla" *ngIf="!detalleCargando && !detalleError && !detalleCompleto">
         <thead><tr><th>Fecha</th><th class="ta-l">Asesor</th><th class="ta-l">Cliente</th><th class="ta-l">Producto</th><th class="ta-l">Entidad</th><th>Monto</th></tr></thead>
         <tbody>
           <tr *ngFor="let f of detalleFilas">

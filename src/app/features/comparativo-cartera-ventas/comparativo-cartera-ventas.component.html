@@ -52,6 +52,7 @@
 
 <div class="vd-scroll">
   <div *ngIf="aviso" class="cc-aviso">{{ aviso }}</div>
+  <app-aviso-error [mensaje]="errorCall" (reintentar)="recalcular()"></app-aviso-error>
 
   <!-- Desglose por estado de las ventas cruzadas (incluye PRONTO PAGO) -->
   <div *ngIf="yaCruzado && desgloseEstados.length" class="cc-desglose">

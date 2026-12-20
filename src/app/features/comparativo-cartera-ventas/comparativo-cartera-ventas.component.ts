@@ -43,10 +43,12 @@ interface ResumenSede {
 }
 
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { AvisoErrorComponent } from '../../shared/aviso-error/aviso-error.component';
+import { cuentaOperacion } from '../../shared/cierre-mes';
 
 @Component({
   selector: 'app-comparativo-cartera-ventas',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, LoadingOverlayComponent, AvisoErrorComponent],
   templateUrl: './comparativo-cartera-ventas.component.html',
   styleUrl: './comparativo-cartera-ventas.component.css'
 })
@@ -64,6 +66,8 @@ export class ComparativoCarteraVentasComponent {
   cartera: FilaCartera[] = [];
   nombreArchivo = '';
   aviso = '';
+  /** Las ventas de Call no se pudieron traer: Call Center saldría en 0 sin serlo. */
+  errorCall = '';
   yaCruzado = false;
 
   // Todos los convertidos + la vista filtrada por sede que ve el grid.
@@ -124,11 +128,11 @@ export class ComparativoCarteraVentasComponent {
   private sedeReconocida(sede: any): boolean {
     return !!this.sedeCfg.getConfig(this.sedeKeyVenta(sede))?.nombre;
   }
-  /** Mismo criterio que Avance de Cartera: solo Nota de Crédito e Incautación no son
-   *  venta real. Pronto Pago, Cancelado, Activo, etc. sí cuentan. */
-  private estadoExcluido(estado: any): boolean {
-    const s = this.sinTildes(estado);
-    return /NOTA DE/.test(s) || /INCAUTAC/.test(s);
+  /** Regla de cierre: la venta cuenta en su MES DE VENTA aunque después se anule; no cuenta
+   *  si se anuló dentro del mismo mes ni si es refacturación. /ventas?mes= también trae ventas
+   *  de otros meses con NC en este mes, por eso se exige la fecha de venta. */
+  private cuentaEnMes(v: any, anio: number, mes: number): boolean {
+    return +v.anio_cv === anio && +v.mes_cv === mes && cuentaOperacion(v);
   }
   private detectar(headers: string[], exactos: string[], fragmentos: string[]): string | null {
     const H = headers.map(h => ({ raw: h, n: this.norm(h).replace(/\s+/g, '') }));
@@ -202,7 +206,7 @@ export class ComparativoCarteraVentasComponent {
       const anio = mes.getFullYear();
       const nMes = mes.getMonth() + 1;
 
-      const ventas = await lastValueFrom(this.ventasSrv.obtenerVentas(anio, { mes: nMes }));
+      const ventas = await lastValueFrom(this.ventasSrv.obtenerVentas(anio, { mes: nMes, refact: true }));
       await this.cargarVentasCall(anio, nMes);
 
       // Ventas REALES DE PISO, indexadas por DNI y por SEDE DE CIERRE (mismo criterio que
@@ -217,7 +221,7 @@ export class ComparativoCarteraVentasComponent {
       const ventasValidas: { dni: string; estado: string; monto: number }[] = [];
       (ventas || []).forEach(v => {
         if (!this.sedeReconocida(v.sede)) return;
-        if (this.estadoExcluido(v.estado_venta)) return;
+        if (!this.cuentaEnMes(v, anio, nMes)) return;
         const monto = Number(v.monto_consolidado) || 0;
         if (monto <= 0) return;
         const dni = this.soloDigitos(v.doc_identidad);
@@ -353,14 +357,15 @@ export class ComparativoCarteraVentasComponent {
   }
 
   /** Ventas de Call (ventas_call) del mes, atribuidas por nombre de asesora (mismo
-   *  criterio de estado real/monto>0 que `estadoExcluido`, 1 vez por código de venta). */
+   *  regla de cierre que `cuentaEnMes`/monto>0, 1 vez por código de venta). */
   private async cargarVentasCall(anio: number, mes: number): Promise<void> {
     this.ventasCallPorAsesor = new Map();
+    this.errorCall = '';
     try {
       const rows = await lastValueFrom(this.ventasSrv.obtenerVentasCanal('call', { anio, mes }));
       const vistosCv = new Set<string>();
       for (const r of (rows || [])) {
-        if (this.estadoExcluido(r.estado_venta)) continue;
+        if (!this.cuentaEnMes(r, anio, mes)) continue;
         const monto = Number(r.monto_consolidado) || 0;
         if (monto <= 0) continue;
         const cv = String(r.codigo_cv ?? '');
@@ -377,7 +382,10 @@ export class ComparativoCarteraVentasComponent {
         porDni.set(dni, cur);
         this.ventasCallPorAsesor.set(nombre, porDni);
       }
-    } catch { /* sin ventas de Call → Call Center muestra 0 */ }
+    } catch (e) {
+      console.error('❌ ventas de Call (comparativo cartera):', e);
+      this.errorCall = 'No se pudieron traer las ventas de Call: la fila "Call Center" puede salir incompleta. Vuelve a cruzar para reintentar.';
+    }
   }
 
   // Construye el mapa CAP: sedeKey → nombres normalizados de asesores ACTIVOS.

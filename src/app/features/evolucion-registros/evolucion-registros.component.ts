@@ -27,17 +27,19 @@ interface SedeCall {
  * sheet `ferre` y los registros por plataforma (Ferreñafe / MARKET PLACE).
  */
 import { CargaComponent } from '../../shared/skeleton/carga.component';
+import { AvisoErrorComponent } from '../../shared/aviso-error/aviso-error.component';
 
 @Component({
   selector: 'app-evolucion-registros',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, AvisoErrorComponent],
   templateUrl: './evolucion-registros.component.html',
   styleUrl: './evolucion-registros.component.css',
 })
 export class EvolucionRegistrosComponent implements OnInit {
   formCtrl: UntypedFormGroup;
   isLoading = false;
+  errorCarga = '';
 
   sedeOptions: { value: string; label: string }[] = [];
   puntos: any[] = [];               // formato ancho: { fecha, <sedeKey>: n, ... } por día
@@ -69,7 +71,8 @@ export class EvolucionRegistrosComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const u = this.auth.getUsuario();
-    const esGlobal = !u || u.rol === 'admin' || ['todas', 'call'].includes((u.sede || '').toLowerCase());
+    const sedesU = this.auth.sedesUsuario();
+    const esGlobal = !u || u.rol === 'admin' || this.sedeCfg.incluyeTodas(sedesU);
 
     const todas: SedeCall[] = this.sedeCfg.getSedesCall().map(s => {
       const cfg = this.sedeCfg.getConfig(s.key);
@@ -84,9 +87,12 @@ export class EvolucionRegistrosComponent implements OnInit {
       this.sedeOptions = [{ value: 'GLOBAL', label: 'Global (todas)' }, ...todas.map(s => ({ value: s.key, label: s.nombre }))];
       this.formCtrl.patchValue({ sede: 'GLOBAL' }, { emitEvent: false });
     } else {
+      // Una o varias sedes/zonas asignadas; con varias, "Todas mis sedes" = una línea por sede.
+      const fisicas = this.sedeCfg.expandirSedes(sedesU);
       const key = this.sedeCfg.normalizar(u!.sede);
-      this.sedesCall = todas.filter(s => s.key === key);
-      this.sedeOptions = this.sedesCall.map(s => ({ value: s.key, label: s.nombre }));
+      this.sedesCall = todas.filter(s => fisicas.includes(s.key) || s.key === key);
+      const propias = this.sedesCall.map(s => ({ value: s.key, label: s.nombre }));
+      this.sedeOptions = propias.length > 1 ? [{ value: 'GLOBAL', label: 'Todas mis sedes' }, ...propias] : propias;
       this.formCtrl.patchValue({ sede: this.sedeOptions[0]?.value ?? key }, { emitEvent: false });
     }
 
@@ -95,6 +101,7 @@ export class EvolucionRegistrosComponent implements OnInit {
 
   async cargarDatos(): Promise<void> {
     this.isLoading = true;
+    this.errorCarga = '';
     try {
       // Fuente = BD (tabla gestion_call_sedes), igual que Control Call Sedes: incluye la
       // data migrada del sheet `ferre` + los registros por plataforma (Ferreñafe, MARKET
@@ -105,6 +112,9 @@ export class EvolucionRegistrosComponent implements OnInit {
       console.error('Error al cargar datos de gestión:', e);
       this.listData = [];
       this.puntos = [];
+      this.seriesActivas = [];
+      this.totalRango = 0; this.promedioDia = 0; this.maxDia = 0;
+      this.errorCarga = 'No se pudieron cargar los registros. Revisa tu conexión e inténtalo de nuevo.';
     } finally {
       this.isLoading = false;
     }

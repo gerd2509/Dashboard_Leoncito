@@ -73,7 +73,7 @@ export class RegistroDerivacionesComponent implements OnInit {
   }
 
   get valido(): boolean {
-    return !!this.m.asesor && !!this.m.sede && !!this.m.dni_cliente.trim();
+    return !!this.m.asesor && !!this.m.sede && this.documentoOk;
   }
 
   // ── Marcado en rojo del campo inválido (tras la 1ª interacción) ──
@@ -81,11 +81,15 @@ export class RegistroDerivacionesComponent implements OnInit {
   touched(): void { this.intento = true; }
   get invSede(): boolean { return !this.m.sede; }
   get invAsesor(): boolean { return !this.m.asesor; }
-  get invDni(): boolean { return !this.m.dni_cliente.trim(); }
+  /** Documento sin espacios/puntos/guiones: 8 a 12 letras o números (DNI = 8 dígitos;
+   *  carnet de extranjería/pasaporte más largos). La misma regla valida el servidor. */
+  private get documentoLimpio(): string { return (this.m.dni_cliente || '').replace(/[\s.-]/g, ''); }
+  private get documentoOk(): boolean { return /^[A-Za-z0-9]{8,12}$/.test(this.documentoLimpio); }
+  get invDni(): boolean { return !this.documentoOk; }
   get primerError(): string {
     if (this.invSede) return 'Selecciona la sede.';
     if (this.invAsesor) return 'Selecciona el asesor.';
-    if (this.invDni) return 'Ingresa el DNI del cliente.';
+    if (this.invDni) return this.documentoLimpio ? 'El documento debe tener entre 8 y 12 letras o números (DNI: 8 dígitos).' : 'Ingresa el DNI del cliente.';
     return '';
   }
 
@@ -99,7 +103,7 @@ export class RegistroDerivacionesComponent implements OnInit {
     if (!this.valido || this.guardando) return;
     this.guardando = true; this.error = '';
     const payload = {
-      sede: this.m.sede, asesor: this.m.asesor, dni_cliente: this.m.dni_cliente.trim(),
+      sede: this.m.sede, asesor: this.m.asesor, dni_cliente: this.documentoLimpio,
       celular_gestionado: this.m.celular_gestionado, tipo_base: this.m.tipo_base, tipo_cliente: this.m.tipo_cliente,
       estado_gestion: 'CONTACTO', medio_primer_contacto: this.m.medio_primer_contacto,
       resultado_gestion: 'INTERESADO', producto_interes: this.m.producto_interes,

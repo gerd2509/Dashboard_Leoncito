@@ -12,6 +12,11 @@ import { CargaVentasService } from '../../services/carga-ventas.service';
 import { SedeConfigService } from '../../services/sede-config.service';
 import { ASESORES_CALL_EN_CARTERA_PISO } from '../../shared/asesores';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
+import { cuentaOperacion } from '../../shared/cierre-mes';
+
+/** Día del mes siguiente desde el que un mes ya se puede congelar (el mismo que exige el
+ *  servidor en POST /cartera-mensual/snapshot): da tiempo a cargar las ventas del cierre. */
+const DIA_CONGELAR = 6;
 
 const MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Set', 'Oct', 'Nov', 'Dic'];
 
@@ -63,11 +68,12 @@ const PREFIJO_TIPO = 'TIPO::';
  * asignada" por sede, a partir de varias bases de Excel subidas MES A MES (persistidas
  * en BD, no solo en memoria como Comparativo Cartera vs Ventas). El cruce con las
  * ventas es el mismo criterio que ese módulo (y que Avance de Cartera): por DNI, sede
- * de CIERRE de la venta, solo estados de venta real (sin NC/incautación).
+ * de CIERRE de la venta. La venta cuenta en su MES DE VENTA aunque después se anule; no
+ * cuenta si se anuló dentro del mismo mes ni si es refacturación (cuentaOperacion).
  *
- * Un mes que ya quedó en el pasado se CONGELA la primera vez que se calcula (snapshot
- * en `cartera_mensual_snapshot`): una Nota de Crédito o incautación posterior a ese
- * cierre no le vuelve a mover el número. El mes en curso siempre se calcula en vivo.
+ * Un mes ya pasado se CONGELA (snapshot en `cartera_mensual_snapshot`) desde el día
+ * DIA_CONGELAR del mes siguiente y solo si tiene ventas: así no se congela un mes cuyas
+ * ventas aún no se cargaron. El mes en curso siempre se calcula en vivo.
  */
 @Component({
   selector: 'app-concrecion-cartera',
@@ -141,7 +147,10 @@ export class ConcrecionCarteraComponent implements OnInit {
     try {
       const meses = await lastValueFrom(this.ventasSrv.obtenerMesesCarteraMensual());
       this.mesesConBase = (meses || []).map(m => `${MESES_CORTOS[m.mes - 1]} ${m.anio}`);
-    } catch { this.mesesConBase = []; }
+    } catch {
+      this.mesesConBase = [];
+      this.toast('No se pudo leer qué meses tienen base cargada (revisa la conexión).', true);
+    }
   }
 
   // ── Utilidades (mismo criterio que Comparativo Cartera vs Ventas / Avance de Cartera) ──
@@ -151,18 +160,11 @@ export class ConcrecionCarteraComponent implements OnInit {
   private soloDigitos(v: any): string {
     return (v ?? '').toString().replace(/\D/g, '').replace(/^0+/, '');
   }
-  private sinTildes(v: any): string {
-    return (v ?? '').toString().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
-  }
   private sedeKeyVenta(raw: any): string {
     return this.sedeCfg.normalizar((raw ?? '').toString()).replace(/^sederelenor/, '');
   }
   private sedeReconocida(sede: any): boolean {
     return !!this.sedeCfg.getConfig(this.sedeKeyVenta(sede))?.nombre;
-  }
-  private estadoExcluido(estado: any): boolean {
-    const s = this.sinTildes(estado);
-    return /NOTA DE/.test(s) || /INCAUTAC/.test(s);
   }
   private detectar(headers: string[], exactos: string[], fragmentos: string[]): string | null {
     const H = headers.map(h => ({ raw: h, n: this.norm(h).replace(/\s+/g, '') }));
@@ -297,12 +299,15 @@ export class ConcrecionCarteraComponent implements OnInit {
     const filasCartera = await lastValueFrom(this.ventasSrv.obtenerCarteraMensual(anio, mes));
     if (!filasCartera.length) return { porSede: new Map(), porTipoSede: new Map() };
 
-    const ventas = await lastValueFrom(this.ventasSrv.obtenerVentas(anio, { mes }));
+    // /ventas?mes= trae también las ventas de otros meses con NC en este; aquí solo
+    // cuentan las ventas HECHAS en el mes (su fecha de venta), con la regla de cierre.
+    const ventas = await lastValueFrom(this.ventasSrv.obtenerVentas(anio, { mes, refact: true }));
 
     const ventasPorDniSede = new Map<string, Map<string, { ops: number; monto: number }>>();
     (ventas || []).forEach(v => {
+      if (+v.anio_cv !== anio || +v.mes_cv !== mes) return;
       if (!this.sedeReconocida(v.sede)) return;
-      if (this.estadoExcluido(v.estado_venta)) return;
+      if (!cuentaOperacion(v)) return;
       const monto = Number(v.monto_consolidado) || 0;
       if (monto <= 0) return;
       const dni = this.soloDigitos(v.doc_identidad);
@@ -418,6 +423,7 @@ export class ConcrecionCarteraComponent implements OnInit {
 
       for (const { anio, mes, label } of meses) {
         const esPasado = (anio * 12 + (mes - 1)) < mesActualTotal;
+        const puedeCongelar = esPasado && hoy >= new Date(anio, mes, DIA_CONGELAR);   // `mes` 1-12 → día 6 del siguiente
         let resumenSede: ResumenMes | null = null;
         let resumenTipoSede: ResumenTipoSede | null = null;
         let congSede = false;
@@ -458,11 +464,11 @@ export class ConcrecionCarteraComponent implements OnInit {
           const cruzado = await this.cruzarMes(anio, mes);
           if (!resumenSede) {
             resumenSede = cruzado.porSede;
-            if (esPasado && resumenSede.size) { this.congelarResumen(anio, mes, resumenSede); congSede = true; }
+            if (puedeCongelar && this.tieneVentas(resumenSede)) { this.congelarResumen(anio, mes, resumenSede); congSede = true; }
           }
           if (!resumenTipoSede) {
             resumenTipoSede = cruzado.porTipoSede;
-            if (esPasado && resumenTipoSede.size) { this.congelarResumenTipoSede(anio, mes, resumenTipoSede); congTipo = true; }
+            if (puedeCongelar && this.tieneVentas(resumenTipoSede)) { this.congelarResumenTipoSede(anio, mes, resumenTipoSede); congTipo = true; }
           }
         }
 
@@ -504,18 +510,25 @@ export class ConcrecionCarteraComponent implements OnInit {
     }
   }
 
+  /** Un mes sin ninguna venta cruzada casi siempre es un mes cuyas ventas aún no se
+   *  cargaron: no se congela (se seguiría viendo en 0 para siempre). */
+  private tieneVentas(resumen: Map<string, { vendidos: number }>): boolean {
+    return Array.from(resumen.values()).some(r => r.vendidos > 0);
+  }
+
   /** Congela (snapshot) el resumen por SEDE de un mes ya pasado. Nunca pisa un
-   *  snapshot que ya exista — ver POST /cartera-mensual/snapshot. */
+   *  snapshot que ya exista — ver POST /cartera-mensual/snapshot. Si el servidor lo
+   *  rechaza (409: aún no es día 6 o no hay ventas), el mes simplemente sigue en vivo. */
   private congelarResumen(anio: number, mes: number, resumen: ResumenMes): void {
     const filasSnap = Array.from(resumen.values()).map(r => ({ sede: r.nombre, asignados: r.asignados, vendidos: r.vendidos, monto: r.monto }));
-    this.ventasSrv.guardarSnapshotCarteraMensual(anio, mes, filasSnap).subscribe({ error: () => {} });
+    this.ventasSrv.guardarSnapshotCarteraMensual(anio, mes, filasSnap).subscribe({ error: (e) => console.warn('snapshot cartera no guardado:', e?.status) });
   }
 
   /** Congela (snapshot) el resumen SEDE × TIPO DE CLIENTE de un mes ya pasado, en la
    *  misma tabla que el de sede, con la clave `TIPO::<sede>::<grupo>`. */
   private congelarResumenTipoSede(anio: number, mes: number, resumen: ResumenTipoSede): void {
     const filasSnap = Array.from(resumen.values()).map(r => ({ sede: `${PREFIJO_TIPO}${r.sede}::${r.grupo}`, asignados: r.asignados, vendidos: r.vendidos, monto: r.monto }));
-    this.ventasSrv.guardarSnapshotCarteraMensual(anio, mes, filasSnap).subscribe({ error: () => {} });
+    this.ventasSrv.guardarSnapshotCarteraMensual(anio, mes, filasSnap).subscribe({ error: (e) => console.warn('snapshot cartera (tipo) no guardado:', e?.status) });
   }
 
   /** Vista "por tipo de cliente": si hay una sede elegida, su desglose (una fila por

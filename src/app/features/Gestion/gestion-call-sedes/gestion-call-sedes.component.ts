@@ -10,10 +10,11 @@ import { DxDataGridComponent } from 'devextreme-angular';
 import { ExcelExportService } from '../../../services/excel/excel.service';
 
 import { CargaComponent } from '../../../shared/skeleton/carga.component';
+import { AvisoErrorComponent } from '../../../shared/aviso-error/aviso-error.component';
 
 @Component({
   selector: 'app-gestion-call-sedes',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, AvisoErrorComponent],
   templateUrl: './gestion-call-sedes.component.html',
   styleUrl: './gestion-call-sedes.component.css'
 })
@@ -31,6 +32,7 @@ export class GestionCallSedesComponent implements OnInit {
   protected currentFilter = 'auto';
 
   isLoading = false;
+  errorCarga = '';
 
   // ── Sede (mismo criterio que control-call-sedes: perfil del login) ──
   esAdmin = false;
@@ -56,43 +58,44 @@ export class GestionCallSedesComponent implements OnInit {
     await this.cargarData();
   }
 
-  // admin / sede 'todas' → selector; usuario de sede → fijo a su sede
+  // admin / 'todas' → todas las sedes Call; usuario → solo su(s) sede(s) (zonas expandidas).
   private configurarSedeSegunUsuario() {
     const u = this.auth.getUsuario();
-    this.esAdmin = !u || u.rol === 'admin' || ['todas', 'call'].includes(this.sedeCfg.normalizar(u.sede));
-
+    const sedesU = this.auth.sedesUsuario();
+    this.esAdmin = !u || u.rol === 'admin' || this.sedeCfg.incluyeTodas(sedesU);
+    const todas = this.sedeCfg.getSedesCall();
     if (this.esAdmin) {
-      this.sedesDisponibles = this.sedeCfg.getSedesCall();
-      this.sedeKey = this.sedesDisponibles[0]?.key ?? 'ferrenafe';
+      this.sedesDisponibles = todas;
     } else {
-      this.sedeKey = this.sedeCfg.normalizar(u!.sede);
-      const cfg = this.sedeCfg.getConfig(u!.sede);
-      this.sedesDisponibles = [{ key: this.sedeKey, nombre: cfg?.nombre ?? u!.sede }];
+      const fisicas = this.sedeCfg.expandirSedes(sedesU);
+      this.sedesDisponibles = todas.filter(s => fisicas.includes(s.key));
+      if (!this.sedesDisponibles.length) {
+        const key = this.sedeCfg.normalizar(u!.sede);
+        this.sedesDisponibles = [{ key, nombre: this.sedeCfg.getConfig(u!.sede)?.nombre ?? u!.sede }];
+      }
     }
+    this.sedeKey = this.sedesDisponibles[0]?.key ?? 'ferrenafe';
     this.formGestion.patchValue({ sede: this.sedeKey }, { emitEvent: false });
   }
+
+  /** Hay que mostrar el combo de sede: admin o usuario con varias sedes. */
+  get eligeSede(): boolean { return this.esAdmin || this.sedesDisponibles.length > 1; }
 
   get sedeNombre(): string {
     return this.sedeCfg.getConfig(this.sedeKey)?.nombre ?? this.sedeKey;
   }
 
-  // Columna del asesor en el form por sede: 'ASESOR FERREÑAFE' / 'ASESOR MOTUPE'
-  get columnaAsesor(): string {
-    const cfg = this.sedeCfg.getConfig(this.sedeKey);
-    return cfg ? `ASESOR ${cfg.valorSede.toUpperCase()}` : 'ASESOR';
-  }
-
-  // Filas que pertenecen a la sede seleccionada (su columna de asesor tiene valor)
+  // Filas de la sede seleccionada (columna SEDE de la BD, sin importar mayúsculas/tildes)
+  // y con asesor (las filas compartidas de otro asesor llegan sin asesor ni sede).
   private filasDeSede(): any[] {
-    const col = this.columnaAsesor;
-    return this.listData.filter(r => (r[col] ?? '').toString().trim() !== '');
+    return this.listData.filter(r =>
+      this.sedeCfg.normalizar(r['SEDE'] ?? '') === this.sedeKey && (r['ASESOR'] ?? '').toString().trim() !== '');
   }
 
-  // Lista de asesores disponibles = distintos de la columna de asesor en la data de la sede
+  // Lista de asesores disponibles = distintos asesores en la data de la sede
   private actualizarAsesoresDisponibles(): void {
-    const col = this.columnaAsesor;
     this.asesores = Array.from(
-      new Set(this.filasDeSede().map(r => (r[col] ?? '').toString().trim()))
+      new Set(this.filasDeSede().map(r => (r['ASESOR'] ?? '').toString().trim()))
     ).filter(a => a).sort();
   }
 
@@ -105,11 +108,12 @@ export class GestionCallSedesComponent implements OnInit {
     this.aplicarFiltros();
   }
 
-  private async cargarData(): Promise<void> {
+  async cargarData(): Promise<void> {
     this.isLoading = true;
+    this.errorCarga = '';
     try {
-      // Formulario de gestión de sedes Call (/ferre)
-      this.listData = await lastValueFrom(this.service.getSheetDataFerre());
+      // Gestión de sedes Call desde la BD (tabla gestion_call_sedes: hoja migrada + app).
+      this.listData = await lastValueFrom(this.service.getCallSedesDB());
       this.actualizarAsesoresDisponibles();
       this.aplicarFiltros();
     } catch (e) {
@@ -117,6 +121,7 @@ export class GestionCallSedesComponent implements OnInit {
       this.listData = [];
       this.dataFiltrada = [];
       this.asesores = [];
+      this.errorCarga = 'No se pudo cargar la gestión de sedes. Revisa tu conexión e inténtalo de nuevo.';
     } finally {
       this.isLoading = false;
     }
@@ -124,10 +129,9 @@ export class GestionCallSedesComponent implements OnInit {
 
   aplicarFiltros(): void {
     const { asesor, fechaInicio, fechaFin } = this.formGestion.value;
-    const col = this.columnaAsesor;
 
-    // 0) Acotar a la sede seleccionada (columna de asesor con valor) + mapear 'asesor'
-    let filtrados = this.filasDeSede().map(r => ({ ...r, asesor: (r[col] ?? '').toString().trim() }));
+    // 0) Acotar a la sede seleccionada + mapear 'asesor'
+    let filtrados = this.filasDeSede().map(r => ({ ...r, asesor: (r['ASESOR'] ?? '').toString().trim() }));
 
     // 1) Por rango de fechas (opcional)
     if (fechaInicio && fechaFin) {
@@ -152,8 +156,9 @@ export class GestionCallSedesComponent implements OnInit {
     this.aplicarFiltros();
   }
 
-  filtrarPorFecha(): void {
-    this.aplicarFiltros();
+  /** Botón Actualizar: vuelve a leer la BD (antes solo re-filtraba lo ya cargado). */
+  async filtrarPorFecha(): Promise<void> {
+    await this.cargarData();
   }
 
   exportar(): void {

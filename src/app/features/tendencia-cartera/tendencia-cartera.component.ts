@@ -199,7 +199,13 @@ export class TendenciaCarteraComponent implements OnInit {
 
   async quitarMes(o: MesOpcion): Promise<void> {
     if (!o.guardado || !confirm(`¿Quitar la cartera guardada de ${o.label}? Se borra de la base de datos y no se puede deshacer.`)) return;
-    await lastValueFrom(this.srv.quitar(o.anio, o.mes));
+    try {
+      await lastValueFrom(this.srv.quitar(o.anio, o.mes));
+    } catch {
+      this.error = `No se pudo quitar la cartera de ${o.label}. Revisa la conexión e inténtalo de nuevo.`;
+      return;
+    }
+    this.error = '';
     this.olvidarMes(o.key);
     await this.cargarMeses();
     this.armarTablas();

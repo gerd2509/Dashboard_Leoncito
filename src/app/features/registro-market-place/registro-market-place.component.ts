@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { AuthService } from '../../services/auth.service';
-import { SedeConfigService } from '../../services/sede-config.service';
+import { SedeConfigService, sedeAbierta } from '../../services/sede-config.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { RegistroGestionService } from '../../services/registro-gestion.service';
 
@@ -38,7 +38,8 @@ export class RegistroMarketPlaceComponent implements OnInit {
   private cap = inject(CapSedesService);
   private api = inject(RegistroGestionService);
 
-  readonly sedes = SEDES_MP;
+  // Las sedes cerradas ya no se ofrecen para registrar.
+  readonly sedes = SEDES_MP.filter(s => sedeAbierta(s));
   readonly tipoCliente = TIPO_CLIENTE;
   readonly medios = MEDIO;
   readonly resultados = RESULTADO;

@@ -7,6 +7,7 @@ import { CargaVentasService } from '../../services/carga-ventas.service';
 import { SedeConfigService } from '../../services/sede-config.service';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
+import { AvisoErrorComponent } from '../../shared/aviso-error/aviso-error.component';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { aniosDisponibles } from '../../shared/anios';
@@ -41,7 +42,7 @@ interface ComparMotoSedeFila {
 
 @Component({
   selector: 'app-reporte-global',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, SkeletonComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, SkeletonComponent, AvisoErrorComponent],
   templateUrl: './reporte-global.component.html',
   styleUrl: './reporte-global.component.css',
 })
@@ -88,6 +89,10 @@ export class ReporteGlobalComponent implements OnInit {
   kMotosGGOps = 0;
   kMotosGGNeto = 0;
   kMargenTotal = 0;
+  /** Falló la carga del reporte o del comparativo: aviso en rojo (los KPIs quedan en 0 sin parecer reales). */
+  errorCarga = '';
+  /** Falló el detalle de una celda: se avisa en el popup en vez de "Sin ventas". */
+  detalleError = '';
 
   // ── Comparativo por rango de días (multi-mes, mismo día de corte en todos) ──
   // "Día 1 hasta hoy" en cada mes elegido (clamp al último día si el mes es más corto),
@@ -240,11 +245,13 @@ export class ReporteGlobalComponent implements OnInit {
     this.detalleAbierto = true;
     this.detalleCargando = true;
     this.detalleFilas = [];
+    this.detalleError = '';
     try {
       const filas = await lastValueFrom(this.ventas.obtenerReporteGlobalDetalle(info.anio, info.mes, info.dia, info.sedesRaw, filtro));
       this.detalleFilas = filas || [];
     } catch (e) {
       console.error('Error detalle comparativo por entidad:', e);
+      this.detalleError = 'No se pudo cargar el detalle. Cierra y vuelve a abrir la celda para reintentar.';
     }
     this.detalleCargando = false;
   }
@@ -262,12 +269,14 @@ export class ReporteGlobalComponent implements OnInit {
     this.detalleAbierto = true;
     this.detalleCargando = true;
     this.detalleFilas = [];
+    this.detalleError = '';
     try {
       const filas = await lastValueFrom(this.ventas.obtenerReporteGlobalDetalle(
         info.anio, info.mes, info.dia, sedesRaw, filtro));
       this.detalleFilas = filas || [];
     } catch (e) {
       console.error('Error detalle comparativo:', e);
+      this.detalleError = 'No se pudo cargar el detalle. Cierra y vuelve a abrir la celda para reintentar.';
     }
     this.detalleCargando = false;
   }
@@ -373,6 +382,7 @@ export class ReporteGlobalComponent implements OnInit {
     this.detalleAbierto = true;
     this.detalleCargando = true;
     this.detalleFilas = [];
+    this.detalleError = '';
     try {
       const { anio, mes } = this.form.value;
       const filtro = {
@@ -384,6 +394,7 @@ export class ReporteGlobalComponent implements OnInit {
       this.detalleFilas = filas || [];
     } catch (e) {
       console.error('Error detalle Reporte Global:', e);
+      this.detalleError = 'No se pudo cargar el detalle. Cierra y vuelve a abrir la celda para reintentar.';
     }
     this.detalleCargando = false;
   }
@@ -452,6 +463,7 @@ export class ReporteGlobalComponent implements OnInit {
       this.comparando = true;
     } catch (e) {
       console.error('Error comparativo Reporte Global:', e);
+      this.errorCarga = 'No se pudo armar el comparativo de periodos. Revisa tu conexión e inténtalo de nuevo.';
     }
     this.cargandoComparativo = false;
   }
@@ -661,6 +673,7 @@ export class ReporteGlobalComponent implements OnInit {
 
   async cargar(): Promise<void> {
     this.isLoading = true;
+    this.errorCarga = '';
     const { anio, mes } = this.form.value;
     try {
       const [rows, motos, margen] = await Promise.all([
@@ -675,6 +688,8 @@ export class ReporteGlobalComponent implements OnInit {
       console.error('Error reporte global:', e);
       this.aliadosOps = this.aliadosMonto = this.motosOps = this.motosMonto = this.margenLinea = null;
       this.motosMarca = this.motosTipo = null; this.rankingSedes = [];
+      this.kNetoGlobal = this.kAliadosNeto = this.kAliadosPct = this.kMotosGGOps = this.kMotosGGNeto = this.kMargenTotal = 0;
+      this.errorCarga = 'No se pudo cargar el reporte. Los valores en pantalla no son reales: revisa tu conexión e inténtalo de nuevo.';
     }
     this.isLoading = false;
   }

@@ -289,6 +289,23 @@ const SEDES: Record<string, SedeConfig> = {
 // Activas: Ferreñafe, Olmos, Motupe, Cayaltí, Oyotún y Chongoyape.
 const CALL_SEDES = ['ferrenafe', 'olmos', 'motupe', 'cayalti', 'oyotun', 'chongoyape', 'lambayeque'];
 
+// Sedes cerradas y desde qué día. Se mantienen en SEDES para que las pantallas de
+// histórico sigan mostrándolas en fechas anteriores; los formularios de registro y las
+// vistas "de hoy" las ocultan con sedeAbierta().
+const SEDES_CERRADAS_DESDE: Record<string, Date> = {
+  chongoyape: new Date(2026, 10, 1),
+  oyotun: new Date(2026, 10, 1),
+  cayalti: new Date(2026, 10, 1),
+  jayanca: new Date(2026, 10, 1),
+};
+
+/** Versión sin inyección (para listas fijas de los formularios). Acepta clave o nombre. */
+export function sedeAbierta(sede: string, fecha: Date = new Date()): boolean {
+  const k = (sede || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+  const cierre = SEDES_CERRADAS_DESDE[k];
+  return !cierre || fecha < cierre;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SedeConfigService {
 
@@ -319,6 +336,11 @@ export class SedeConfigService {
     return CALL_SEDES
       .filter(key => SEDES[key])
       .map(key => ({ key, nombre: SEDES[key].nombre }));
+  }
+
+  /** ¿La sede seguía abierta en `fecha`? (por defecto hoy). Acepta clave o nombre. */
+  sedeAbierta(sede: string, fecha: Date = new Date()): boolean {
+    return sedeAbierta(sede, fecha);
   }
 
   esSedeCall(sede: string): boolean {

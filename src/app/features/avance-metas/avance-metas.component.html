@@ -13,6 +13,8 @@
 </div>
 
 <div class="am-wrap">
+  <app-aviso-error [mensaje]="errorCarga" (reintentar)="cargar()"></app-aviso-error>
+  <div class="am-nota" *ngIf="anual && !isLoading">En «Todo el año» las metas no se comparan ni se editan: son mensuales. Elige un mes para verlas.</div>
   <app-carga [visible]="isLoading" [clave]="[form.value.anio, form.value.mes]" forma="tabla:6:4 tabla:8:6" mensaje="Cargando avance…"></app-carga>
 
   <div class="am-pair">
@@ -25,13 +27,13 @@
         <tbody>
           <tr *ngFor="let f of realzza">
             <td class="ta-l">{{ f.fuente }}</td>
-            <td class="meta"><input type="number" class="meta-in" [value]="f.meta || ''" (change)="onMetaRealzza(f, $any($event.target).value)" placeholder="0" /></td>
+            <td class="meta"><input type="number" class="meta-in" [disabled]="anual" [value]="f.meta || ''" (change)="onMetaRealzza(f, $any($event.target).value)" placeholder="0" /></td>
             <td class="tot">{{ soles(f.neto) }}</td>
-            <td><span class="pct" [class]="claseAvance(f.pct)">{{ f.pct }}%</span></td>
+            <td><span class="pct" [class]="claseAvance(f.pct)">{{ pctTxt(f.pct) }}</span></td>
           </tr>
           <tr *ngIf="!realzza.length" class="vacio"><td colspan="4">Sin datos de Realzza para el periodo</td></tr>
         </tbody>
-        <tfoot *ngIf="realzza.length"><tr><td class="ta-l">TOTAL</td><td>{{ soles(totRz.meta) }}</td><td class="tot">{{ soles(totRz.neto) }}</td><td><span class="pct" [class]="claseAvance(totRz.pct)">{{ totRz.pct }}%</span></td></tr></tfoot>
+        <tfoot *ngIf="realzza.length"><tr><td class="ta-l">TOTAL</td><td>{{ soles(totRz.meta) }}</td><td class="tot">{{ soles(totRz.neto) }}</td><td><span class="pct" [class]="claseAvance(totRz.pct)">{{ pctTxt(totRz.pct) }}</span></td></tr></tfoot>
       </table>
     </div>
   </div>
@@ -48,13 +50,13 @@
               <td class="ta-l"><span class="dot" [style.background]="s.color"></span>{{ s.sede }}</td>
               <td class="tot">{{ soles(s.total) }}</td>
               <td class="tot">{{ soles(s.cuotaTotal) }}</td>
-              <td><span class="pct" [class]="claseAvance(s.pct)">{{ s.pct }}%</span></td>
+              <td><span class="pct" [class]="claseAvance(s.pct)">{{ pctTxt(s.pct) }}</span></td>
             </tr>
             <tr *ngFor="let f of s.fuentes" class="sub-fuente">
               <td class="ta-l fue">{{ f.fuente }}</td>
               <td>{{ soles(f.neto) }}</td>
-              <td class="meta"><input type="number" class="meta-in" [value]="f.cuota || ''" (change)="onMetaFuenteTipo(s, f, $any($event.target).value)" placeholder="0" /></td>
-              <td><span class="pct" [class]="claseAvance(f.pct)">{{ f.pct }}%</span></td>
+              <td class="meta"><input type="number" class="meta-in" [disabled]="anual" [value]="f.cuota || ''" (change)="onMetaFuenteTipo(s, f, $any($event.target).value)" placeholder="0" /></td>
+              <td><span class="pct" [class]="claseAvance(f.pct)">{{ pctTxt(f.pct) }}</span></td>
             </tr>
           </ng-container>
           <tr *ngIf="!sedesFuente.length" class="vacio"><td colspan="4">Sin atribución por fuente (requiere derivación cruzada, ago-2026+).</td></tr>
@@ -63,7 +65,7 @@
           <td class="ta-l">TOTAL</td>
           <td class="tot">{{ soles(totFuente.neto) }}</td>
           <td class="tot">{{ soles(totFuente.cuota) }}</td>
-          <td><span class="pct" [class]="claseAvance(totFuente.pct)">{{ totFuente.pct }}%</span></td>
+          <td><span class="pct" [class]="claseAvance(totFuente.pct)">{{ pctTxt(totFuente.pct) }}</span></td>
         </tr></tfoot>
       </table>
     </div>
@@ -89,11 +91,11 @@
         <tbody>
           <tr *ngFor="let f of general">
             <td class="ta-l"><span class="dot" [style.background]="f.color"></span>{{ f.sede }}</td>
-            <td class="meta"><input type="number" class="meta-in" [value]="f.meta || ''" (change)="onMetaGeneral(f, $any($event.target).value)" placeholder="0" /></td>
+            <td class="meta"><input type="number" class="meta-in" [disabled]="anual" [value]="f.meta || ''" (change)="onMetaGeneral(f, $any($event.target).value)" placeholder="0" /></td>
             <td>{{ soles(f.propio) }}</td>
             <td>{{ soles(f.aliado) }}</td>
             <td class="tot">{{ soles(f.total) }}</td>
-            <td><span class="pct" [class]="claseAvance(f.pct)">{{ f.pct }}%</span></td>
+            <td><span class="pct" [class]="claseAvance(f.pct)">{{ pctTxt(f.pct) }}</span></td>
           </tr>
           <tr *ngIf="!general.length" class="vacio"><td colspan="6">Sin datos para el periodo</td></tr>
         </tbody>
@@ -104,7 +106,7 @@
             <td>{{ soles(totGen.propio) }}</td>
             <td>{{ soles(totGen.aliado) }}</td>
             <td class="tot">{{ soles(totGen.total) }}</td>
-            <td><span class="pct" [class]="claseAvance(totGen.pct)">{{ totGen.pct }}%</span></td>
+            <td><span class="pct" [class]="claseAvance(totGen.pct)">{{ pctTxt(totGen.pct) }}</span></td>
           </tr>
         </tfoot>
       </table>
@@ -134,14 +136,14 @@
         <tbody>
           <tr *ngFor="let f of motos">
             <td class="ta-l"><span class="dot" [style.background]="f.color"></span>{{ f.sede }}</td>
-            <td class="meta"><input type="number" class="meta-in" [value]="f.meta || ''" (change)="onMetaMotos(f, $any($event.target).value)" placeholder="0" /></td>
+            <td class="meta"><input type="number" class="meta-in" [disabled]="anual" [value]="f.meta || ''" (change)="onMetaMotos(f, $any($event.target).value)" placeholder="0" /></td>
             <td>{{ f.propioOps }}</td>
             <td>{{ soles(f.propioMonto) }}</td>
             <td>{{ f.aliadoOps }}</td>
             <td>{{ soles(f.aliadoMonto) }}</td>
             <td class="tot">{{ f.totalOps }}</td>
             <td class="tot">{{ soles(f.totalMonto) }}</td>
-            <td><span class="pct" [class]="claseAvance(f.pct)">{{ f.pct }}%</span></td>
+            <td><span class="pct" [class]="claseAvance(f.pct)">{{ pctTxt(f.pct) }}</span></td>
           </tr>
           <tr *ngIf="!motos.length" class="vacio"><td colspan="9">Sin motos para el periodo</td></tr>
         </tbody>
@@ -152,7 +154,7 @@
             <td colspan="4"></td>
             <td class="tot">{{ totMot.ops }}</td>
             <td class="tot">{{ soles(totMot.monto) }}</td>
-            <td><span class="pct" [class]="claseAvance(totMot.pct)">{{ totMot.pct }}%</span></td>
+            <td><span class="pct" [class]="claseAvance(totMot.pct)">{{ pctTxt(totMot.pct) }}</span></td>
           </tr>
         </tfoot>
       </table>
@@ -183,13 +185,13 @@
             <tr class="grp-sede"><td class="ta-l" colspan="8"><span class="dot" [style.background]="s.color"></span>{{ s.sede }}</td></tr>
             <tr *ngFor="let f of s.filas">
               <td class="ta-l fue">{{ f.vendedor }}</td>
-              <td class="meta"><input type="number" min="0" max="10" class="meta-in mad" [value]="f.redes || ''" (change)="onMadurez(s, f, 'redes', $any($event.target).value)" placeholder="–" /></td>
-              <td class="meta"><input type="number" min="0" max="10" class="meta-in mad" [value]="f.trad || ''" (change)="onMadurez(s, f, 'trad', $any($event.target).value)" placeholder="–" /></td>
-              <td class="meta"><input type="number" class="meta-in" [value]="f.meta || ''" (change)="onMetaVendedor(s, f, $any($event.target).value)" placeholder="0" /></td>
+              <td class="meta"><input type="number" min="0" max="10" class="meta-in mad" [disabled]="anual" [value]="f.redes || ''" (change)="onMadurez(s, f, 'redes', $any($event.target).value)" placeholder="–" /></td>
+              <td class="meta"><input type="number" min="0" max="10" class="meta-in mad" [disabled]="anual" [value]="f.trad || ''" (change)="onMadurez(s, f, 'trad', $any($event.target).value)" placeholder="–" /></td>
+              <td class="meta"><input type="number" class="meta-in" [disabled]="anual" [value]="f.meta || ''" (change)="onMetaVendedor(s, f, $any($event.target).value)" placeholder="0" /></td>
               <td>{{ soles(f.leoncito) }}</td>
               <td>{{ soles(f.aliados) }}</td>
               <td class="tot">{{ soles(f.total) }}</td>
-              <td><span class="pct" [class]="claseAvance(f.pct)">{{ f.pct }}%</span></td>
+              <td><span class="pct" [class]="claseAvance(f.pct)">{{ pctTxt(f.pct) }}</span></td>
             </tr>
             <tr class="grp-tot">
               <td class="ta-l">Total {{ s.sede }}</td>
@@ -198,7 +200,7 @@
               <td>{{ soles(s.tot.leoncito) }}</td>
               <td>{{ soles(s.tot.aliados) }}</td>
               <td class="tot">{{ soles(s.tot.total) }}</td>
-              <td><span class="pct" [class]="claseAvance(s.tot.pct)">{{ s.tot.pct }}%</span></td>
+              <td><span class="pct" [class]="claseAvance(s.tot.pct)">{{ pctTxt(s.tot.pct) }}</span></td>
             </tr>
           </ng-container>
           <tr *ngIf="!vendedores.length" class="vacio"><td colspan="8">Sin datos de vendedores para el periodo</td></tr>
@@ -235,7 +237,7 @@
             <td>{{ soles(s.leoncito) }}</td>
             <td>{{ soles(s.aliados) }}</td>
             <td class="tot">{{ soles(s.total) }}</td>
-            <td><span class="pct" [class]="claseAvance(s.pct)">{{ s.pct }}%</span></td>
+            <td><span class="pct" [class]="claseAvance(s.pct)">{{ pctTxt(s.pct) }}</span></td>
           </tr>
           <tr *ngIf="!porSede.length" class="vacio"><td colspan="8">Sin datos</td></tr>
         </tbody>

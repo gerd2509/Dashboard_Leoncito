@@ -9,10 +9,12 @@ import { ExcelExportService } from '../../../services/excel/excel.service';
 import { AuthService } from '../../../services/auth.service';
 import { SedeConfigService } from '../../../services/sede-config.service';
 import { CargaComponent } from '../../../shared/skeleton/carga.component';
+import { CapSedesService } from '../../../services/cap-sedes.service';
+import { AvisoErrorComponent } from '../../../shared/aviso-error/aviso-error.component';
 
 @Component({
   selector: 'app-gestion-derivaciones-sede',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, AvisoErrorComponent],
   templateUrl: './gestion-derivaciones-sede.component.html',
   styleUrl: './gestion-derivaciones-sede.component.css'
 })
@@ -21,6 +23,7 @@ export class GestionDerivacionesSedeComponent implements OnInit {
   protected excelService = inject(ExcelExportService);
   protected auth         = inject(AuthService);
   protected sedeConfig   = inject(SedeConfigService);
+  private cap            = inject(CapSedesService);
 
   formFiltro: UntypedFormGroup;
   dataFiltrada: any[] = [];
@@ -30,6 +33,8 @@ export class GestionDerivacionesSedeComponent implements OnInit {
   protected currentFilter = 'auto';
 
   isLoading = false;
+  errorCarga = '';
+  private capPorSede: Record<string, string[]> = {};
 
   sedesDisponibles: { key: string; nombre: string }[] = [];
   asesores: string[] = [];
@@ -48,35 +53,43 @@ export class GestionDerivacionesSedeComponent implements OnInit {
 
   async ngOnInit() {
     const u = this.auth.getUsuario();
-    const esGlobal = !u || u.rol === 'admin' || ['todas', 'call'].includes(u.sede.toLowerCase());
+    const sedesU = this.auth.sedesUsuario();
+    const esGlobal = !u || u.rol === 'admin' || this.sedeConfig.incluyeTodas(sedesU);
 
     if (esGlobal) {
       this.sedesDisponibles = this.sedeConfig.getSedesConGestionCall();
     } else {
-      const cfg = this.sedeConfig.getConfig(u.sede);
-      this.sedesDisponibles = cfg
-        ? [{ key: this.sedeConfig.normalizar(u.sede), nombre: cfg.nombre }]
-        : [];
-      this.bloquearSede = true;
+      // Una o varias sedes/zonas asignadas (las zonas se expanden a sus sedes).
+      const fisicas = this.sedeConfig.expandirSedes(sedesU);
+      this.sedesDisponibles = this.sedeConfig.getSedesConGestionCall().filter(s => fisicas.includes(s.key));
+      this.bloquearSede = this.sedesDisponibles.length <= 1;
     }
 
     const sedeInicial = this.sedesDisponibles[0]?.key ?? '';
     this.formFiltro.patchValue({ sede: sedeInicial });
+    const capPorSede: Record<string, string[]> = {};
+    await Promise.all(this.sedesDisponibles.map(async s => {
+      capPorSede[s.key] = await this.cap.vendedoresActivos(s.key).catch(() => [] as string[]);
+    }));
+    this.capPorSede = capPorSede;
     this.actualizarComboAsesores(sedeInicial);
 
     await this.cargarData();
   }
 
-  private async cargarData(): Promise<void> {
+  async cargarData(): Promise<void> {
     this.isLoading = true;
+    this.errorCarga = '';
     try {
       // Fuente única = BD (tabla gestion_sedes_deriv), filas ya planas (con id).
       this.listData = await lastValueFrom(this.service.getDerivacionesDB());
+      this.actualizarComboAsesores(this.formFiltro.value.sede);
       this.aplicarFiltros();
     } catch (e) {
       console.error('Error al cargar derivaciones:', e);
       this.listData = [];
       this.dataFiltrada = [];
+      this.errorCarga = 'No se pudieron cargar las derivaciones. Revisa tu conexión e inténtalo de nuevo.';
     } finally {
       this.isLoading = false;
     }
@@ -160,9 +173,14 @@ export class GestionDerivacionesSedeComponent implements OnInit {
     }
   }
 
+  // Combo de asesor = vendedores activos del CAP de la sede + quien aparezca en sus derivaciones.
   private actualizarComboAsesores(sedeKey: string): void {
+    const set = new Set<string>((this.capPorSede[sedeKey] || []).map(a => a.trim().toUpperCase()));
     const cfg = this.sedeConfig.getConfig(sedeKey);
-    this.asesores = cfg ? cfg.asesores : [];
+    this.listData
+      .filter(r => !cfg || this.sedeConfig.mismaSede(r['sede'], cfg.valorSede))
+      .forEach(r => { const a = (r['asesor'] || '').toString().trim().toUpperCase(); if (a) set.add(a); });
+    this.asesores = Array.from(set).sort();
   }
 
   exportar(): void {

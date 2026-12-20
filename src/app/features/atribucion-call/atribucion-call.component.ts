@@ -164,15 +164,20 @@ export class AtribucionCallComponent implements OnInit {
     return false;
   }
 
+  // Cambiar rápido de canal/sede/mes: solo se aplica la respuesta de la ÚLTIMA consulta.
+  private seqCarga = 0;
+  private seqBusqueda = 0;
+
   cargar(): void {
+    const seq = ++this.seqCarga;
     this.cargando = true;
     const obs = this.esSedes
       ? this.svc.listarAtribucionSede(this.sede, this.anio || undefined, this.mes || undefined)
       : this.svc.listarAtribucion(this.canal as 'call' | 'realzza', this.anio || undefined, this.mes || undefined, this.esRealzza ? this.tiendaRz : undefined);
     obs.subscribe({
       // Solo ventas con MontoConsolidado > 0 (misma regla que el módulo de ventas).
-      next: rows => { this.ventas = (rows || []).filter(r => (+r.monto_consolidado || 0) > 0 && !this.estaExcluidoCall(r)).map(this.mapRow); this.refrescarFilas(); this.cargando = false; },
-      error: () => { this.cargando = false; this.ventas = []; this.refrescarFilas(); this.toast('❌ No se pudo cargar la lista.', true); },
+      next: rows => { if (seq !== this.seqCarga) return; this.ventas = (rows || []).filter(r => (+r.monto_consolidado || 0) > 0 && !this.estaExcluidoCall(r)).map(this.mapRow); this.refrescarFilas(); this.cargando = false; },
+      error: () => { if (seq !== this.seqCarga) return; this.cargando = false; this.ventas = []; this.refrescarFilas(); this.toast('❌ No se pudo cargar la lista.', true); },
     });
   }
 
@@ -259,16 +264,17 @@ export class AtribucionCallComponent implements OnInit {
   buscar(): void {
     const d = (this.dni || '').replace(/\D/g, '');
     if (!d) { this.toast('Escribe un DNI para buscar.', true); return; }
+    const seq = ++this.seqBusqueda;
     this.buscando = true; this.yaBusco = true;
     const obs = this.esSedes
       ? this.svc.buscarVentaSede(this.sede, d, this.anio || undefined, this.mes || undefined)
       : this.svc.buscarVenta(this.canal as 'call' | 'realzza', d, this.anio || undefined, this.mes || undefined, this.esRealzza ? this.tiendaRz : undefined);
     obs.subscribe({
-      next: rows => { this.resultados = (rows || []).map(this.mapRow); this.refrescarFilas(); this.buscando = false; },
-      error: () => { this.buscando = false; this.resultados = []; this.toast('❌ No se pudo buscar.', true); },
+      next: rows => { if (seq !== this.seqBusqueda) return; this.resultados = (rows || []).map(this.mapRow); this.refrescarFilas(); this.buscando = false; },
+      error: () => { if (seq !== this.seqBusqueda) return; this.buscando = false; this.resultados = []; this.toast('❌ No se pudo buscar.', true); },
     });
   }
-  limpiarBusqueda(): void { this.dni = ''; this.resultados = []; this.yaBusco = false; this.refrescarFilas(); }
+  limpiarBusqueda(): void { this.seqBusqueda++; this.buscando = false; this.dni = ''; this.resultados = []; this.yaBusco = false; this.refrescarFilas(); }
 
   // ── Edición (popup) ──
   abrirEdicion(v: any): void {

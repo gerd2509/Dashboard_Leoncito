@@ -9,6 +9,8 @@ import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { aniosDisponibles } from '../../shared/anios';
 import { cuentaOperacion, esReductora } from '../../shared/cierre-mes';
+import { MatSnackBar } from '@angular/material/snack-bar';
+import { AvisoErrorComponent } from '../../shared/aviso-error/aviso-error.component';
 
 interface FilaGeneral {
   sede: string; sedeNorm: string; color: string;
@@ -22,7 +24,7 @@ interface FilaMotos {
 
 @Component({
   selector: 'app-avance-metas',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, AvisoErrorComponent],
   templateUrl: './avance-metas.component.html',
   styleUrl: './avance-metas.component.css'
 })
@@ -30,9 +32,15 @@ export class AvanceMetasComponent implements OnInit {
   private ventas = inject(CargaVentasService);
   protected sedeConfig = inject(SedeConfigService);
   private cap = inject(CapSedesService);
+  private snack = inject(MatSnackBar);
 
   form: UntypedFormGroup;
   isLoading = false;
+  /** Partes que no se pudieron cargar (se avisa en rojo en vez de mostrar "sin datos"). */
+  errorCarga = '';
+  private secuencia = 0;   // descarta respuestas de una consulta anterior (cambio rápido de mes)
+  /** Mes y año con los que se armaron las tablas: las metas se guardan para ESE mes. */
+  private periodo = { anio: 0, mes: 0 };
 
   anios = aniosDisponibles();
   meses = [
@@ -64,47 +72,102 @@ export class AvanceMetasComponent implements OnInit {
   private sedeNetoTotal: Record<string, number> = {};   // neto REAL por sede (créditos + motos, del endpoint con netting)
   private rzSinTipo = 0;                                 // neto de las NC "sin tipo" de Realzza (no se muestra, pero suma al total)
   private readonly SEDES_FUENTE = ['lambayeque', 'ferrenafe'];   // sedes con derivación/atribución
-  private readonly SEDES_MOSTRAR = ['realzza', 'lambayeque', 'ferrenafe'];  // Créditos/Motos: Realzza + estas 2
+  // Créditos/Motos: las 3 tiendas Realzza por separado + Lambayeque y Ferreñafe.
+  private readonly SEDES_MOSTRAR = ['realzza', 'realzzapiura', 'realzzalima', 'lambayeque', 'ferrenafe'];
 
   private readonly coloresSede: Record<string, string> = {
     motupe: '#1565C0', olmos: '#00695C', ferrenafe: '#6A1B9A', jayanca: '#E65100',
     mochumi: '#2E7D32', morrope: '#AD1457', lambayeque: '#283593', oyotun: '#558B2F',
-    cayalti: '#00838F', chongoyape: '#4E342E', realzza: '#455A64',
+    cayalti: '#00838F', chongoyape: '#4E342E', realzza: '#455A64', realzzapiura: '#00796B', realzzalima: '#8D6E63',
   };
 
   constructor(private fb: UntypedFormBuilder) {
-    this.form = this.fb.group({ anio: [new Date().getFullYear()], mes: [0] });
+    // Por defecto el mes en curso (las metas son mensuales).
+    this.form = this.fb.group({ anio: [new Date().getFullYear()], mes: [new Date().getMonth() + 1] });
   }
 
   async ngOnInit() { await this.cargar(); }
 
+  /** "Todo el año": no hay meta anual, así que no se edita ni se compara. */
+  get anual(): boolean { return !this.periodo.mes; }
+
+  // ── Metas por mes ──
+  // Clave guardada: '<AAAA-MM>:<clave base>' (p. ej. '2026-12:general:lambayeque'). Si el mes
+  // no tiene la suya se usa la del último mes anterior que sí tenga y, si no hay ninguna, la
+  // clave antigua sin mes (las metas que ya existían). Así cambiar la meta de un mes no
+  // reescribe la de los meses pasados.
+  private prefijoMes(anio: number, mes: number): string { return `${anio}-${String(mes).padStart(2, '0')}`; }
+  private meta(base: string): number {
+    const { anio, mes } = this.periodo;
+    if (!mes) return 0;
+    const propia = this.metas[`${this.prefijoMes(anio, mes)}:${base}`];
+    if (propia !== undefined) return propia;
+    const actual = this.prefijoMes(anio, mes);
+    let mejor = '';
+    for (const k of Object.keys(this.metas)) {
+      const m = /^(\d{4}-\d{2}):(.+)$/.exec(k);
+      if (m && m[2] === base && m[1] < actual && m[1] > mejor) mejor = m[1];
+    }
+    if (mejor) return this.metas[`${mejor}:${base}`] || 0;
+    return this.metas[base] || 0;
+  }
+  private guardarMeta(base: string, valor: number): void {
+    const { anio, mes } = this.periodo;
+    if (!mes) return;   // en "Todo el año" no se edita
+    const clave = `${this.prefijoMes(anio, mes)}:${base}`;
+    this.metas[clave] = valor;
+    this.ventas.guardarMetaAvance(clave, valor).subscribe({
+      error: () => this.snack.open('No se pudo guardar la meta. Vuelve a escribirla cuando tengas conexión.', 'OK',
+        { duration: 5000, panelClass: 'toast-error' }),
+    });
+  }
+  /** Texto del % de avance: en "Todo el año" no hay meta → guion. */
+  pctTxt(p: number): string { return this.anual ? '–' : `${p}%`; }
+
   async cargar(): Promise<void> {
+    const sec = ++this.secuencia;
+    const vigente = () => sec === this.secuencia;
     this.isLoading = true;
+    this.errorCarga = '';
+    const fallas: string[] = [];
     const { anio, mes } = this.form.value;
+    this.periodo = { anio, mes: mes || 0 };
     // 1) Créditos + Motos por sede (endpoint con netting)
     try {
       const [rows, metas] = await Promise.all([
         lastValueFrom(this.ventas.obtenerAvanceSedes(anio, mes || undefined)),
         lastValueFrom(this.ventas.obtenerMetasAvance()),
       ]);
+      if (!vigente()) return;
       this.metas = metas || {};
       this.construir(rows || []);
-    } catch (e) { console.error('Error avance sedes:', e); this.general = []; this.motos = []; }
+    } catch (e) {
+      if (!vigente()) return;
+      console.error('Error avance sedes:', e); this.general = []; this.motos = []; this.recalcTotales(); fallas.push('créditos y motos');
+    }
     // 2) Realzza por tipo_base (neto vs meta_tipo_base)
     try {
       const [rz, metasTb] = await Promise.all([
         lastValueFrom(this.ventas.obtenerVentasRealzzaModulo(anio)),
         lastValueFrom(this.ventas.getMetaTipoBaseAnio(anio)),
       ]);
+      if (!vigente()) return;
       this.rzRows = rz || [];
       this.construirRealzza(rz || [], metasTb || [], anio, mes);
-    } catch (e) { console.error('Error realzza:', e); this.realzza = []; }
+    } catch (e) {
+      if (!vigente()) return;
+      console.error('Error realzza:', e); this.realzza = []; this.rzRows = []; this.recalcRz(); fallas.push('Realzza por fuente');
+    }
     // 3) Sedes por fuente generadora (atribución por derivación; Lambayeque + Ferreñafe)
     try {
       const porSede = await Promise.all(this.SEDES_FUENTE.map(s =>
-        lastValueFrom(this.ventas.listarAtribucionSede(s, anio, mes || undefined)).catch(() => [] as any[])));
+        lastValueFrom(this.ventas.listarAtribucionSede(s, anio, mes || undefined))));
+      if (!vigente()) return;
       this.construirSedesFuente(porSede, anio, mes);
-    } catch (e) { console.error('Error sedes fuente:', e); this.sedesFuente = []; }
+    } catch (e) {
+      if (!vigente()) return;
+      console.error('Error sedes fuente:', e); this.sedesFuente = []; this.recalcTotFuente(); fallas.push('sedes por fuente');
+    }
     // 4) Por vendedor (Realzza / Lambayeque / Ferreñafe) — solo asesores VIGENTES (ACTIVO) del Maestro CAP.
     try {
       const [vr, capL, capF] = await Promise.all([
@@ -112,10 +175,15 @@ export class AvanceMetasComponent implements OnInit {
         this.cap.vendedoresActivos('lambayeque').catch(() => [] as string[]),
         this.cap.vendedoresActivos('ferrenafe').catch(() => [] as string[]),
       ]);
+      if (!vigente()) return;
       // Solo Lambayeque/Ferreñafe se filtran por CAP. Realzza queda con su lógica original (CALL + asesoras con ventas).
       this.capActivos = { lambayeque: capL, ferrenafe: capF };
       this.construirVendedores(vr || [], anio, mes);
-    } catch (e) { console.error('Error vendedores:', e); this.vendedores = []; }
+    } catch (e) {
+      if (!vigente()) return;
+      console.error('Error vendedores:', e); this.vendedores = []; this.porSede = []; fallas.push('vendedores');
+    }
+    if (fallas.length) this.errorCarga = `No se pudo cargar: ${fallas.join(', ')}. Revisa tu conexión e inténtalo de nuevo.`;
     this.isLoading = false;
   }
 
@@ -139,10 +207,10 @@ export class AvanceMetasComponent implements OnInit {
     return (s || '').toString().toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
   }
   private mkFila(vendedor: string, norm: string, o: { leoncito: number; aliados: number }) {
-    const meta = this.metas['metavend:' + norm + ':' + vendedor] || 0;
+    const meta = this.meta('metavend:' + norm + ':' + vendedor);
     const total = o.leoncito + o.aliados;
     return {
-      vendedor, redes: this.metas['madredes:' + norm + ':' + vendedor] || 0, trad: this.metas['madtrad:' + norm + ':' + vendedor] || 0,
+      vendedor, redes: this.meta('madredes:' + norm + ':' + vendedor), trad: this.meta('madtrad:' + norm + ':' + vendedor),
       meta, leoncito: o.leoncito, aliados: o.aliados, total, pct: meta > 0 ? Math.round((total / meta) * 100) : 0,
     };
   }
@@ -221,14 +289,14 @@ export class AvanceMetasComponent implements OnInit {
     if (tipo === 'redes') fila.redes = v; else fila.trad = v;
     sec.tot = this.totSeccion(sec.filas);
     this.sincronizarPorSede();
-    this.ventas.guardarMetaAvance((tipo === 'redes' ? 'madredes:' : 'madtrad:') + sec.sedeNorm + ':' + fila.vendedor, v).subscribe({ error: () => {} });
+    this.guardarMeta((tipo === 'redes' ? 'madredes:' : 'madtrad:') + sec.sedeNorm + ':' + fila.vendedor, v);
   }
   onMetaVendedor(sec: { sedeNorm: string; filas: any[]; tot: any }, fila: { vendedor: string; meta: number; total: number; pct: number }, valor: any): void {
     fila.meta = Number(valor) || 0;
     fila.pct = fila.meta > 0 ? Math.round((fila.total / fila.meta) * 100) : 0;
     sec.tot = this.totSeccion(sec.filas);
     this.sincronizarPorSede();
-    this.ventas.guardarMetaAvance('metavend:' + sec.sedeNorm + ':' + fila.vendedor, fila.meta).subscribe({ error: () => {} });
+    this.guardarMeta('metavend:' + sec.sedeNorm + ':' + fila.vendedor, fila.meta);
   }
 
   /** La venta cuenta en su mes de VENTA aunque después se anule (mes cerrado no cambia). */
@@ -280,7 +348,8 @@ export class AvanceMetasComponent implements OnInit {
       .map(k => {
         const neto = netos.get(k)?.neto || 0;
         // Meta editable manual (metas_avance 'realzza:<tipo_base>') con default del maestro meta_tipo_base.
-        const meta = this.metas['realzza:' + k] ?? metaMap.get(k) ?? 0;
+        const propia = this.meta('realzza:' + k);
+        const meta = this.anual ? 0 : (propia || metaMap.get(k) || 0);
         return { fuente: k, meta, neto, pct: meta > 0 ? Math.round((neto / meta) * 100) : 0 };
       }).filter(f => f.neto !== 0 || f.meta > 0).sort((a, b) => b.neto - a.neto);
     this.recalcRz();
@@ -295,7 +364,7 @@ export class AvanceMetasComponent implements OnInit {
     f.meta = Number(valor) || 0;
     f.pct = f.meta > 0 ? Math.round((f.neto / f.meta) * 100) : 0;
     this.recalcRz();
-    this.ventas.guardarMetaAvance('realzza:' + f.fuente, f.meta).subscribe({ error: () => {} });
+    this.guardarMeta('realzza:' + f.fuente, f.meta);
   }
 
   private construirSedesFuente(porSede: any[][], anio: number, mes: number): void {
@@ -313,7 +382,7 @@ export class AvanceMetasComponent implements OnInit {
       // Cuota EDITABLE por cada fuente (clave 'fuente:<sede>:<fuente>'). El total de sede = suma.
       const fuentes = fuentesBruto.map(f => {
         const neto = Math.round(f.bruto * factor);
-        const cuota = this.metas['fuente:' + norm + ':' + f.fuente] || 0;
+        const cuota = this.meta('fuente:' + norm + ':' + f.fuente);
         return { fuente: f.fuente, neto, cuota, pct: cuota > 0 ? Math.round((neto / cuota) * 100) : 0 };
       }).sort((a, b) => b.neto - a.neto);
       const cuotaTotal = fuentes.reduce((s, f) => s + f.cuota, 0);
@@ -333,23 +402,30 @@ export class AvanceMetasComponent implements OnInit {
     s.cuotaTotal = s.fuentes.reduce((a, x) => a + x.cuota, 0);
     s.pct = s.cuotaTotal > 0 ? Math.round((s.total / s.cuotaTotal) * 100) : 0;
     this.recalcTotFuente();
-    this.ventas.guardarMetaAvance('fuente:' + s.sedeNorm + ':' + f.fuente, f.cuota).subscribe({ error: () => {} });
+    this.guardarMeta('fuente:' + s.sedeNorm + ':' + f.fuente, f.cuota);
   }
 
   private color(norm: string): string { return this.coloresSede[norm] || '#1A5FAD'; }
   /** El campo `sede` de ventas viene como "SEDE RELENOR <NOMBRE>"; se normaliza y se le
    *  quita ese prefijo para matchear el config/color/meta (ej. → "lambayeque"). */
   private normSede(s: string): string { return this.sedeConfig.normalizar(s).replace(/^sederelenor/, ''); }
+  /** Tienda Realzza de una venta: "SEDE REALZZA STORE" y "...CHICLAYO" = Chiclayo ('realzza',
+   *  la clave de siempre), "...PIURA" y "...LIMA" = las tiendas nuevas. */
+  private tiendaRealzza(norm: string): string {
+    if (norm.includes('piura')) return 'realzzapiura';
+    if (norm.includes('lima')) return 'realzzalima';
+    return 'realzza';
+  }
 
   private construir(rows: { sede: string; clase: string; es_moto: boolean; neto: number; ops: number }[]): void {
     const gen = new Map<string, FilaGeneral>();
     const mot = new Map<string, FilaMotos>();
-    const nombre = (norm: string) => norm === 'realzza' ? 'Realzza' : (this.sedeConfig.getConfig(norm)?.nombre ?? norm);
+    const nombre = (norm: string) => norm === 'realzza' ? 'Realzza Chiclayo' : (this.sedeConfig.getConfig(norm)?.nombre ?? norm);
     this.sedeNetoTotal = {};
 
     for (const r of rows) {
       let norm = this.normSede(r.sede);
-      if (norm.includes('realzza')) norm = 'realzza';   // "SEDE REALZZA STORE" → Realzza
+      if (norm.includes('realzza')) norm = this.tiendaRealzza(norm);   // Chiclayo / Piura / Lima
       // Neto REAL por sede (créditos + motos) para cuadrar el cuadro de fuente.
       if (norm) this.sedeNetoTotal[norm] = (this.sedeNetoTotal[norm] || 0) + (Number(r.neto) || 0);
       // Por ahora solo Realzza, Lambayeque y Ferreñafe (SEDES_MOSTRAR).
@@ -357,12 +433,12 @@ export class AvanceMetasComponent implements OnInit {
       // Créditos = TODOS los productos (créditos + motos) por ENTIDAD:
       //   propio = LEONCITO ; aliado = GLOBAL GO / BRILLA / EFECTIVA / etc. (≠ LEONCITO).
       let g = gen.get(norm);
-      if (!g) { g = { sede: nombre(norm), sedeNorm: norm, color: this.color(norm), propio: 0, aliado: 0, total: 0, meta: this.metas['general:' + norm] || 0, pct: 0 }; gen.set(norm, g); }
+      if (!g) { g = { sede: nombre(norm), sedeNorm: norm, color: this.color(norm), propio: 0, aliado: 0, total: 0, meta: this.meta('general:' + norm), pct: 0 }; gen.set(norm, g); }
       if (r.clase === 'PROPIO') g.propio += r.neto; else g.aliado += r.neto;
       // Motos = subconjunto (solo productos moto), mismo split por entidad.
       if (r.es_moto) {
         let f = mot.get(norm);
-        if (!f) { f = { sede: nombre(norm), sedeNorm: norm, color: this.color(norm), propioOps: 0, propioMonto: 0, aliadoOps: 0, aliadoMonto: 0, totalOps: 0, totalMonto: 0, meta: this.metas['motos:' + norm] || 0, pct: 0 }; mot.set(norm, f); }
+        if (!f) { f = { sede: nombre(norm), sedeNorm: norm, color: this.color(norm), propioOps: 0, propioMonto: 0, aliadoOps: 0, aliadoMonto: 0, totalOps: 0, totalMonto: 0, meta: this.meta('motos:' + norm), pct: 0 }; mot.set(norm, f); }
         if (r.clase === 'PROPIO') { f.propioOps += r.ops; f.propioMonto += r.neto; }
         else { f.aliadoOps += r.ops; f.aliadoMonto += r.neto; }
       }
@@ -389,13 +465,13 @@ export class AvanceMetasComponent implements OnInit {
     f.meta = Number(valor) || 0;
     f.pct = f.meta > 0 ? Math.round((f.total / f.meta) * 100) : 0;
     this.recalcTotales();
-    this.ventas.guardarMetaAvance('general:' + f.sedeNorm, f.meta).subscribe({ error: () => {} });
+    this.guardarMeta('general:' + f.sedeNorm, f.meta);
   }
   onMetaMotos(f: FilaMotos, valor: any): void {
     f.meta = Number(valor) || 0;   // meta en # de operaciones
     f.pct = f.meta > 0 ? Math.round((f.totalOps / f.meta) * 100) : 0;
     this.recalcTotales();
-    this.ventas.guardarMetaAvance('motos:' + f.sedeNorm, f.meta).subscribe({ error: () => {} });
+    this.guardarMeta('motos:' + f.sedeNorm, f.meta);
   }
 
   soles(n: number): string { return 'S/ ' + Math.round(n || 0).toLocaleString('es-PE'); }

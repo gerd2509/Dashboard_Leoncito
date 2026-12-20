@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../services/auth.service';
-import { SedeConfigService } from '../../services/sede-config.service';
+import { SedeConfigService, sedeAbierta } from '../../services/sede-config.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { RegistroGestionService, GestionPayload, GestionRealzzaPayload, GestionCallPayload } from '../../services/registro-gestion.service';
 import { ASESORES_CALL } from '../../shared/asesores';
@@ -176,7 +176,8 @@ export class RegistroGestionComponent implements OnInit {
   readonly rzMotivoNoContacto = RZ_MOTIVO_NO_CONTACTO;
 
   // Catálogos Call (comparte varios con Realzza)
-  readonly callSedes = CALL_SEDES;
+  // Las sedes cerradas ya no se ofrecen para registrar (siguen en el histórico).
+  readonly callSedes = CALL_SEDES.filter(s => sedeAbierta(s));
   readonly callTipoCliente = CALL_TIPO_CLIENTE;
   readonly callMedio = CALL_MEDIO;
   readonly callResultado = RZ_RESULTADO;
@@ -239,7 +240,7 @@ export class RegistroGestionComponent implements OnInit {
   }
 
   private iniciar(): void {
-    this.sedes = this.sedeCfg.getSedesConGestionCall().sort((a, b) => a.nombre.localeCompare(b.nombre));
+    this.sedes = this.sedeCfg.getSedesConGestionCall().filter(s => this.sedeCfg.sedeAbierta(s.key)).sort((a, b) => a.nombre.localeCompare(b.nombre));
     const u = this.auth.getUsuario();
     const key = this.sedeCfg.normalizar(u?.sede ?? '');
     const rol = (u?.rol || '').toString().toLowerCase();

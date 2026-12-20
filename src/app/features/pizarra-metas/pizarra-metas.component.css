@@ -185,3 +185,5 @@ td.is-avance .cell-inp { color: var(--pz-avance); }
 @media (max-width: 900px) {
   .pz-kpis { grid-template-columns: repeat(2, 1fr); }
 }
+
+.pz-saved.err { color: #c62828; }

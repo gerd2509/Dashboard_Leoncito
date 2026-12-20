@@ -72,3 +72,5 @@
 .pct.ok   { background: #e4f1e4; color: #2E7D32; }
 .pct.warn { background: #fdf0dd; color: #B15200; }
 .pct.low  { background: #fde8e8; color: #C62828; }
+
+.am-nota { margin: 8px 0 12px; padding: 9px 14px; border-radius: 10px; background: #eef3fb; color: #2a3f6b; font-size: 13px; font-weight: 600; }

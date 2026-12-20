@@ -8,12 +8,14 @@ import { DxDataGridComponent } from 'devextreme-angular';
 import { ExcelExportService } from '../../../services/excel/excel.service';
 import { AuthService } from '../../../services/auth.service';
 import { SedeConfigService } from '../../../services/sede-config.service';
+import { CapSedesService } from '../../../services/cap-sedes.service';
+import { AvisoErrorComponent } from '../../../shared/aviso-error/aviso-error.component';
 
 import { CargaComponent } from '../../../shared/skeleton/carga.component';
 
 @Component({
   selector: 'app-gestion-sede',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, AvisoErrorComponent],
   templateUrl: './gestion-sede.component.html',
   styleUrl: './gestion-sede.component.css'
 })
@@ -22,6 +24,7 @@ export class GestionSedeComponent implements OnInit {
   protected excelService = inject(ExcelExportService);
   protected auth         = inject(AuthService);
   protected sedeConfig   = inject(SedeConfigService);
+  private cap            = inject(CapSedesService);
 
   formGestion: UntypedFormGroup;
   dataFiltrada: any[] = [];
@@ -31,6 +34,8 @@ export class GestionSedeComponent implements OnInit {
   protected currentFilter = 'auto';
 
   isLoading = false;
+  errorCarga = '';
+  private capPorSede: Record<string, string[]> = {};   // vendedores ACTIVOS del CAP por sede
 
   // Combos
   sedesDisponibles: { key: string; nombre: string }[] = [];
@@ -51,17 +56,18 @@ export class GestionSedeComponent implements OnInit {
   async ngOnInit() {
     // Determinar sedes disponibles según el usuario
     const u = this.auth.getUsuario();
-    const esGlobal = !u || u.rol === 'admin' || ['todas', 'call'].includes(u.sede.toLowerCase());
+    const sedesU = this.auth.sedesUsuario();
+    const esGlobal = !u || u.rol === 'admin' || this.sedeConfig.incluyeTodas(sedesU);
 
     if (esGlobal) {
       this.sedesDisponibles = this.sedeConfig.getSedesConGestionCall();
     } else {
-      const cfg = this.sedeConfig.getConfig(u.sede);
-      this.sedesDisponibles = cfg
-        ? [{ key: this.sedeConfig.normalizar(u.sede), nombre: cfg.nombre }]
-        : [];
-      this.bloquearSede = true;
+      // Una o varias sedes/zonas asignadas (las zonas se expanden a sus sedes).
+      const fisicas = this.sedeConfig.expandirSedes(sedesU);
+      this.sedesDisponibles = this.sedeConfig.getSedesConGestionCall().filter(s => fisicas.includes(s.key));
+      this.bloquearSede = this.sedesDisponibles.length <= 1;
     }
+    await this.cargarCap();
 
     // Sede inicial = primera disponible
     const sedesIniciales = this.sedesDisponibles[0] ? [this.sedesDisponibles[0].key] : [];
@@ -78,8 +84,9 @@ export class GestionSedeComponent implements OnInit {
     await this.cargarData();
   }
 
-  private async cargarData(): Promise<void> {
+  async cargarData(): Promise<void> {
     this.isLoading = true;
+    this.errorCarga = '';
     try {
       const { fechaInicio, fechaFin } = this.formGestion.value;
       const desde = fechaInicio || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -89,11 +96,13 @@ export class GestionSedeComponent implements OnInit {
       const sedekeys: string[] = (this.formGestion.value.sedes || [])
         .map((k: string) => this.sedeConfig.normalizar(this.sedeConfig.getConfig(k)?.valorSede || k));
       this.listData = await lastValueFrom(this.service.getGestionSedesDB({ desde, hasta, sedekeys }));
+      this.actualizarComboAsesores(this.formGestion.value.sedes || []);
       this.aplicarFiltros();
     } catch (e) {
       console.error('Error al cargar datos de sedes:', e);
       this.listData = [];
       this.dataFiltrada = [];
+      this.errorCarga = 'No se pudo cargar la gestión de sedes. Revisa tu conexión e inténtalo de nuevo.';
     } finally {
       this.isLoading = false;
     }
@@ -175,13 +184,22 @@ export class GestionSedeComponent implements OnInit {
     this.cargarData();
   }
 
+  /** Vendedores ACTIVOS del CAP de las sedes del usuario (si el CAP falla, solo los de la data). */
+  private async cargarCap(): Promise<void> {
+    const out: Record<string, string[]> = {};
+    await Promise.all(this.sedesDisponibles.map(async s => {
+      out[s.key] = await this.cap.vendedoresActivos(s.key).catch(() => [] as string[]);
+    }));
+    this.capPorSede = out;
+  }
+
+  // Combo de asesor = vendedores activos del CAP + quien aparezca en lo cargado (así salen
+  // también los que ya renunciaron pero tienen gestiones en el rango).
   private actualizarComboAsesores(sedeKeys: string[]): void {
     const set = new Set<string>();
-    for (const k of sedeKeys) {
-      const cfg = this.sedeConfig.getConfig(k);
-      (cfg?.asesores || []).forEach(a => set.add(a));
-    }
-    this.asesores = Array.from(set);
+    for (const k of sedeKeys) (this.capPorSede[k] || []).forEach(a => set.add(a.trim().toUpperCase()));
+    this.listData.forEach(r => { const a = (r['ASESOR'] || '').toString().trim().toUpperCase(); if (a) set.add(a); });
+    this.asesores = Array.from(set).sort();
   }
 
   exportar(): void {

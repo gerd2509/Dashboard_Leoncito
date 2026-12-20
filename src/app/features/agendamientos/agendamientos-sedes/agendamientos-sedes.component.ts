@@ -10,10 +10,11 @@ import { DxDataGridComponent } from 'devextreme-angular';
 import { lastValueFrom } from 'rxjs';
 
 import { CargaComponent } from '../../../shared/skeleton/carga.component';
+import { AvisoErrorComponent } from '../../../shared/aviso-error/aviso-error.component';
 
 @Component({
   selector: 'app-agendamientos-sedes',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, AvisoErrorComponent],
   templateUrl: './agendamientos-sedes.component.html',
   styleUrl: './agendamientos-sedes.component.css'
 })
@@ -30,6 +31,7 @@ export class AgendamientosSedesComponent implements OnInit {
   datosFiltrados: any[] = [];
   datosOriginales: any[] = [];
   isLoading = false;
+  errorCarga = '';
 
   // ── Sede ──
   esAdmin = false;
@@ -51,13 +53,7 @@ export class AgendamientosSedesComponent implements OnInit {
 
   async ngOnInit() {
     this.configurarSedeSegunUsuario();
-    this.isLoading = true;
-    try {
-      this.datosOriginales = await lastValueFrom(this.service.getSheetDataFerre());
-      this.recalcular();   // carga automática al entrar (sin pulsar "Actualizar")
-    } finally {
-      this.isLoading = false;
-    }
+    await this.actualizar();   // carga automática al entrar (sin pulsar "Actualizar")
   }
 
   // admin / 'todas' → todas las sedes; usuario → solo su(s) sede(s) asignada(s).
@@ -92,12 +88,6 @@ export class AgendamientosSedesComponent implements OnInit {
     return this.sedeCfg.getConfig(this.sedeKey)?.nombre ?? this.sedeKey;
   }
 
-  // Columna de asesor en el form por sede: 'ASESOR FERREÑAFE' / 'ASESOR MOTUPE'
-  get columnaAsesor(): string {
-    const cfg = this.sedeCfg.getConfig(this.sedeKey);
-    return cfg ? `ASESOR ${cfg.valorSede.toUpperCase()}` : 'ASESOR';
-  }
-
   soloFecha = (d: any) => d['Marca temporal']?.split(' ')[0] ?? '';
 
   parseFecha(fechaStr: string): Date | null {
@@ -108,10 +98,10 @@ export class AgendamientosSedesComponent implements OnInit {
     return new Date(anio, mes - 1, dia, hora, minuto, segundo);
   }
 
-  // Filas que pertenecen a la sede seleccionada (su columna de asesor tiene valor)
+  // Filas de la sede seleccionada (columna SEDE de la BD, sin importar mayúsculas/tildes).
   private filasDeSede(): any[] {
-    const col = this.columnaAsesor;
-    return this.datosOriginales.filter(r => (r[col] ?? '').toString().trim() !== '');
+    return this.datosOriginales.filter(r =>
+      this.sedeCfg.normalizar(r['SEDE'] ?? '') === this.sedeKey && (r['ASESOR'] ?? '').toString().trim() !== '');
   }
 
   evaluarEstadoString(fila: any, agendamientos: any[]): string {
@@ -161,7 +151,6 @@ export class AgendamientosSedesComponent implements OnInit {
     const anio = fechaSeleccionada.getFullYear();
     const fechaSel = `${dia}/${mes}/${anio}`;
 
-    const col = this.columnaAsesor;
     const filasSede = this.filasDeSede();
 
     const agendamientosDelDia = filasSede.filter((d: any) => {
@@ -171,25 +160,31 @@ export class AgendamientosSedesComponent implements OnInit {
       const fechaInteres = `${dDia.padStart(2, '0')}/${dMes.padStart(2, '0')}/${dAnio}`;
       const motivo = (d['MOTIVO INTERÉS'] || '').trim().toUpperCase();
       // Si es vendedor, solo sus propios agendamientos (por su columna de asesor de sede).
-      const esMio = !this.esVendedor || (d[col] || '').toString().toUpperCase().trim() === this.miAsesor;
+      const esMio = !this.esVendedor || (d['ASESOR'] || '').toString().toUpperCase().trim() === this.miAsesor;
       return esMio && fechaInteres === fechaSel && motivo === 'CONSULTARÁ - AGENDAR PARA RESPUESTA (INTERNO)';
     });
 
+    // El estado se evalúa con TODAS las gestiones del DNI (de cualquier asesor o sede; las
+    // de otro asesor le llegan al vendedor solo con fecha/DNI/resultado), no solo las suyas.
     this.datosFiltrados = agendamientosDelDia.map(fila => ({
       ...fila,
-      asesor: (fila[col] ?? '').toString().trim(),
-      estadoAgendamiento: this.evaluarEstadoString(fila, filasSede),
+      asesor: (fila['ASESOR'] ?? '').toString().trim(),
+      estadoAgendamiento: this.evaluarEstadoString(fila, this.datosOriginales),
     }));
   }
 
   async actualizar() {
     if (!this.formAgendamientos.value.fechaGestion) return;
     this.isLoading = true;
+    this.errorCarga = '';
     try {
-      this.datosOriginales = await lastValueFrom(this.service.getSheetDataFerre());
+      this.datosOriginales = await lastValueFrom(this.service.getCallSedesDB());
       this.recalcular();
     } catch (error) {
       console.error('Error al actualizar agendamientos de sedes:', error);
+      this.datosOriginales = [];
+      this.datosFiltrados = [];
+      this.errorCarga = 'No se pudieron cargar los agendamientos. Revisa tu conexión e inténtalo de nuevo.';
     } finally {
       this.isLoading = false;
     }

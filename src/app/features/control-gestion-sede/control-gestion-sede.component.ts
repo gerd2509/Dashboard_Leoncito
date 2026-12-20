@@ -217,19 +217,10 @@ export class ControlGestionSedeComponent implements OnInit, OnDestroy {
   private valoresPctLlamadas: number[] = [];
   private valoresPctCartas: number[] = [];
 
-  // Sedes cerradas: dejan de aparecer en este módulo desde su fecha de cierre en
-  // adelante, pero SIGUEN saliendo si se elige un día anterior (histórico real de
-  // cuando sí operaban) — por eso no se borran de SedeConfigService (ese es
-  // compartido por toda la app y rompería el histórico de otros módulos también).
-  private readonly SEDES_CERRADAS_DESDE = new Map<string, Date>([
-    ['chongoyape', new Date(2026, 10, 1)],
-    ['oyotun', new Date(2026, 10, 1)],
-    ['cayalti', new Date(2026, 10, 1)],
-    ['jayanca', new Date(2026, 10, 1)],
-  ]);
+  // Sedes cerradas: dejan de aparecer desde su fecha de cierre, pero SIGUEN saliendo si
+  // se elige un día anterior. La lista de cierres vive en SedeConfigService.
   private sedeSigueAbierta(key: string, fecha: Date): boolean {
-    const cierre = this.SEDES_CERRADAS_DESDE.get(key);
-    return !cierre || fecha < cierre;
+    return this.sedeConfig.sedeAbierta(key, fecha);
   }
 
   /** Aviso visible si falla la carga; `sinDatos` = además no hay nada que mostrar de esa fecha. */
