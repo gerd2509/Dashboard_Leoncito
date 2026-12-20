@@ -170,7 +170,7 @@ export class Seguimiento135Component {
     // Ventas efectivas por DNI → set de ASESORES que cerraron esa venta (por DNI).
     const ventaByDni = new Map<string, Set<string>>();
     for (const v of (ven || [])) {
-      if (this.canal === 'realzza' && +v.mes_cv !== mes) continue;
+      if (this.canal === 'realzza' && (+v.mes_cv !== mes || +v.anio_cv !== anio)) continue;
       const est = (v.estado_venta || '').toString().toUpperCase();
       if (est.includes('NOTA DE') || est.includes('INCAUTAC')) continue;
       if ((Number(v.monto_consolidado) || 0) <= 0) continue;

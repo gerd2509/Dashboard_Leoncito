@@ -16,6 +16,7 @@ import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { AuditoriaKommoService, LoteAuditoria, LeadAuditoria, ResultadoAuditoria } from '../../services/auditoria-kommo.service';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 import { AuthService } from '../../services/auth.service';
+import { aniosDisponibles } from '../../shared/anios';
 
 type TiendaRealzza = 'REALZZA' | 'REALZZA PIURA' | 'REALZZA LIMA';
 
@@ -105,7 +106,7 @@ export class ListadoKommoRealzzaComponent implements OnInit, OnDestroy {
   // llega la data, así tampoco cuentan en los resúmenes por embudo/día de abajo.
   private readonly EMBUDOS_EXCLUIDOS = new Set(['ANA RUT', 'EMBUDO DE VENTAS', 'ANYELA I AV7', 'NATALY AV2']);
 
-  readonly anios = [2025, 2026];
+  readonly anios = aniosDisponibles();
   readonly meses = [
     { v: 1, t: 'Enero' }, { v: 2, t: 'Febrero' }, { v: 3, t: 'Marzo' },
     { v: 4, t: 'Abril' }, { v: 5, t: 'Mayo' }, { v: 6, t: 'Junio' }, { v: 7, t: 'Julio' },

@@ -16,7 +16,8 @@ import { esSedeRealzza, tiendaDeSedeRealzza } from './canal-usuario';
  *  • Venta "sin derivación" (no CALL, no extranjero, sin atribución manual): suma al cierre
  *    de la tienda, NO al asesor.
  *  • Fila CALL: Patricia siempre; las 6 de Call Center hasta oct-2026; y toda venta con
- *    tipo base CALL. Fila BRILLA: el grupo Brilla.
+ *    tipo base CALL. Fila BRILLA: el grupo Brilla. La fila CALL suma al cierre pero su bono
+ *    NO se paga en Realzza: se paga en la sección Call (bonoDeFilaRz).
  *  • Cierre de la tienda = todo lo vendido físicamente en ella − sus NC del período
  *    (= KPI "Monto real ventas" de Ventas Realzza).
  */
@@ -189,6 +190,12 @@ export function bonoRealzza(tienda: string, proyeccion: number): number {
   if (!proyeccion || proyeccion < (nueva ? 12000 : 10000)) return 0;
   for (const [monto, bono] of tabla) if (proyeccion >= monto) return bono;
   return 0;
+}
+
+/** Bono de una fila: la fila CALL NO se paga en Realzza (null) — su bono sale, completo, de
+ *  la sección Call (Ventas Call / Pago de Bonos), que ya incluye esas mismas ventas. */
+export function bonoDeFilaRz(clave: string, tienda: string, proyeccion: number): number | null {
+  return clave === 'CALL' ? null : bonoRealzza(tienda, proyeccion);
 }
 
 /**

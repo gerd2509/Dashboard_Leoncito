@@ -15,9 +15,10 @@ import { TIENDAS_REALZZA, esGestorTiendaRealzza, esSedeRealzza, tiendaDeSedeReal
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { AsesoresPorTienda, NOMBRE_CORTO_PIURA } from '../../shared/asesores-por-tienda';
 import { ASESORES_CALL_CENTER_CARTERA } from '../../shared/asesores';
-import { VentaBonoRz, ventaBonoDesdeFila, calcularBonosRealzza, bonoRealzza, proyeccionRealzza, esOrfanaRz } from '../../shared/bonos-realzza';
+import { VentaBonoRz, ventaBonoDesdeFila, calcularBonosRealzza, bonoRealzza, bonoDeFilaRz, proyeccionRealzza, esOrfanaRz } from '../../shared/bonos-realzza';
 import { forkJoin, of, OperatorFunction } from 'rxjs';
 import { catchError } from 'rxjs/operators';
+import { sinRepetidas } from '../../shared/cierre-mes';
 
 @Component({
   selector: 'app-ventas-campo',
@@ -411,7 +412,8 @@ export class VentasCampoComponent implements OnInit {
     const metasReq = yrs.map(a => this.ventasSvc.getMetaTipoBaseAnio(a).pipe(avisar('metas')));
     forkJoin({ ventas: forkJoin(ventasReq), margen: forkJoin(margenReq), evo: evoReq, metas: forkJoin(metasReq) }).subscribe({
       next: ({ ventas, margen, evo, metas }) => {
-        this.procesarBD(([] as any[]).concat(...ventas), ([] as any[]).concat(...margen));
+        // Rango que cruza de año: la venta de diciembre anulada en enero llega dos veces.
+        this.procesarBD(sinRepetidas(([] as any[]).concat(...ventas)), ([] as any[]).concat(...margen));
         this.setMetasTipoBase(([] as any[]).concat(...metas));   // pobla metasPorMes desde la BD
         this.setEvolutivo(evo);        // gráfico evolutivo (neto por mes) desde ventas_realzza
         this.generarMesesGlobalGo();   // arma el selector de Mes + filtroGlobalGo (Detalle Global GO)
@@ -2140,13 +2142,16 @@ export class VentasCampoComponent implements OnInit {
         TICKET: f.ops > 0 ? Math.round(f.ventas / f.ops) : 0,
         TICKETDIARIO: (esPasado || mesCompleto) ? netoPos / diasMesSel : netoPos / diasTranscurridos,
         PROYECCION: proyeccion,
-        BONO: bonoRealzza(tienda, proyeccion),
+        BONO: bonoDeFilaRz(f.clave, tienda, proyeccion),
       };
     });
-    this.bonosTot = { ...res.totales, bono: this.tablaBonosAsesor.reduce((s, r) => s + r.BONO, 0) };
+    this.bonosTot = { ...res.totales, bono: this.tablaBonosAsesor.reduce((s, r) => s + (r.BONO || 0), 0) };
     this.bonosCierre = res.cierre;
     this.bonosSinDeriv = res.sinDerivacion;
   }
+
+  /** Fila CALL: su venta se ve aquí, pero el bono se paga en la sección Call. */
+  textoBono = (c: any): string => c.value === null ? 'Se paga en Call' : c.valueText;
 
   onCellPreparedBonos(e: any) {
     if (e.rowType === 'header') {

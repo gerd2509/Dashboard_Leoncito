@@ -11,6 +11,7 @@ import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms
 import { DxDataGridComponent } from 'devextreme-angular';
 import { forkJoin } from 'rxjs';
 import * as XLSX from 'xlsx';
+import { sinRepetidas } from '../../shared/cierre-mes';
 
 interface ResumenSede {
   SedeKey: string;
@@ -42,7 +43,7 @@ export class VentasSedesComponent implements OnInit {
   // Carga de datos desde PostgreSQL (reemplaza la importación de Excel).
   cargando = false;
   errorCarga = '';
-  private anioCargado = 0;
+  private aniosCargados = '';   // años del rango ya traídos ('2026' o '2026,2027')
 
   formVentas: UntypedFormGroup;
 
@@ -239,12 +240,12 @@ export class VentasSedesComponent implements OnInit {
   }
 
   /**
-   * Trae las ventas del año seleccionado desde PostgreSQL y las reparte en
+   * Trae las ventas de TODOS los años del rango desde PostgreSQL y las reparte en
    * dataVentas / dataNotasCredito / dataIncautaciones / dataGlobalGo (misma
    * estructura que producía la importación de Excel). Luego aplica los filtros.
    */
-  cargarVentas(anio?: number): void {
-    const y = anio ?? new Date(this.formVentas.value.fechaFin).getFullYear();
+  cargarVentas(): void {
+    const anios = this.aniosDelRango();
     // Usuario con sede(s) fija(s): pide al server SOLO su(s) sede(s) → no baja las 10
     // sedes del año (menos egress/payload). El admin/global sigue trayendo todas para
     // el resumen general. Las claves ya están normalizadas (coinciden con el backend).
@@ -252,15 +253,16 @@ export class VentasSedesComponent implements OnInit {
     this.cargando = true;
     this.errorCarga = '';
     forkJoin({
-      ventas: this.ventasSvc.obtenerVentas(y, { sedekeys: sk, lite: true }),   // solo columnas usadas
-      margen: this.ventasSvc.obtenerMargen(y, { sedekeys: sk, lite: true }),
+      ventas: forkJoin(anios.map(y => this.ventasSvc.obtenerVentas(y, { sedekeys: sk, lite: true, refact: true }))),   // solo columnas usadas
+      margen: forkJoin(anios.map(y => this.ventasSvc.obtenerMargen(y, { sedekeys: sk, lite: true }))),
       evo: this.ventasSvc.obtenerEvolutivoSedes(),
     }).subscribe({
       next: ({ ventas, margen, evo }) => {
-        this.procesarFilasBackend(ventas || []);
-        this.procesarMargenBackend(margen || []);
+        // Una venta de diciembre anulada en enero llega en los dos años → una sola vez.
+        this.procesarFilasBackend(sinRepetidas(ventas.flatMap(x => x || [])));
+        this.procesarMargenBackend(margen.flatMap(x => x || []));
         this.evolutivoRaw = evo || [];   // neto mensual por sede (todos los años)
-        this.anioCargado = y;
+        this.aniosCargados = anios.join(',');
         this.cargando = false;
         this.construirSedesDisponibles();
         this.aplicarFiltros();
@@ -270,6 +272,19 @@ export class VentasSedesComponent implements OnInit {
         this.errorCarga = err?.error?.message ?? 'No se pudo cargar la información de ventas desde la base.';
       },
     });
+  }
+
+  /** Años que toca el rango elegido (p. ej. 01-dic a 15-ene → [2026, 2027]). */
+  private aniosDelRango(): number[] {
+    const fin = new Date(this.formVentas.value.fechaFin).getFullYear();
+    const ini = Math.min(new Date(this.formVentas.value.fechaInicio).getFullYear(), fin);
+    return Array.from({ length: fin - ini + 1 }, (_, i) => ini + i);
+  }
+
+  /** ¿El mes (año, mes 1-12) cae dentro de los meses que abarca el rango? */
+  private mesEnRango(anio: number, mes: number, ini: Date, fin: Date): boolean {
+    const k = anio * 12 + mes;
+    return k >= ini.getFullYear() * 12 + ini.getMonth() + 1 && k <= fin.getFullYear() * 12 + fin.getMonth() + 1;
   }
 
   /** Convierte las filas de margen_ventas a la forma que usa Ventas por Línea Real. */
@@ -406,7 +421,9 @@ export class VentasSedesComponent implements OnInit {
           TipoCredito: row.tipo_credito,
           TipoProducto: row.estado_tipo_producto, // aproximación (la fuente no trae TipoProducto)
           Fuente: (row.atrib_fuente_sede || '').toString().trim().toUpperCase(),  // fuente generadora (atribución sedes)
-          NoCuenta: this.esVentaNoCuenta(estadoVenta, row.anio_cv, row.mes_cv, row.anio_af, row.mes_af),
+          // Refacturación de una NC de un mes anterior: se ve en el detalle, pero no es otra operación.
+          EsAnulada: this.esVentaNoCuenta(estadoVenta, row.anio_cv, row.mes_cv, row.anio_af, row.mes_af),
+          NoCuenta: !!row.es_refacturacion || this.esVentaNoCuenta(estadoVenta, row.anio_cv, row.mes_cv, row.anio_af, row.mes_af),
         });
       }
 
@@ -684,10 +701,9 @@ export class VentasSedesComponent implements OnInit {
 
   actualizarFiltros(): void {
     if (!this.formVentas.valid) return;
-    // Si cambió el año de la fecha fin, recargamos desde la base; si no, solo re-filtramos.
-    const anio = new Date(this.formVentas.value.fechaFin).getFullYear();
-    if (anio !== this.anioCargado) {
-      this.cargarVentas(anio);
+    // Si cambiaron los años del rango, recargamos desde la base; si no, solo re-filtramos.
+    if (this.aniosDelRango().join(',') !== this.aniosCargados) {
+      this.cargarVentas();
     } else {
       this.aplicarFiltros();
     }
@@ -812,22 +828,19 @@ export class VentasSedesComponent implements OnInit {
    * refacturación: siempre restan del monto de ventas.
    */
   private calcularIncautacionesFecha(fechaInicio: Date, fechaFin: Date): void {
-    const anioSeleccionado = fechaFin.getFullYear();
-    const mesSeleccionado = fechaFin.getMonth() + 1;
-
     this.incFecha = this.dataIncautaciones
       .filter(inc => {
         const tieneAF = inc.AñoAF > 0 && inc.MesAF > 0;
-        if (tieneAF) return inc.AñoAF === anioSeleccionado && inc.MesAF === mesSeleccionado;
+        if (tieneAF) return this.mesEnRango(inc.AñoAF, inc.MesAF, fechaInicio, fechaFin);
         const fechaInc = inc.FECHAVENTA as Date;
         return fechaInc >= fechaInicio && fechaInc <= fechaFin;
       })
       .map(inc => {
-        // Incautación del MISMO mes = su venta (CV) cae en el mes en curso → se
-        // suma al total y su incautación la resta (netea a 0). Las "arrastradas"
-        // (venta de un mes anterior incautada este mes) solo restan.
+        // Incautación cuya venta (CV) también cae en los meses del rango → se suma
+        // al total y su incautación la resta (netea a 0). Las "arrastradas" (venta
+        // de un mes anterior al rango, aunque sea de otro año) solo restan.
         const fInc = inc.FECHAVENTA as Date;
-        const ventaDelMes = fInc.getFullYear() === anioSeleccionado && fInc.getMonth() + 1 === mesSeleccionado;
+        const ventaDelMes = this.mesEnRango(fInc.getFullYear(), fInc.getMonth() + 1, fechaInicio, fechaFin);
         return { ...inc, ventaDelMes };
       });
   }
@@ -850,34 +863,33 @@ export class VentasSedesComponent implements OnInit {
    * La refacturación se detecta dentro de la misma sede para evitar cruces.
    */
   private calcularNotasCreditoFecha(fechaInicio: Date, fechaFin: Date): void {
-    const anioSeleccionado = fechaFin.getFullYear();
-    const mesSeleccionado = fechaFin.getMonth() + 1;
-
     this.ncFecha = this.dataNotasCredito
       .filter(nc => {
         const tieneAF = nc.AñoAF > 0 && nc.MesAF > 0;
-        if (tieneAF) return nc.AñoAF === anioSeleccionado && nc.MesAF === mesSeleccionado;
+        if (tieneAF) return this.mesEnRango(nc.AñoAF, nc.MesAF, fechaInicio, fechaFin);
         const fechaNC = nc.FECHAVENTA as Date;
         return fechaNC >= fechaInicio && fechaNC <= fechaFin;
       })
       .map(nc => {
-        // La refacturación SOLO cuenta si la NC es del mes en curso Y su venta
-        // nueva también. Una NC de un mes anterior (arrastrada por AF al mes en
-        // curso) refacturada ahora NO es refacturación → simplemente se resta.
+        // La refacturación SOLO cuenta si la NC es del mismo mes de su venta Y la
+        // venta nueva también. Una NC de un mes anterior (arrastrada por AF)
+        // refacturada después NO es refacturación → simplemente se resta.
         const fNC = nc.FECHAVENTA as Date;
-        const ncDelMes = fNC.getFullYear() === anioSeleccionado && fNC.getMonth() + 1 === mesSeleccionado;
+        const ventaEnRango = this.mesEnRango(fNC.getFullYear(), fNC.getMonth() + 1, fechaInicio, fechaFin);
+        const ncDelMes = ventaEnRango && (!nc.AñoAF || !nc.MesAF
+          || (nc.AñoAF === fNC.getFullYear() && nc.MesAF === fNC.getMonth() + 1));
         const esRefacturacion = ncDelMes && !!nc.DocIdentidad && this.dataVentas.some(v => {
           if (v.SedeKey !== nc.SedeKey) return false;
           if (v.DocIdentidad !== nc.DocIdentidad) return false;
           if (v.IDVENTA === nc.IDVENTA) return false;
           if (v.FECHAVENTA < nc.FECHAVENTA) return false;
-          // La venta refacturada debe pertenecer al mes que se está viendo.
+          // La venta refacturada debe pertenecer al mismo mes.
           const f = v.FECHAVENTA as Date;
-          return f.getFullYear() === anioSeleccionado && f.getMonth() + 1 === mesSeleccionado;
+          return f.getFullYear() === fNC.getFullYear() && f.getMonth() === fNC.getMonth();
         });
         return {
           ...nc,
-          ventaDelMes: ncDelMes,
+          ventaDelMes: ventaEnRango,
           esRefacturacion,
           MontoRefacturacion: esRefacturacion ? nc.MontoConsolidado : 0
         };
@@ -991,7 +1003,7 @@ export class VentasSedesComponent implements OnInit {
 
   /** filtroVentas sin las anuladas — grilla de detalle de ventas. */
   get filtroVentasDetalle(): any[] {
-    if (this._detSrc !== this.filtroVentas) { this._detSrc = this.filtroVentas; this._det = this.filtroVentas.filter(v => !v.NoCuenta); }
+    if (this._detSrc !== this.filtroVentas) { this._detSrc = this.filtroVentas; this._det = this.filtroVentas.filter(v => !(v.EsAnulada ?? v.NoCuenta)); }
     return this._det;
   }
   private _detSrc: any[] | null = null;

@@ -1,7 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
-import { forkJoin, lastValueFrom, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { lastValueFrom } from 'rxjs';
+import { custom } from 'devextreme/ui/dialog';
 import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
@@ -13,8 +13,9 @@ import { BonosManualesService, BonoManual } from '../../services/bonos-manuales.
 import { AuthService } from '../../services/auth.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { ASESORES_CALL } from '../../shared/asesores';
-import { VentaBonoRz, ventaBonoDesdeFila, calcularBonosRealzza, bonoRealzza, proyeccionRealzza } from '../../shared/bonos-realzza';
+import { VentaBonoRz, ventaBonoDesdeFila, calcularBonosRealzza, bonoDeFilaRz, proyeccionRealzza } from '../../shared/bonos-realzza';
 import { AsesoresPorTienda } from '../../shared/asesores-por-tienda';
+import { aniosDisponibles } from '../../shared/anios';
 
 type TiendaRealzza = 'REALZZA' | 'REALZZA PIURA' | 'REALZZA LIMA';
 type Canal = 'CALL' | TiendaRealzza;
@@ -31,6 +32,7 @@ interface FilaBono {
   manuales: BonoManual[];
   totalManual: number;
   totalPagar: number;
+  pagaEnCall?: boolean;     // fila CALL CENTER de Realzza: su bono se paga en la sección Call
   esSupervisor?: boolean;   // fila agregada desde el CAP (supervisor sin venta propia) — no vendedor
   esLogistico?: boolean;    // fila agregada a mano (logística, no está en el CAP) — no vendedor
   esPrimerSupervisor?: boolean;   // primera fila del grupo "SUPERVISORES" (para el separador)
@@ -92,7 +94,7 @@ export class PagoBonosComponent implements OnInit {
   private cap = inject(CapSedesService);
 
   form: UntypedFormGroup;
-  readonly anios = [2025, 2026];
+  readonly anios = aniosDisponibles();
   readonly meses = [
     { v: 1, t: 'Enero' }, { v: 2, t: 'Febrero' }, { v: 3, t: 'Marzo' },
     { v: 4, t: 'Abril' }, { v: 5, t: 'Mayo' }, { v: 6, t: 'Junio' }, { v: 7, t: 'Julio' },
@@ -156,11 +158,11 @@ export class PagoBonosComponent implements OnInit {
     try {
       const tiendas = new AsesoresPorTienda(this.cap);
       const [manuales, ventasCall, ventasRealzza, , supervisores] = await Promise.all([
-        lastValueFrom(this.bonosSrv.listar(this.form.value.anio, this.form.value.mes).pipe(catchError(() => of([] as BonoManual[])))),
-        lastValueFrom(this.ventasSrv.obtenerVentasCanal('call', { anio }).pipe(catchError(() => of([] as any[])))),
+        lastValueFrom(this.bonosSrv.listar(this.form.value.anio, this.form.value.mes)),
+        lastValueFrom(this.ventasSrv.obtenerVentasCanal('call', { anio })),
         // El endpoint trae las ventas del año Y las NC afectadas en el año (anio_af), así
         // una NC de enero sobre una venta de diciembre también resta en su mes.
-        lastValueFrom(this.ventasSrv.obtenerVentasRealzzaModulo(anio).pipe(catchError(() => of([] as any[])))),
+        lastValueFrom(this.ventasSrv.obtenerVentasRealzzaModulo(anio)),
         tiendas.cargar(),
         this.cargarSupervisoresRealzza(),
       ]);
@@ -198,7 +200,7 @@ export class PagoBonosComponent implements OnInit {
   private async recargarBonosManuales(): Promise<void> {
     const { anio, mes } = this.form.value;
     try {
-      this.bonosManuales = await lastValueFrom(this.bonosSrv.listar(anio, mes).pipe(catchError(() => of([] as BonoManual[]))));
+      this.bonosManuales = await lastValueFrom(this.bonosSrv.listar(anio, mes));
       this.reconstruirSecciones();
     } catch (e) {
       console.error('Error al refrescar los bonos manuales:', e);
@@ -315,8 +317,9 @@ export class PagoBonosComponent implements OnInit {
         const proyeccion = proyeccionRealzza(f.neto, desde, hasta, hoy);
         const fila = this.armarFila(tienda, nombre, nombre, f.ventas - f.nc,
           f.otrasDetalle.map(o => ({ tienda: this.infoTienda[o.tienda].titulo, monto: o.monto })),
-          anio, mes, bonoRealzza(tienda, proyeccion));
+          anio, mes, bonoDeFilaRz(f.clave, tienda, proyeccion) ?? 0);
         fila.proyeccion = proyeccion;
+        fila.pagaEnCall = f.clave === 'CALL';
         return fila;
       });
       // Supervisores del CAP de esta tienda que no tuvieron venta este mes: fila en 0.
@@ -446,10 +449,24 @@ export class PagoBonosComponent implements OnInit {
 
   async eliminarManual(bono: BonoManual, ev: Event): Promise<void> {
     ev.stopPropagation();
+    const esc = (x: any) => (x ?? '').toString().replace(/[&<>"']/g, (c: string) => `&#${c.charCodeAt(0)};`);
+    const ok = await custom({
+      title: 'Quitar bono',
+      messageHtml: `<div style="padding:10px 6px;font-size:15px;color:#1E3A5F;">¿Quitar <b>${esc(bono.tipo)}</b> de S/ ${esc(bono.monto)} a ${esc(bono.asesor)}?<br>Esta acción no se puede deshacer.</div>`,
+      buttons: [
+        { text: 'Cancelar', type: 'normal', stylingMode: 'outlined', onClick: () => false },
+        { text: 'Quitar', type: 'danger', stylingMode: 'contained', onClick: () => true },
+      ],
+    }).show();
+    if (!ok) return;
+    this.error = '';
     try {
       await lastValueFrom(this.bonosSrv.eliminar(bono.id));
       await this.recargarBonosManuales();
-    } catch (e) { console.error('Error al eliminar el bono manual:', e); }
+    } catch (e) {
+      console.error('Error al eliminar el bono manual:', e);
+      this.error = 'No se pudo quitar el bono manual.';
+    }
   }
 
   // Tinte claro de cabecera de columnas por canal (mismo acento que `sec.color`, para
@@ -505,7 +522,7 @@ export class PagoBonosComponent implements OnInit {
         const otrosBonos = f.manuales.map(b => `${b.tipo}: S/ ${b.monto}`).join(' · ');
         ws.addRow(esCall
           ? [nombre, f.ventaPropia, f.neto, f.bonoCalculado, otrosBonos, f.totalPagar]
-          : [nombre, f.ventaPropia, f.otrasSedes.map(o => `${o.tienda}: S/ ${o.monto}`).join(' · '), f.neto, f.bonoCalculado, otrosBonos, f.totalPagar]);
+          : [nombre, f.ventaPropia, f.otrasSedes.map(o => `${o.tienda}: S/ ${o.monto}`).join(' · '), f.neto, f.pagaEnCall ? 'Se paga en Call' : f.bonoCalculado, otrosBonos, f.totalPagar]);
       }
 
       const filaTotal = ws.addRow(esCall

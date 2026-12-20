@@ -115,10 +115,20 @@ export class HorariosComponent implements OnInit {
   cargando = false;
   anio = 2026;
   mes = 11; // 1-12
-  opcionesMes = [
-    { anio: 2026, mes: 11, label: 'Noviembre 2026' },
-    { anio: 2026, mes: 12, label: 'Diciembre 2026' },
-  ];
+  /** De noviembre 2026 (inicio del módulo) al mes SIGUIENTE, para dejar listo el próximo. */
+  opcionesMes = HorariosComponent.armarOpcionesMes();
+  private static armarOpcionesMes(): { clave: string; anio: number; mes: number; label: string }[] {
+    const NOMBRES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const hoy = new Date();
+    const fin = Math.max(hoy.getFullYear() * 12 + hoy.getMonth() + 1, 2026 * 12 + 11);
+    const out: { clave: string; anio: number; mes: number; label: string }[] = [];
+    for (let k = 2026 * 12 + 10; k <= fin; k++) {
+      const anio = Math.floor(k / 12), mes = (k % 12) + 1;
+      out.push({ clave: `${anio}-${mes}`, anio, mes, label: `${NOMBRES[mes - 1]} ${anio}` });
+    }
+    return out;
+  }
+  get claveMes(): string { return `${this.anio}-${this.mes}`; }
 
   private rosterCompleto: AsesorVM[] = [];
   asesores: AsesorVM[] = [];
@@ -143,7 +153,7 @@ export class HorariosComponent implements OnInit {
   panel: PanelState | null = null;
 
   get mesLabelActual(): string {
-    return this.opcionesMes.find(o => o.mes === this.mes)?.label || '';
+    return this.opcionesMes.find(o => o.clave === this.claveMes)?.label || '';
   }
   cortoDe(nombre: string): string {
     return this.asesores.find(a => a.nombre === nombre)?.corto || nombre;
@@ -158,10 +168,11 @@ export class HorariosComponent implements OnInit {
     await this.cargarMes();
   }
 
-  cambiarMes(mes: number): void {
-    const op = this.opcionesMes.find(o => o.mes === mes);
-    this.anio = op?.anio ?? this.anio;
-    this.mes = mes;
+  cambiarMes(clave: string): void {
+    const op = this.opcionesMes.find(o => o.clave === clave);
+    if (!op) return;
+    this.anio = op.anio;
+    this.mes = op.mes;
     this.cargarMes();
   }
 

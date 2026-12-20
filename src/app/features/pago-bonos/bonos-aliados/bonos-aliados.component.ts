@@ -5,6 +5,7 @@ import * as FileSaver from 'file-saver';
 import { SHARED_MATERIAL_IMPORTS } from '../../common_imports';
 import { CargaVentasService } from '../../../services/carga-ventas.service';
 import { CapSedesService } from '../../../services/cap-sedes.service';
+import { cuentaOperacion } from '../../../shared/cierre-mes';
 
 type Entidad = 'GLOBAL GO' | 'EFECTIVA' | 'ALFIN';
 type Canal = 'SEDES' | 'REALZZA';
@@ -160,19 +161,22 @@ export class BonosAliadosComponent implements OnChanges {
       this.incAviso = `Se muestran como máximo ${MAX_MESES_INC} meses: desde ${this.mesLabel(this.incDesde)}.`;
     }
     this.incCargando = true;
+    const fallidos: string[] = [];
     try {
       const lotes = await Promise.all(meses.map(k => {
         const [a, m] = k.split('-').map(Number);
-        return lastValueFrom(this.ventasSrv.obtenerVentas(a, { mes: m })).catch(() => [] as any[]);
+        return lastValueFrom(this.ventasSrv.obtenerVentas(a, { mes: m, refact: true })).catch(() => { fallidos.push(k); return [] as any[]; });
       }));
+      if (fallidos.length) {
+        this.incAviso = `No se pudieron cargar las ventas de ${fallidos.sort().map(k => this.mesLabel(k)).join(', ')}: el total está incompleto. Vuelve a intentarlo.`;
+      }
       this.ventasInc = [];
       lotes.forEach((rows, i) => {
         const [a, m] = meses[i].split('-').map(Number);
         for (const r of rows || []) {
           if (Number(r.anio_cv) !== a || Number(r.mes_cv) !== m) continue;   // solo mes de venta
           const ent = this.up(r.entidad);
-          const estado = this.up(r.estado_venta);
-          if (estado.includes('NOTA DE CR') || estado.includes('INCAUTAC')) continue;
+          if (!cuentaOperacion(r)) continue;   // al cierre del mes (ver shared/cierre-mes.ts)
           if ((Number(r.monto_consolidado) || 0) <= 0) continue;
           const esEfectiva = ent.includes('EFECTIVA');
           const esMotoGG = ent.includes('GLOBAL GO') && this.up(r.estado_tipo_producto).includes('MOTO');
@@ -196,7 +200,7 @@ export class BonosAliadosComponent implements OnChanges {
     this.cargando = true; this.error = '';
     try {
       const [rows, sedes] = await Promise.all([
-        lastValueFrom(this.ventasSrv.obtenerVentas(this.anio, { mes: this.mes })),
+        lastValueFrom(this.ventasSrv.obtenerVentas(this.anio, { mes: this.mes, refact: true })),
         lastValueFrom(this.capSrv.listarSedes()).catch(() => [] as { nombre: string; gerente: string }[]),
       ]);
       this.gerentePorSede = new Map((sedes || []).map(x => [this.nombreSede(x.nombre), (x.gerente || '').toString().trim().toUpperCase()]));
@@ -206,8 +210,7 @@ export class BonosAliadosComponent implements OnChanges {
         const ent = this.up(r.entidad);
         const entidad = ENTIDADES.find(e => ent.includes(e));
         if (!entidad) continue;
-        const estado = this.up(r.estado_venta);
-        if (estado.includes('NOTA DE CR') || estado.includes('INCAUTAC')) continue;
+        if (!cuentaOperacion(r)) continue;   // al cierre del mes (ver shared/cierre-mes.ts)
         const maf = Number(r.monto_consolidado) || 0;
         if (maf <= 0) continue;
         if (!this.up(r.estado_tipo_producto).includes('MOTO')) continue;

@@ -34,6 +34,7 @@ interface Board { cabecera: Cabecera; vals: Record<string, Record<string, number
 const STORAGE_KEY = 'gd_pizarra_v2';
 
 import { CargaComponent } from '../../shared/skeleton/carga.component';
+import { cuentaOperacion, esReductora } from '../../shared/cierre-mes';
 
 @Component({
   selector: 'app-pizarra-metas',
@@ -206,38 +207,38 @@ export class PizarraMetasComponent implements OnInit {
       // por AF de ese mes. Cacheamos por año-mes para no re-descargar al cambiar
       // de sede o de día.
       if (key !== this.mesCacheKey) {
-        this.ventasMesCache = (await lastValueFrom(this.ventasSvc.obtenerVentas(anio, { mes }))) || [];
+        this.ventasMesCache = (await lastValueFrom(this.ventasSvc.obtenerVentas(anio, { mes, refact: true }))) || [];
         this.mesCacheKey = key;
       }
 
-      let avanceBruto = 0, ops = 0, notasCredito = 0;
+      let avanceBruto = 0, ops = 0, notasCredito = 0, incautaciones = 0;
       for (const r of this.ventasMesCache) {
         if (this.sedeKeyDe(r.sede) !== this.sedeSeleccionada) continue;
         const estado = (r.estado_venta || '').toString().trim().toUpperCase();
         const monto = Number(r.monto_consolidado) || 0;
 
-        // Notas de Crédito: se atribuyen por su fecha de AFECTACIÓN (AF); si no
+        // Notas de crédito e incautaciones: se atribuyen por su fecha de AFECTACIÓN (AF); si no
         // tiene AF, por la de venta (CV). Acumulado hasta el día seleccionado.
-        if (estado.includes('NOTA DE CR')) {
+        if (esReductora(estado)) {
           const usaAf = Number(r.anio_af) > 0 && Number(r.mes_af) > 0;
           const a = usaAf ? Number(r.anio_af) : Number(r.anio_cv);
           const m = usaAf ? Number(r.mes_af) : Number(r.mes_cv);
           const d = usaAf ? Number(r.dia_af) : Number(r.dia_cv);
-          if (a === anio && m === mes && d <= diaTope) notasCredito += Math.abs(monto);
-          continue;
+          if (a === anio && m === mes && d <= diaTope) {
+            if (estado.includes('INCAUTAC')) incautaciones += Math.abs(monto); else notasCredito += Math.abs(monto);
+          }
         }
-        if (estado.includes('INCAUTAC')) continue;               // no se mapea aún
 
-        // Ventas (avance/operaciones): por fecha de venta (CV), hasta la fecha.
+        // Ventas (avance/operaciones): por fecha de venta (CV), hasta la fecha. La venta suma
+        // aunque esté anulada (su resta va arriba): así una NC del mismo mes da 0, no negativo.
         if (Number(r.anio_cv) !== anio || Number(r.mes_cv) !== mes) continue;
         if (Number(r.dia_cv) > diaTope) continue;
         if (monto <= 0) continue;
-        avanceBruto += monto; ops++;
+        avanceBruto += monto; if (cuentaOperacion(r)) ops++;
       }
 
-      // Avance = monto NETO (ventas − notas de crédito). Incautaciones se
-      // incluirán después. Ticket Promedio se mantiene sobre el bruto.
-      this.cabecera.avance = Math.round(avanceBruto - notasCredito);
+      // Avance = monto NETO (ventas − notas de crédito − incautaciones). Ticket Promedio se mantiene sobre el bruto.
+      this.cabecera.avance = Math.round(avanceBruto - notasCredito - incautaciones);
       this.cabecera.operaciones = ops;
       this.cabecera.ticketPromedio = ops > 0 ? Math.round(avanceBruto / ops) : 0;
       this.cabecera.notasCredito = Math.round(notasCredito);

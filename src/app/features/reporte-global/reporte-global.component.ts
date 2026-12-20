@@ -9,6 +9,7 @@ import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
+import { aniosDisponibles } from '../../shared/anios';
 
 interface ColPivot {
   key: string; label: string;
@@ -51,7 +52,7 @@ export class ReporteGlobalComponent implements OnInit {
   form: UntypedFormGroup;
   isLoading = false;
 
-  anios = [2025, 2026];
+  anios = aniosDisponibles();
   meses = [
     { v: 0, t: 'Todo el año' }, { v: 1, t: 'Enero' }, { v: 2, t: 'Febrero' }, { v: 3, t: 'Marzo' },
     { v: 4, t: 'Abril' }, { v: 5, t: 'Mayo' }, { v: 6, t: 'Junio' }, { v: 7, t: 'Julio' },
@@ -396,7 +397,7 @@ export class ReporteGlobalComponent implements OnInit {
   cerrarAmpliado(): void { this.popupAmpliado = ''; }
 
   constructor(private fb: UntypedFormBuilder) {
-    this.form = this.fb.group({ anio: [2026], mes: [0] });
+    this.form = this.fb.group({ anio: [new Date().getFullYear()], mes: [0] });
   }
 
   async ngOnInit(): Promise<void> {

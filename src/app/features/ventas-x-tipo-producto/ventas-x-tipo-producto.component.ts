@@ -6,6 +6,7 @@ import { CargaVentasService } from '../../services/carga-ventas.service';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
+import { aniosDisponibles } from '../../shared/anios';
 
 /** Una fila ya agregada por (Tipo de Producto, Marca, Sede) del mes elegido. */
 interface FilaProducto {
@@ -35,7 +36,7 @@ export class VentasXTipoProductoComponent implements OnInit {
   isLoading = false;
   error = '';
 
-  readonly anios = [2025, 2026];
+  readonly anios = aniosDisponibles();
   readonly meses = [
     { v: 1, t: 'Enero' }, { v: 2, t: 'Febrero' }, { v: 3, t: 'Marzo' },
     { v: 4, t: 'Abril' }, { v: 5, t: 'Mayo' }, { v: 6, t: 'Junio' }, { v: 7, t: 'Julio' },

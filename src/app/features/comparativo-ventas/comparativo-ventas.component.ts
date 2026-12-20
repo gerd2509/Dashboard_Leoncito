@@ -7,6 +7,8 @@ import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { ASESORES_CALL, ASESORES_REALZZA } from '../../shared/asesores';
 import { DxDataGridComponent } from 'devextreme-angular';
+import { forkJoin } from 'rxjs';
+import { esReductora, sinRepetidas } from '../../shared/cierre-mes';
 
 
 @Component({
@@ -62,6 +64,9 @@ export class ComparativoVentasComponent implements OnInit {
   formComparativo: UntypedFormGroup;
 
   dataVentas: any[] = [];
+  /** Movimientos de todos los años cargados (sin filtrar por mes): los usa el comparador A vs B. */
+  private dataRangos: any[] = [];
+  private aniosCargados = new Set<number>();
   filtroVentas: any[] = [];
 
   chartComparativo: any[] = [];
@@ -153,24 +158,39 @@ export class ComparativoVentasComponent implements OnInit {
     if (!r.anio_af || !r.mes_af) return null;
     return new Date(+r.anio_af, (+r.mes_af || 1) - 1, +r.dia_af || 1);
   }
-  private esNotaCredito(estado: any): boolean { return this.normNom(estado).includes('NOTA DE'); }
+
+  /** Años que hacen falta: el elegido + los de los rangos A y B (en enero, A es diciembre pasado). */
+  private aniosNecesarios(): number[] {
+    const f = this.formContacto.value;
+    const set = new Set<number>([this.anio]);
+    for (const [ini, fin] of [[f.aInicio, f.aFin], [f.bInicio, f.bFin]]) {
+      if (!ini || !fin) continue;
+      for (let y = new Date(ini).getFullYear(); y <= new Date(fin).getFullYear(); y++) set.add(y);
+    }
+    return [...set].sort();
+  }
 
   /** Carga desde BD según el canal (con overlay). */
   cargarDatos(): void {
     this.cargando = true;
-    const done = (movs: any[]) => {
-      this.dataVentas = movs; this.construirAsesores(); this.aplicarFiltros();
-      this.compararRangosContacto();   // muestra por defecto A (mes pasado) vs B (mes actual)
-      this.cargando = false;
-    };
-    const fail = () => { this.dataVentas = []; this.filtroVentas = []; this.recalcular(); this.cargando = false; };
-    if (this.esRealzza) {
-      // Realzza: neto REAL (igual que el evolutivo del módulo) desde `ventas` (afectaciones).
-      this.ventasSrv.obtenerVentasRealzzaModulo(this.anio).subscribe({ next: r => done(this.movsRealzza(r || [])), error: fail });
-    } else {
-      // Call: tabla ventas_call por año/mes; neto excluyendo NC/incautación.
-      this.ventasSrv.obtenerVentasCanal('call', { anio: this.anio, mes: this.mes || undefined }).subscribe({ next: r => done(this.movsCall(r || [])), error: fail });
-    }
+    const anios = this.aniosNecesarios();
+    // Realzza: neto REAL (igual que el evolutivo del módulo). Call: tabla ventas_call, sin NC/incautación.
+    const rz = this.esRealzza;
+    forkJoin(anios.map(a => rz ? this.ventasSrv.obtenerVentasRealzzaModulo(a) : this.ventasSrv.obtenerVentasCanal('call', { anio: a }))).subscribe({
+      next: lotes => {
+        const filas = sinRepetidas(lotes.flatMap(x => x || []));
+        this.dataRangos = rz ? this.movsRealzza(filas) : this.movsCall(filas);
+        this.aniosCargados = new Set(anios);
+        this.dataVentas = this.dataRangos.filter(m => {
+          const f = m.FECHAVENTA as Date;
+          return f.getFullYear() === this.anio && (!this.mes || f.getMonth() + 1 === this.mes);
+        });
+        this.construirAsesores(); this.aplicarFiltros();
+        this.compararRangosContacto();   // muestra por defecto A (mes pasado) vs B (mes actual)
+        this.cargando = false;
+      },
+      error: () => { this.dataVentas = []; this.dataRangos = []; this.aniosCargados.clear(); this.filtroVentas = []; this.recalcular(); this.cargando = false; },
+    });
   }
 
   /** Movimientos Call: una venta neta (positiva) por su mes de venta. Cuenta TODAS
@@ -190,11 +210,10 @@ export class ComparativoVentasComponent implements OnInit {
   }
 
   /**
-   * Movimientos Realzza replicando el NETO del evolutivo del módulo:
-   *  · venta (no NC) → +monto en su mes de VENTA (CV).
-   *  · NC no refacturada → −monto en su mes de AFECTACIÓN (AF).
-   *  · NC refacturada (mismo cliente re-compra ese mes, fecha ≥ la NC) → no resta.
-   *  Filtra al roster Realzza y, si hay mes elegido, al mes de atribución.
+   * Movimientos Realzza replicando el NETO del módulo (mes cerrado nunca cambia):
+   *  · toda venta → +monto en su mes de VENTA (CV), aunque después se anule.
+   *  · NC / incautación → −monto en su mes de AFECTACIÓN (AF), aunque sea de otro año.
+   *  · Anulada en el mismo mes de la venta → se compensan, no se emite nada.
    */
   private movsRealzza(rows: any[]): any[] {
     const out: any[] = [];
@@ -203,18 +222,13 @@ export class ComparativoVentasComponent implements OnInit {
       const monto = Number(r.monto_consolidado) || 0;
       if (monto <= 0) continue;
       const contacto = (r.tipo_base || '').toString().trim().toUpperCase() || 'SIN BASE';
-      if (this.esNotaCredito(r.estado_venta)) {
-        // MISMA regla que el evolutivo del módulo: solo restan las NC ARRASTRADAS
-        // (mes de venta ≠ mes de afectación), en su mes de AF. Las del MISMO mes
-        // netean a 0 (la venta y su anulación ya están en el mismo mes) → no restan.
-        if (+r.anio_cv === +r.anio_af && +r.mes_cv === +r.mes_af) continue;
-        const f = this.fechaAF(r); if (!f) continue;
-        if (this.mes && +r.mes_af !== this.mes) continue;            // mes de AF
-        out.push(this.mov(r, f, -monto, asesor, contacto));
-      } else {
-        if (this.mes && +r.mes_cv !== this.mes) continue;            // mes de CV
-        out.push(this.mov(r, this.fechaDe(r), monto, asesor, contacto));
+      const venta = this.fechaDe(r);
+      if (esReductora(r.estado_venta)) {
+        const af = this.fechaAF(r) ?? venta;
+        if (af.getFullYear() === venta.getFullYear() && af.getMonth() === venta.getMonth()) continue;
+        out.push(this.mov(r, af, -monto, asesor, contacto));
       }
+      out.push(this.mov(r, venta, monto, asesor, contacto));
     }
     return out;
   }
@@ -448,7 +462,7 @@ export class ComparativoVentasComponent implements OnInit {
     const asesor = this.normNom(this.formComparativo.value.Asesores);
 
     const map = new Map<string, number>();
-    for (const v of this.dataVentas) {
+    for (const v of this.dataRangos) {
       const monto = Number(v.MontoConsolidado || 0);
       if (!monto) continue;   // permite negativos (NC)
 
@@ -488,6 +502,8 @@ export class ComparativoVentasComponent implements OnInit {
     if (!f.aInicio || !f.aFin || !f.bInicio || !f.bFin) {
       return; // se requieren los 4 campos de fecha
     }
+    // Rango de un año que aún no se trajo → se carga y vuelve a comparar al terminar.
+    if (this.aniosNecesarios().some(a => !this.aniosCargados.has(a))) { this.cargarDatos(); return; }
 
     const mapA = this.montosPorContacto(f.aInicio, f.aFin);
     const mapB = this.montosPorContacto(f.bInicio, f.bFin);

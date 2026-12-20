@@ -7,6 +7,8 @@ import { CapSedesService } from '../../services/cap-sedes.service';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
+import { aniosDisponibles } from '../../shared/anios';
+import { cuentaOperacion, esReductora } from '../../shared/cierre-mes';
 
 interface FilaGeneral {
   sede: string; sedeNorm: string; color: string;
@@ -32,7 +34,7 @@ export class AvanceMetasComponent implements OnInit {
   form: UntypedFormGroup;
   isLoading = false;
 
-  anios = [2025, 2026];
+  anios = aniosDisponibles();
   meses = [
     { v: 0, t: 'Todo el año' }, { v: 1, t: 'Enero' }, { v: 2, t: 'Febrero' }, { v: 3, t: 'Marzo' },
     { v: 4, t: 'Abril' }, { v: 5, t: 'Mayo' }, { v: 6, t: 'Junio' }, { v: 7, t: 'Julio' },
@@ -71,7 +73,7 @@ export class AvanceMetasComponent implements OnInit {
   };
 
   constructor(private fb: UntypedFormBuilder) {
-    this.form = this.fb.group({ anio: [2026], mes: [0] });
+    this.form = this.fb.group({ anio: [new Date().getFullYear()], mes: [0] });
   }
 
   async ngOnInit() { await this.cargar(); }
@@ -169,14 +171,11 @@ export class AvanceMetasComponent implements OnInit {
       const vend = esCall ? 'CALL' : (esSinDeriv ? 'SIN DERIVACIÓN' : (r.vendedor || 'SIN VENDEDOR').toString().trim().toUpperCase());
       const clase = (r.entidad || '').toString().trim().toUpperCase() === 'LEONCITO' ? 'PROPIO' : 'ALIADO';
       const key = vend + '|' + clase;
-      const e = (r.estado_venta || '').toString().toUpperCase();
       const monto = Number(r.monto_consolidado) || 0;
-      const acv = Number(r.anio_cv), mcv = Number(r.mes_cv), aaf = Number(r.anio_af), maf = Number(r.mes_af);
-      if (!/NOTA DE/.test(e) && !/INCAUTAC/.test(e)) {
-        if (monto > 0 && acv === anio && (!mes || mcv === mes)) bruto.set(key, (bruto.get(key) || 0) + monto);
-      } else if (/NOTA DE/.test(e)) {
-        if ((acv !== aaf || mcv !== maf) && aaf === anio && (!mes || maf === mes)) nc.set(key, (nc.get(key) || 0) + monto);
-      }
+      if (monto <= 0) continue;
+      // Venta en su mes (congelada) y NC/incautación en su mes de afectación: igual que Ventas Realzza.
+      if (this.ventaEnPeriodo(r, anio, mes)) bruto.set(key, (bruto.get(key) || 0) + monto);
+      if (this.restaEnPeriodo(r, anio, mes)) nc.set(key, (nc.get(key) || 0) + monto);
     }
     const vm = new Map<string, { leoncito: number; aliados: number }>();
     new Set([...bruto.keys(), ...nc.keys()]).forEach(key => {
@@ -232,23 +231,31 @@ export class AvanceMetasComponent implements OnInit {
     this.ventas.guardarMetaAvance('metavend:' + sec.sedeNorm + ':' + fila.vendedor, fila.meta).subscribe({ error: () => {} });
   }
 
-  private esNC(e: any): boolean { return /NOTA DE/.test((e || '').toString().toUpperCase()); }
-  private esINC(e: any): boolean { return /INCAUTAC/.test((e || '').toString().toUpperCase()); }
+  /** La venta cuenta en su mes de VENTA aunque después se anule (mes cerrado no cambia). */
+  private ventaEnPeriodo(r: any, anio: number, mes: number): boolean {
+    return Number(r.anio_cv) === anio && (!mes || Number(r.mes_cv) === mes);
+  }
+  /** La NC / incautación resta en su mes de AFECTACIÓN, aunque la venta sea de otro mes o año. */
+  private restaEnPeriodo(r: any, anio: number, mes: number): boolean {
+    if (!esReductora(r.estado_venta)) return false;
+    const conAf = Number(r.anio_af) > 0 && Number(r.mes_af) > 0;
+    const a = Number(conAf ? r.anio_af : r.anio_cv), m = Number(conAf ? r.mes_af : r.mes_cv);
+    return a === anio && (!mes || m === mes);
+  }
 
-  /** Neto por clave: bruto (no NC/INC, positivo) − NC arrastradas − INC arrastradas, del año/mes. */
-  private netoPorClave(rows: any[], clave: (r: any) => string, anio: number, mes: number, conInc = true): Map<string, { neto: number; ops: number }> {
+  /** Neto por clave: ventas del periodo − NC/incautaciones afectadas en el periodo. */
+  private netoPorClave(rows: any[], clave: (r: any) => string, anio: number, mes: number): Map<string, { neto: number; ops: number }> {
     const bruto = new Map<string, { m: number; o: number }>(); const rest = new Map<string, number>();
     for (const r of rows) {
-      const e = (r.estado_venta || '').toString().toUpperCase();
       const monto = Number(r.monto_consolidado) || 0;
+      if (monto <= 0) continue;
       const k = (clave(r) || 'SIN DATO').toString().trim() || 'SIN DATO';
-      const acv = Number(r.anio_cv), mcv = Number(r.mes_cv), aaf = Number(r.anio_af), maf = Number(r.mes_af);
-      if (!this.esNC(e) && !this.esINC(e)) {
-        if (monto > 0 && acv === anio && (!mes || mcv === mes)) { const b = bruto.get(k) || { m: 0, o: 0 }; b.m += monto; b.o += 1; bruto.set(k, b); }
-      } else if (this.esNC(e) || (conInc && this.esINC(e))) {
-        const arrastrada = (acv !== aaf || mcv !== maf);
-        if (arrastrada && aaf === anio && (!mes || maf === mes)) rest.set(k, (rest.get(k) || 0) + monto);
+      if (this.ventaEnPeriodo(r, anio, mes)) {
+        const b = bruto.get(k) || { m: 0, o: 0 };
+        b.m += monto; if (cuentaOperacion(r)) b.o += 1;
+        bruto.set(k, b);
       }
+      if (this.restaEnPeriodo(r, anio, mes)) rest.set(k, (rest.get(k) || 0) + monto);
     }
     const out = new Map<string, { neto: number; ops: number }>();
     new Set([...bruto.keys(), ...rest.keys()]).forEach(k => {
@@ -265,7 +272,7 @@ export class AvanceMetasComponent implements OnInit {
       const k = (m.tipo_base || '').toString().trim().toUpperCase();
       if (k) metaMap.set(k, (metaMap.get(k) || 0) + (Number(m.meta) || 0));
     }
-    const netos = this.netoPorClave(rows, r => (r.tipo_base || 'SIN TIPO').toString().trim().toUpperCase(), anio, mes, false);
+    const netos = this.netoPorClave(rows, r => (r.tipo_base || 'SIN TIPO').toString().trim().toUpperCase(), anio, mes);
     // Las NC "sin tipo" NO se muestran pero SÍ restan del total (neto real).
     this.rzSinTipo = netos.get('SIN TIPO')?.neto || 0;
     this.realzza = [...new Set([...netos.keys(), ...metaMap.keys()])]

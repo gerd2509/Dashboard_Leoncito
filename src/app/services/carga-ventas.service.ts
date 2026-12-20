@@ -86,9 +86,10 @@ export class CargaVentasService {
    * Trae las ventas (tabla ventas) filtradas por año y, opcionalmente, mes y sede.
    * Usado por ventas-sedes y pizarra-metas.
    */
-  obtenerVentas(anio: number, opts?: { mes?: number; sede?: string; sedekeys?: string[]; lite?: boolean }): Observable<any[]> {
+  obtenerVentas(anio: number, opts?: { mes?: number; sede?: string; sedekeys?: string[]; lite?: boolean; refact?: boolean }): Observable<any[]> {
     let params = new HttpParams().set('anio', anio);
     if (opts?.lite) params = params.set('campos', 'lite');   // solo columnas de Ventas Sedes
+    if (opts?.refact) params = params.set('refact', 1);      // marca es_refacturacion (conteo de operaciones)
     if (opts?.mes) params = params.set('mes', opts.mes);
     if (opts?.sede) params = params.set('sede', opts.sede);
     if (opts?.sedekeys?.length) params = params.set('sedekeys', opts.sedekeys.join(','));

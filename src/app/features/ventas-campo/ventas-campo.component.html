@@ -126,7 +126,7 @@
         <dxi-column dataField="PROYECCION" caption="PROYECCIÓN" alignment="center"
             dataType="number" [format]="'S/ #,##0'" />
         <dxi-column dataField="BONO" caption="BONO" alignment="center"
-            dataType="number" [format]="'S/ #,##0'" [width]="110" />
+            dataType="number" [format]="'S/ #,##0'" [width]="130" [customizeText]="textoBono" />
         <dxo-summary>
             <dxi-total-item alignment="left" column="ASESOR" displayFormat="TOTAL ASESORES"></dxi-total-item>
             <dxi-total-item column="VENTAS" summaryType="count" [customizeText]="totalBonoTexto('ventas')"></dxi-total-item>

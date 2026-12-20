@@ -28,6 +28,7 @@ interface HistMes {
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { LionIconComponent } from '../../shared/lion-icon/lion-icon.component';
 import { MisAgendamientosComponent, ResumenAgenda } from './mis-agendamientos/mis-agendamientos.component';
+import { cuentaOperacion } from '../../shared/cierre-mes';
 
 @Component({
   selector: 'app-mi-panel',
@@ -880,7 +881,11 @@ export class MiPanelComponent implements OnInit, OnDestroy {
           .map(r => ({ ...r, fecha_disp: this.fechaLocal(r) }));
         // Derivaciones a Realzza de una asesora de Call: SÍ se les aplica la regla de
         // Realzza (la NC resta en su mes de afectación, no se descarta como en ventas_call).
+        // OJO: casi todas YA vienen en ventas_call (misma venta, mismo código). Solo se agregan
+        // las que faltan, para no sumarlas dos veces (así cuadra con Pago de Bonos Call).
+        const enCall = new Set((rows || []).map((r: any) => (r.codigo_cv ?? '').toString().trim()));
         this.todasRzDerivadas = (rzDerivadas || [])
+          .filter((r: any) => !enCall.has((r.codigo_cv ?? '').toString().trim()))
           .filter((r: any) => !(r.sin_derivacion && !r.extranjero && !r.asesor_manual));
         this.aplicar();
         this.construirMesesSueldo();
@@ -955,7 +960,7 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     let monto = 0, ops = 0;
     for (const r of this.todas) {
       const m = Number(r.monto_consolidado || 0);
-      if (cvIn(r)) { monto += m; if (!this.esReductor(r)) ops++; }
+      if (cvIn(r)) { monto += m; if (cuentaOperacion(r)) ops++; }
       if (this.esReductor(r) && afIn(r)) monto -= m;
     }
     this.montoTotal = monto;
@@ -1057,9 +1062,10 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     // Comisión por bono según el monto vendido (mismo escalonado que Ventas Call/Realzza).
     this.comisionVentas = this.bonoPorMonto(monto);
 
-    // Motos GLOBAL GO vendidas en el mes (por su fecha de venta, sin NC/incaut.).
+    // Motos GLOBAL GO del mes AL CIERRE: una NC de un mes posterior no las quita de un mes ya
+    // pagado, y su refacturación no se paga otra vez (ver shared/cierre-mes.ts).
     this.motosGlobal = [...this.todas, ...this.todasRzDerivadas].filter(r =>
-      !this.esReductor(r) &&
+      cuentaOperacion(r) &&
       Number(r.anio_cv) === ay && Number(r.mes_cv) === am &&
       (r.tipo_producto ?? '').toString().toUpperCase().includes('MOTO') &&
       (r.entidad ?? '').toString().toUpperCase().includes('GLOBAL GO'),
@@ -1129,7 +1135,7 @@ export class MiPanelComponent implements OnInit, OnDestroy {
 
   /**
    * Agrupa por un campo con el monto real del periodo: + venta (cv en periodo),
-   * − afectación (af en periodo). n cuenta solo ventas reales (no reductoras).
+   * − afectación (af en periodo). n = operaciones al cierre del mes (cuentaOperacion).
    */
   private agrupar(cvIn: (r: any) => boolean, afIn: (r: any) => boolean, campo: string): Agrupado[] {
     const m = new Map<string, Agrupado>();
@@ -1141,7 +1147,7 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     for (const r of this.todas) {
       const mo = Number(r.monto_consolidado || 0);
       const red = this.esReductor(r);
-      if (cvIn(r)) bump(r, mo, red ? 0 : 1);      // aporte de la venta
+      if (cvIn(r)) bump(r, mo, cuentaOperacion(r) ? 1 : 0);      // aporte de la venta
       if (red && afIn(r)) bump(r, -mo, 0);        // resta de la afectación
     }
     return [...m.values()].filter(x => Math.round(x.monto) !== 0 || x.n > 0).sort((a, b) => b.monto - a.monto);
@@ -1160,7 +1166,7 @@ export class MiPanelComponent implements OnInit, OnDestroy {
       const k = (r[campo] ?? '').toString().trim().toUpperCase() || '—';
       if (!m.has(k)) m.set(k, { monto: 0, ops: 0 });
       const o = m.get(k)!;
-      if (cvIn(r)) { o.monto += mo; if (!red) o.ops++; }
+      if (cvIn(r)) { o.monto += mo; if (cuentaOperacion(r)) o.ops++; }
       if (red && afIn(r)) o.monto -= mo;
     }
     const rows = [...m.entries()].map(([clave, v]) => ({
@@ -1187,8 +1193,8 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     };
     for (const r of this.todas) {
       const monto = Number(r.monto_consolidado || 0);
-      if (cvIn(r)) add(Number(r.anio_cv), Number(r.mes_cv), monto, 1);                 // venta en su mes CV
-      if (this.esReductor(r) && afIn(r)) add(Number(r.anio_af), Number(r.mes_af), -monto, -1); // reversa en su mes AF
+      if (cvIn(r)) add(Number(r.anio_cv), Number(r.mes_cv), monto, cuentaOperacion(r) ? 1 : 0);                 // venta en su mes CV
+      if (this.esReductor(r) && afIn(r)) add(Number(r.anio_af), Number(r.mes_af), -monto, 0); // reversa en su mes AF
     }
     return [...m.values()].sort((a, b) => a.mes.localeCompare(b.mes));
   }
