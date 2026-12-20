@@ -533,7 +533,7 @@ export class EvaluacionVendedorComponent implements OnInit {
     const el = this.fichaPrint?.nativeElement; if (!el || !this.sel) return;
     const w = window.open('', '_blank', 'width=900,height=1000'); if (!w) { this.aviso('Permite las ventanas emergentes para imprimir.', 'error'); return; }
     const estilos = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]')).map(n => n.outerHTML).join('\n');
-    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ficha ${this.sel.vendedor} — ${this.etiquetaMes}</title>${estilos}
+    w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ficha ${this.sel.vendedor.replace(/[<>&]/g, '')} — ${this.etiquetaMes}</title>${estilos}
       <style>body{background:#fff;margin:0;padding:18px;font-family:Roboto,Arial,sans-serif}.no-print{display:none!important}
       @page{size:A4;margin:12mm}</style></head><body>${el.outerHTML}</body></html>`);
     w.document.close();
