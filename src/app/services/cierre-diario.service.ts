@@ -45,7 +45,7 @@ export interface CorteCronograma {
 
 /** Cronograma diario de reportes de gestión, ventas y cierre (por horas) — Realzza. */
 export const CRONOGRAMA_REALZZA: CorteCronograma[] = [
-  { orden: 1, id: 'apertura', hora: '09:00', etiqueta: 'Apertura de tienda', titulo: 'Apertura de tienda',
+  { orden: 1, id: 'apertura', hora: '09:00', etiqueta: 'Apertura de tienda', horaLima: '10:00', etiquetaLima: '10:00 a. m.', titulo: 'Apertura de tienda',
     items: ['Foto de apertura de tienda', 'Enviar CAP de tienda', 'Reunión con el equipo / Inventario',
       'Gestión de Kommo (cantidad de chats/leads pendientes por responder)'],
     objetivo: 'Medir la carga inicial de mensajes sin responder al abrir el turno.' },
