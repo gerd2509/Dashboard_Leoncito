@@ -70,7 +70,8 @@ export const nombresRealzza = () => ASESORES_REALZZA.map(a => a.nombre);
 
 /** Asesores que NO manejan KOMMO: su gestión se evalúa solo con llamadas, agendamientos
  *  y Market Place en toda la plataforma. Fuente única: no repetir esta lista en otro lado. */
-const SIN_KOMMO = ['MONTALVO LUYO ERNESTO ADOLFO'];
+// Vacía desde el 21-dic-2026: Ernesto registra KOMMO y se le mide como a todos (pedido del usuario).
+const SIN_KOMMO: string[] = [];
 export const manejaKommo = (asesor: string): boolean =>
   !SIN_KOMMO.includes((asesor || '').trim().toUpperCase());
 
