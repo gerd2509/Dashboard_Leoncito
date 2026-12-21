@@ -4,6 +4,8 @@ import { SHARED_MATERIAL_IMPORTS } from '../../common_imports';
 import { DX_COMMON_MODULES } from '../../dx_common_modules';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AuthService } from '../../../services/auth.service';
+import { AvisoHorarioComponent } from '../../../shared/aviso-horario/aviso-horario.component';
+import { MSG_FUERA_DE_HORARIO, fueraDeHorarioRegistro } from '../../../shared/horario-registro';
 import { ControlSupervisorService, ControlSupervisorPayload } from '../../../services/control-supervisor.service';
 import { SheetsService } from '../../../services/service-google.service';
 import { CapSedesService } from '../../../services/cap-sedes.service';
@@ -33,12 +35,14 @@ const MARGEN_MP_DIAS = 4;
 
 @Component({
   selector: 'app-registro-supervisor',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, AvisoHorarioComponent],
   templateUrl: './registro-supervisor.component.html',
   styleUrl: './registro-supervisor.component.css'
 })
 export class RegistroSupervisorComponent implements OnInit {
   private auth = inject(AuthService);
+  /** Tiendas Realzza: desde las 21:00 (Lima) no se registra (el servidor también lo bloquea). */
+  get horaCerrada(): boolean { return fueraDeHorarioRegistro(this.auth.getUsuario()); }
   private srv = inject(ControlSupervisorService);
   private snack = inject(MatSnackBar);
   private sheets = inject(SheetsService);
@@ -402,6 +406,7 @@ export class RegistroSupervisorComponent implements OnInit {
   get invMpEstadoLead(): boolean { return !this.mp.estadoLead; }
 
   registrar(): void {
+    if (this.horaCerrada) { this.toast(MSG_FUERA_DE_HORARIO, true); return; }
     const errs = this.errores;
     if (errs.length) { this.toast(errs[0], true); return; }
     if (this.tipo === 'MARKET_PLACE' && this.fotosMb > this.MAX_FOTOS_MB) {
@@ -462,9 +467,9 @@ export class RegistroSupervisorComponent implements OnInit {
         this.toast('✔ Control registrado correctamente.');
         this.resetParaSiguiente();
       },
-      error: () => {
+      error: (e) => {
         this.guardando = false;
-        this.toast('❌ No se pudo registrar (revisa la conexión al servidor).', true);
+        this.toast(e?.error?.fueraDeHorario ? MSG_FUERA_DE_HORARIO : '❌ No se pudo registrar (revisa la conexión al servidor).', true);
       },
     });
   }

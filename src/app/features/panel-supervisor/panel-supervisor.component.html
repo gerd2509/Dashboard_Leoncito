@@ -1,6 +1,7 @@
 <app-carga [visible]="cargando" [clave]="[anio, mes]" forma="kpis:4 tabla:7:5"></app-carga>
 
 <div class="ps-caja"><div class="ps">
+  <app-aviso-horario></app-aviso-horario>
   <div class="ps-error" *ngIf="error"><mat-icon>cloud_off</mat-icon><span>{{ error }}</span><button type="button" class="btn" (click)="cargar()">Reintentar</button></div>
 
   <ng-container *ngIf="data as d">

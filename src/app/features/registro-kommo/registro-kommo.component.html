@@ -1,4 +1,5 @@
 <div class="rk-wrap">
+  <app-aviso-horario></app-aviso-horario>
   <!-- ════ REGISTRO ════ -->
   <div class="rk-card">
     <div class="rk-head">
@@ -183,7 +184,7 @@
         <span class="rk-hint" *ngIf="intento && primerError">
           <mat-icon>error_outline</mat-icon> {{ primerError }}
         </span>
-        <button class="rk-btn" [disabled]="guardando || !formValido" (click)="registrar()">
+        <button class="rk-btn" [disabled]="guardando || !formValido || horaCerrada" (click)="registrar()">
           <mat-icon>save</mat-icon> {{ guardando ? 'Guardando…' : 'Registrar gestión' }}
         </button>
       </div>

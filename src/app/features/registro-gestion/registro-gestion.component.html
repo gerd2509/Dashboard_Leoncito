@@ -1,4 +1,5 @@
 <div class="rg-wrap">
+  <app-aviso-horario></app-aviso-horario>
 
   <!-- Encabezado -->
   <header class="rg-head">
@@ -265,7 +266,7 @@
     <p class="rg-error" *ngIf="!error && intento && primerError"><mat-icon>error_outline</mat-icon> {{ primerError }}</p>
 
     <div class="rg-actions">
-      <button class="btn guardar" (click)="guardar()" [disabled]="!formOk || guardando">
+      <button class="btn guardar" (click)="guardar()" [disabled]="!formOk || guardando || horaCerrada">
         <mat-icon>{{ guardando ? 'hourglass_top' : 'save' }}</mat-icon>
         {{ guardando ? 'Guardando…' : 'Guardar gestión' }}
       </button>

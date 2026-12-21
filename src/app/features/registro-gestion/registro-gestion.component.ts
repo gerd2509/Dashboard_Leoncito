@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { AuthService } from '../../services/auth.service';
+import { AvisoHorarioComponent } from '../../shared/aviso-horario/aviso-horario.component';
+import { MSG_FUERA_DE_HORARIO, fueraDeHorarioRegistro } from '../../shared/horario-registro';
 import { SedeConfigService, sedeAbierta } from '../../services/sede-config.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { RegistroGestionService, GestionPayload, GestionRealzzaPayload, GestionCallPayload } from '../../services/registro-gestion.service';
@@ -143,12 +145,14 @@ interface Modelo {
 @Component({
   selector: 'app-registro-gestion',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule, ...DX_COMMON_MODULES],
+  imports: [CommonModule, FormsModule, MatIconModule, ...DX_COMMON_MODULES, AvisoHorarioComponent],
   templateUrl: './registro-gestion.component.html',
   styleUrls: ['./registro-gestion.component.css'],
 })
 export class RegistroGestionComponent implements OnInit {
   private auth = inject(AuthService);
+  /** Tiendas Realzza: desde las 21:00 (Lima) no se registra (el servidor también lo bloquea). */
+  get horaCerrada(): boolean { return fueraDeHorarioRegistro(this.auth.getUsuario()); }
   private sedeCfg = inject(SedeConfigService);
   private cap = inject(CapSedesService);
   private api = inject(RegistroGestionService);
@@ -768,6 +772,7 @@ export class RegistroGestionComponent implements OnInit {
 
   // ── Guardar ──
   async guardar(): Promise<void> {
+    if (this.horaCerrada) { this.error = MSG_FUERA_DE_HORARIO; return; }
     if (this.faltaAsesor) { this.error = 'Selecciona el asesor.'; return; }
     if (this.canal === 'realzza') { this.guardarRealzza(); return; }
     if (this.canal === 'call') { this.guardarCall(); return; }
@@ -794,7 +799,7 @@ export class RegistroGestionComponent implements OnInit {
     };
     this.api.registrar(payload).subscribe({
       next: () => this.alGuardar(),
-      error: () => { this.guardando = false; this.error = 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
+      error: (e) => { this.guardando = false; this.error = e?.error?.fueraDeHorario ? MSG_FUERA_DE_HORARIO : 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
     });
   }
 
@@ -837,7 +842,7 @@ export class RegistroGestionComponent implements OnInit {
     };
     this.api.registrarRealzza(payload).subscribe({
       next: () => this.alGuardar(),
-      error: () => { this.guardando = false; this.error = 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
+      error: (e) => { this.guardando = false; this.error = e?.error?.fueraDeHorario ? MSG_FUERA_DE_HORARIO : 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
     });
   }
 
@@ -887,7 +892,7 @@ export class RegistroGestionComponent implements OnInit {
     };
     this.api.registrarCall(payload).subscribe({
       next: () => this.alGuardar(),
-      error: () => { this.guardando = false; this.error = 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
+      error: (e) => { this.guardando = false; this.error = e?.error?.fueraDeHorario ? MSG_FUERA_DE_HORARIO : 'No se pudo guardar. Revisa tu conexión e intenta de nuevo.'; },
     });
   }
 

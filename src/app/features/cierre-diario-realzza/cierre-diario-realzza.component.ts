@@ -7,6 +7,8 @@ import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { AuthService } from '../../services/auth.service';
+import { AvisoHorarioComponent } from '../../shared/aviso-horario/aviso-horario.component';
+import { MSG_FUERA_DE_HORARIO, fueraDeHorarioRegistro } from '../../shared/horario-registro';
 import { CierreDiario, CierreDiarioService, CRONOGRAMA_REALZZA, ValoresCierre } from '../../services/cierre-diario.service';
 import { tiendaDeSedeRealzza } from '../../shared/canal-usuario';
 import { EstadoPush, PushService } from '../../services/push.service';
@@ -23,13 +25,15 @@ type CampoNum = keyof ValoresCierre;
 @Component({
   selector: 'app-cierre-diario-realzza',
   standalone: true,
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, CargaComponent, AvisoHorarioComponent],
   templateUrl: './cierre-diario-realzza.component.html',
   styleUrl: './cierre-diario-realzza.component.css',
 })
 export class CierreDiarioRealzzaComponent implements OnInit {
   private srv = inject(CierreDiarioService);
   private auth = inject(AuthService);
+  /** Tiendas Realzza: desde las 21:00 (Lima) no se registra (el servidor también lo bloquea). */
+  get horaCerrada(): boolean { return fueraDeHorarioRegistro(this.auth.getUsuario()); }
   private push = inject(PushService);
   @ViewChild('tarjeta') tarjeta?: ElementRef<HTMLElement>;
   @ViewChild('tarjetaHist') tarjetaHist?: ElementRef<HTMLElement>;
@@ -174,6 +178,7 @@ export class CierreDiarioRealzzaComponent implements OnInit {
   }
 
   async guardar(): Promise<void> {
+    if (this.horaCerrada) { this.aviso(MSG_FUERA_DE_HORARIO, 'error'); return; }
     if (this.faltantes.length) { this.aviso('Falta completar: ' + this.faltantes.join(', '), 'error'); return; }
     this.cargando = true;
     try {

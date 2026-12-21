@@ -6,6 +6,8 @@ import { AgendaEquipoComponent } from './agenda-equipo.component';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { manejaKommo, nombreCorto } from '../../shared/asesores';
 import { AuthService } from '../../services/auth.service';
+import { AvisoHorarioComponent } from '../../shared/aviso-horario/aviso-horario.component';
+import { MSG_FUERA_DE_HORARIO, fueraDeHorarioRegistro } from '../../shared/horario-registro';
 import { PermissionsService } from '../../services/permissions.service';
 import { CierreDiarioService, CorteCronograma, CRONOGRAMA_REALZZA } from '../../services/cierre-diario.service';
 import { EvalVendedorService } from '../../services/eval-vendedor.service';
@@ -38,7 +40,7 @@ const PROCESOS: Record<ProcesoPanel, { titulo: string; icono: string; detalle: (
 @Component({
   selector: 'app-panel-supervisor',
   standalone: true,
-  imports: [CommonModule, MatIconModule, CargaComponent, AgendaEquipoComponent],
+  imports: [CommonModule, MatIconModule, CargaComponent, AgendaEquipoComponent, AvisoHorarioComponent],
   templateUrl: './panel-supervisor.component.html',
   styleUrl: './panel-supervisor.component.css',
 })
@@ -47,6 +49,8 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
 
   private srv = inject(PanelSupervisorService);
   private auth = inject(AuthService);
+  /** Tiendas Realzza: desde las 21:00 (Lima) no se registra (el servidor también lo bloquea). */
+  get horaCerrada(): boolean { return fueraDeHorarioRegistro(this.auth.getUsuario()); }
   private permisos = inject(PermissionsService);
   private cierre = inject(CierreDiarioService);
   private evaluacion = inject(EvalVendedorService);
@@ -243,9 +247,10 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
     return { listo: 'Completo', ahora: `Faltan ${n}`, falta: `Quedaron ${n}`, luego: 'Más tarde' }[this.estadoCorte(c)];
   }
   /** El administrador mira; solo la jefatura de la tienda marca. */
-  get puedeMarcar(): boolean { return !this.esAdmin; }
+  get puedeMarcar(): boolean { return !this.esAdmin && !this.horaCerrada; }
   async marcar(c: CorteCronograma, items: number[], hecho: boolean): Promise<void> {
     const t = this.t, d = this.data;
+    if (this.horaCerrada) { this.avisar(MSG_FUERA_DE_HORARIO); return; }
     if (!t || !d || !this.puedeMarcar) return;
     if (this.cambioDia) { this.avisar('Empezó un nuevo día. Actualizando tus reportes…'); this.refrescar(); return; }
     const previas = t.hoy.marcas;
@@ -267,7 +272,7 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
         ahora.hoy.marcas = [...ahora.hoy.marcas.filter(m => !esSuya(m)), ...previas.filter(esSuya)];
       }
       this.calcular();
-      this.avisar('No se guardó la marca. Revisa tu conexión e intenta otra vez.');
+      this.avisar((e as any)?.error?.fueraDeHorario ? MSG_FUERA_DE_HORARIO : 'No se guardó la marca. Revisa tu conexión e intenta otra vez.');
     } finally { this.guardando--; }
   }
   todos(c: CorteCronograma): void { this.marcar(c, c.items.map((_, i) => i), true); }

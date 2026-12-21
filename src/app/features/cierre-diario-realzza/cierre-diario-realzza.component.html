@@ -1,6 +1,7 @@
 <div class="carga-escudo" *ngIf="cargando" aria-hidden="true"></div>
 
 <div class="cd-wrap">
+  <app-aviso-horario></app-aviso-horario>
   <div class="cd-tabs">
     <button type="button" [class.on]="vista === 'registrar'" (click)="setVista('registrar')"><mat-icon>edit_note</mat-icon> Cierre del día</button>
     <button type="button" [class.on]="vista === 'historial'" (click)="setVista('historial')"><mat-icon>history</mat-icon> Historial</button>
@@ -64,7 +65,7 @@
         </label>
 
         <div class="cd-faltan" *ngIf="faltantes.length">Falta: {{ faltantes.join(', ') }}</div>
-        <button mat-flat-button type="button" class="btn-guardar" (click)="guardar()" [disabled]="cargando || faltantes.length > 0">
+        <button mat-flat-button type="button" class="btn-guardar" (click)="guardar()" [disabled]="cargando || faltantes.length > 0 || horaCerrada">
           <mat-icon>save</mat-icon> {{ guardado ? 'Actualizar cierre' : 'Guardar cierre del día' }}
         </button>
       </div>
