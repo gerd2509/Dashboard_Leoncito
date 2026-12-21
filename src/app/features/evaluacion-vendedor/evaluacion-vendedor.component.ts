@@ -16,6 +16,7 @@ import {
 
 /** Ruge Realzza: las notas semanales cuentan desde la marcha blanca (semana del 21/12/2026). */
 const RUGE_DESDE = '2026-12-21';
+import { nombreDia, ultimoDiaEvaluacion } from '../../shared/semana-evaluacion';
 /** Notas que exigen comentario. */
 const NOTAS_CON_COMENTARIO = [1, 2, 5];
 
@@ -285,7 +286,7 @@ export class EvaluacionVendedorComponent implements OnInit {
     const l = new Date(h.getFullYear(), h.getMonth(), h.getDate() - (h.getDay() + 6) % 7), lunes = this.iso(l);
     if (lunes < RUGE_DESDE || del.some(s => s.lunes === lunes)) return del;
     const dom = this.iso(new Date(l.getFullYear(), l.getMonth(), l.getDate() + 6));
-    const sab = this.iso(new Date(l.getFullYear(), l.getMonth(), l.getDate() + 5));
+    const sab = ultimoDiaEvaluacion(lunes);   // sábado, o domingo si la semana tuvo feriado
     const s = { lunes, domingo: dom, estado: (sab < this.hoyIso() ? 'pendiente' : 'en_curso') as 'pendiente' | 'en_curso' };
     return [...del, s].sort((a, b) => a.lunes.localeCompare(b.lunes));
   }
@@ -298,6 +299,8 @@ export class EvaluacionVendedorComponent implements OnInit {
   /** No llegaron las notas semanales: no se deja calificar, porque se podría pisar una nota ya puesta. */
   notasError = false;
   semSel = '';
+  /** 'sábado', o 'domingo' en las semanas con feriado. */
+  readonly nombreDia = nombreDia;
   formSem: NotaSemanal | null = null;
 
   private iso(d: Date): string {
@@ -312,11 +315,11 @@ export class EvaluacionVendedorComponent implements OnInit {
     for (let i = 0; i < 6; i++, d.setDate(d.getDate() + 7)) {
       const jueves = new Date(d); jueves.setDate(d.getDate() + 3);
       const dom = new Date(d); dom.setDate(d.getDate() + 6);
-      const sab = new Date(d); sab.setDate(d.getDate() + 5);   // el plazo vence el sábado
       const lunes = this.iso(d);
+      const sab = ultimoDiaEvaluacion(lunes);   // el plazo vence el sábado (domingo si hubo feriado)
       if (jueves.getMonth() + 1 !== this.mes || jueves.getFullYear() !== this.anio) continue;
       if (lunes < RUGE_DESDE || lunes > hoy) continue;
-      out.push({ lunes, domingo: this.iso(dom), estado: this.iso(sab) < hoy ? 'pendiente' : 'en_curso' });
+      out.push({ lunes, domingo: this.iso(dom), estado: sab < hoy ? 'pendiente' : 'en_curso' });
     }
     return out;
   }

@@ -1,6 +1,6 @@
 <div class="cs-wrap" *ngIf="data">
   <div class="cs-top">
-    <p>Cada supervisor evalúa a todo su equipo de <b>lunes a sábado de la misma semana</b>, en los 3 días que elija.
+    <p>Cada supervisor evalúa a todo su equipo de <b>lunes a sábado de la misma semana</b> (si hay feriado, ese día no cuenta y se extiende al domingo), en los 3 días que elija.
       100 % = cumplió · 80 % o más = parcial · menos = no cumplió. Es solo informativo.</p>
     <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!data.semanas.length"><mat-icon>download</mat-icon> Excel</button>
   </div>

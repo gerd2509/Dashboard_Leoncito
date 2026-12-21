@@ -13,6 +13,7 @@ import { CierreDiarioService, CorteCronograma, CRONOGRAMA_REALZZA } from '../../
 import { EvalVendedorService } from '../../services/eval-vendedor.service';
 import { estadoDiaAsesor, HorariosService } from '../../services/horarios.service';
 import { EstadoPush, PushService } from '../../services/push.service';
+import { diasSemanaEvaluacion, letraDia, nombreDia } from '../../shared/semana-evaluacion';
 import {
   AgendaPanel, AsesorPanel, DiaPanel, MarcaPanel, PanelSupervisor, PanelSupervisorService, ProcesoPanel, TiendaPanel,
 } from '../../services/panel-supervisor.service';
@@ -300,7 +301,7 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
     const venceHoy = d.hoy === d.sabado;
     this.tareas = [
       { icono: 'military_tech', titulo: 'Evaluar a mi equipo', hecho: s?.aTiempo || 0, meta: s?.esperados || 0, pct: pct(s?.aTiempo || 0, s?.esperados || 0),
-        texto: !d.midiendo ? 'Empieza el lunes 21 de diciembre' : !s?.faltan ? 'Todo el equipo evaluado' : `Faltan ${s.faltan}. ${venceHoy ? 'Vence hoy' : 'Vence el sábado'}`,
+        texto: !d.midiendo ? 'Empieza el lunes 21 de diciembre' : !s?.faltan ? 'Todo el equipo evaluado' : `Faltan ${s.faltan}. ${venceHoy ? 'Vence hoy' : `Vence el ${nombreDia(d.sabado)}`}`,
         boton: 'Evaluar', modulo: 'evaluacion-vendedor', listo: d.midiendo && !!s && !s.faltan },
       { icono: 'forum', titulo: 'Seguimiento del día', hecho: seg, meta: presentes.length, pct: pct(seg, presentes.length),
         texto: seg >= presentes.length ? 'Todos con anotación hoy' : `Faltan ${presentes.length - seg} por anotar hoy`,
@@ -336,12 +337,12 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
   get diasSemana(): { fecha: string; letra: string; futuro: boolean; hoy: boolean }[] {
     const d = this.data;
     if (!d) return [];
-    const base = new Date(`${d.lunes}T12:00:00Z`).getTime();
-    return ['L', 'M', 'X', 'J', 'V', 'S'].map((letra, i) => {
-      const fecha = new Date(base + i * 86400000).toISOString().slice(0, 10);
-      return { fecha, letra, futuro: fecha > d.hoy, hoy: fecha === d.hoy };
-    });
+    // Lunes a sábado; si hay feriado (25-dic, 1-ene) ese día no va y entra el domingo.
+    return (d.diasSemana?.length ? d.diasSemana : diasSemanaEvaluacion(d.lunes))
+      .map(fecha => ({ fecha, letra: letraDia(fecha), futuro: fecha > d.hoy, hoy: fecha === d.hoy }));
   }
+  /** 'sábado', o 'domingo' en las semanas con feriado. */
+  get diaLimite(): string { return this.data ? nombreDia(this.data.sabado) : 'sábado'; }
   get rangoSemana(): string { return this.data ? this.rango(this.data.lunes, this.data.sabado) : ''; }
   rango(a: string, b: string): string {
     const [, ma, da] = a.split('-').map(Number), [, mb, db] = b.split('-').map(Number);

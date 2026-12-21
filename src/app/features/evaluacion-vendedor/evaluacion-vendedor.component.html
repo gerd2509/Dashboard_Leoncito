@@ -37,7 +37,7 @@
 
   <div class="ev-aviso" *ngIf="avisoSemana as a" [class.ok]="!a.faltan">
     <mat-icon>{{ a.faltan ? 'event_available' : 'check_circle' }}</mat-icon>
-    <span *ngIf="a.faltan">Evaluación de esta semana: te {{ a.faltan === 1 ? 'falta' : 'faltan' }} <b>{{ a.faltan }} de {{ a.total }}</b>. Vence el sábado {{ fechaCorta(a.vence) }}.</span>
+    <span *ngIf="a.faltan">Evaluación de esta semana: te {{ a.faltan === 1 ? 'falta' : 'faltan' }} <b>{{ a.faltan }} de {{ a.total }}</b>. Vence el {{ nombreDia(a.vence) }} {{ fechaCorta(a.vence) }}.</span>
     <span *ngIf="!a.faltan">Esta semana ya evaluaste a todo tu equipo ({{ a.total }} de {{ a.total }}).</span>
     <small *ngIf="a.prueba">Semana de prueba, no cuenta</small>
   </div>
@@ -174,7 +174,7 @@
       <div class="f-sec ruge-sec no-print" *ngIf="semanasFicha.length && !notasError">
         <div class="f-sec-tit"><mat-icon>emoji_events</mat-icon> Nota semanal · Ruge Realzza
           <span class="sp"></span><span class="prom-form" *ngIf="sel.notaSem !== null">Nota del mes <b>{{ sel.notaSem }}</b> / 5</span></div>
-        <p class="ruge-ayuda">Evalúa a cada asesor en la misma semana, de lunes a sábado. La nota del mes es el promedio de las semanas y define la categoría
+        <p class="ruge-ayuda">Evalúa a cada asesor en la misma semana, de lunes a sábado (si hay feriado, ese día no cuenta y se extiende al domingo). La nota del mes es el promedio de las semanas y define la categoría
           (3.0 Bronce/Arranque · 3.5 Plata/Aceleración · 4.0 Oro/Turbo · 4.5 Diamante/Nitro). Si falta una semana, la categoría queda pendiente.</p>
         <div class="sem-tabs">
           <button type="button" *ngFor="let s of semanasFicha" [class.on]="semSel === s.lunes"

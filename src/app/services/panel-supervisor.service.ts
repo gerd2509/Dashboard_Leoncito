@@ -24,13 +24,15 @@ export interface TiendaPanel {
     pct: number | null; dias: number;
     procesos: { k: ProcesoPanel; hecho: number; meta: number; pct: number | null }[];
     calendario: DiaPanel[];
-    semanas: { lunes: string; sabado: string; cerrada: boolean; prueba: boolean; aTiempo: number; esperados: number; resultado: ResultadoSemana }[];
+    semanas: { lunes: string; sabado: string; dias?: string[]; cerrada: boolean; prueba: boolean; aTiempo: number; esperados: number; resultado: ResultadoSemana }[];
     motos: { total: number; meta: number; enMeta: number; porAsesor: { asesor: string; motos: number; retirado: boolean }[] } | null;
   };
 }
 /** Respuesta de /panel-supervisor (reglas de cálculo en services/_panel.js del servidor). */
 export interface PanelSupervisor {
   hoy: string; ayer: string; hora: string; anio: number; mes: number; lunes: string; sabado: string;
+  /** Días que cuentan en la semana (sin feriados; entonces incluye el domingo). */
+  diasSemana?: string[];
   prueba: boolean; midiendo: boolean; evaluacionesDesde: string;
   metas: { llamadas: number; agenda: number; market: number; kommo: number; rellamadas: number; motos: number; reportes: number };
   tiendas: TiendaPanel[];

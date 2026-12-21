@@ -127,7 +127,7 @@
       <section class="card" *ngIf="tab === 'semana'">
         <div class="sec fila">
           <div><h3>Semana del {{ rangoSemana }}</h3>
-            <p>{{ d.midiendo ? 'Evalúa a todo tu equipo hasta el sábado y anota cada día el apoyo que le das.' : 'Las evaluaciones semanales empiezan el lunes 21 de diciembre como práctica y cuentan desde el 4 de enero.' }}</p></div>
+            <p>{{ d.midiendo ? 'Evalúa a todo tu equipo hasta el ' + diaLimite + ' y anota cada día el apoyo que le das.' : 'Las evaluaciones semanales empiezan el lunes 21 de diciembre como práctica y cuentan desde el 4 de enero.' }}</p></div>
           <span class="chip {{ t.semana && !t.semana.faltan ? 'listo' : 'ahora' }}" *ngIf="t.semana as s">{{ s.aTiempo }} de {{ s.esperados }} evaluados</span>
           <span class="chip" *ngIf="d.prueba && d.midiendo">Semana de práctica</span>
         </div>
