@@ -1,3 +1,4 @@
+import { PROVEEDORES_PRUEBA } from '../../../testing/proveedores-prueba';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 
@@ -9,7 +10,8 @@ describe('AvanceCarteraComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AvanceCarteraComponent, HttpClientTestingModule]
+      imports: [AvanceCarteraComponent, HttpClientTestingModule],
+      providers: PROVEEDORES_PRUEBA
     })
     .compileComponents();
 

@@ -48,10 +48,6 @@ export class GestionPostVentaComponent implements OnInit {
       this.listData = await lastValueFrom(this.service.getSheetDataPostVenta());
       this.dataFiltrada = [...this.listData];
 
-      // Log para verificar formato en consola
-      if (this.listData.length > 0) {
-        console.log('Muestra de fecha recibida:', this.listData[0]["Timestamp"]);
-      }
     } catch (error) {
       console.error('Error al cargar los datos:', error);
     } finally {
@@ -92,7 +88,6 @@ export class GestionPostVentaComponent implements OnInit {
       });
 
       this.dataFiltrada = datosFiltrados;
-      console.log(`Filtrado: ${this.dataFiltrada.length} registros encontrados.`);
 
     } catch (error) {
       console.error('Error al aplicar filtros:', error);

@@ -124,36 +124,6 @@ export class EvolucionTipoClienteComponent implements OnInit {
     // Guardar datos para el gráfico
     this.chartData = Object.values(agrupado).sort((a: any, b: any) => a.fecha - b.fecha);
     this.tiposUnicos = Array.from(setTipos).sort();
-
-    // =========================================================================
-    // INICIO ZONA DE DEPURACIÓN (CONSOLE TABLE)
-    // =========================================================================
-
-    // Filtramos solo para ver lo que te interesa (o quita el filter para ver todo)
-    // Creamos una vista limpia para la consola
-    const debugView = this.chartData.map((d: any) => ({
-      Fecha: d.fecha.toLocaleDateString('es-PE', { year: 'numeric', month: 'long' }), // Ej: "septiembre 2025"
-      TipoCliente: d.tipo,
-      Monto: d.monto.toLocaleString('es-PE', { style: 'currency', currency: 'PEN' }), // Formato S/.
-      MontoPuro: d.monto // Para ver si es 0 o null
-    }));
-
-    console.group("🔍 DATOS PROCESADOS PARA EL GRÁFICO");
-    console.log(`Total registros generados: ${debugView.length}`);
-
-    // ESTO MOSTRARÁ LA TABLA ORDENADA
-    console.table(debugView);
-
-    // Verificación específica para REENGANCHE (si existe)
-    const reengancheData = debugView.filter(d => d.TipoCliente.toUpperCase().includes('REENGANCHE'));
-    if (reengancheData.length > 0) {
-      console.log("⚠️ FILTRADO SOLO REENGANCHE:", reengancheData);
-    } else {
-      console.warn("⚠️ ALERTA: No se encontraron datos para 'REENGANCHE' en este rango de fechas.");
-    }
-
-    console.groupEnd();
-    // =========================================================================
   }
 
   getDataPorTipo(tipo: string): any[] {

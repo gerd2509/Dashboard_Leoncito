@@ -3,7 +3,7 @@ import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
 import { ExcelExportService } from '../../services/excel/excel.service';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import * as XLSX from 'xlsx';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
 import { ASESORES_CALL, ASESORES_REALZZA, nombreCorto } from '../../shared/asesores';

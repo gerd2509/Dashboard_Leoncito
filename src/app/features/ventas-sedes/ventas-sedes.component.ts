@@ -8,7 +8,7 @@ import { SedeConfigService } from '../../services/sede-config.service';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { forkJoin } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { sinRepetidas } from '../../shared/cierre-mes';
@@ -487,7 +487,6 @@ export class VentasSedesComponent implements OnInit {
       }
     });
 
-    console.log(`✅ [PG] Ventas: ${this.dataVentas.length} | NC: ${this.dataNotasCredito.length} | INC: ${this.dataIncautaciones.length} | GO: ${this.dataGlobalGo.length}`);
   }
 
   /** Construye una fecha JS a partir de las partes dia/mes/anio de la tabla. */
@@ -655,7 +654,6 @@ export class VentasSedesComponent implements OnInit {
         }
       });
 
-      console.log(`✅ Ventas: ${this.dataVentas.length} | NC: ${this.dataNotasCredito.length} | INC: ${this.dataIncautaciones.length} | GO: ${this.dataGlobalGo.length}`);
       this.construirSedesDisponibles();
       this.actualizarFiltros();
     };

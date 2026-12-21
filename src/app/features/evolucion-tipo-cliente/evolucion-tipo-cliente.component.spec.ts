@@ -1,3 +1,4 @@
+import { PROVEEDORES_PRUEBA } from '../../../testing/proveedores-prueba';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { EvolucionTipoClienteComponent } from './evolucion-tipo-cliente.component';
@@ -8,7 +9,8 @@ describe('EvolucionTipoClienteComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [EvolucionTipoClienteComponent]
+      imports: [EvolucionTipoClienteComponent],
+      providers: PROVEEDORES_PRUEBA
     })
     .compileComponents();
 

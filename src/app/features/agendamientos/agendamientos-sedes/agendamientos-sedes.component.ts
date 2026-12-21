@@ -6,7 +6,7 @@ import { AuthService } from '../../../services/auth.service';
 import { SedeConfigService } from '../../../services/sede-config.service';
 import { ExcelExportService } from '../../../services/excel/excel.service';
 import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { lastValueFrom } from 'rxjs';
 
 import { CargaComponent } from '../../../shared/skeleton/carga.component';

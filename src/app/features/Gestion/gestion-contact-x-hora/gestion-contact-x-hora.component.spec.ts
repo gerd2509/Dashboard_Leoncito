@@ -1,3 +1,4 @@
+import { PROVEEDORES_PRUEBA } from '../../../../testing/proveedores-prueba';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GestionContactXHoraComponent } from './gestion-contact-x-hora.component';
@@ -8,7 +9,8 @@ describe('GestionContactXHoraComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [GestionContactXHoraComponent]
+      imports: [GestionContactXHoraComponent],
+      providers: PROVEEDORES_PRUEBA
     })
     .compileComponents();
 

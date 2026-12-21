@@ -1,3 +1,4 @@
+import { PROVEEDORES_PRUEBA } from '../../../testing/proveedores-prueba';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PizarraMetasComponent } from './pizarra-metas.component';
@@ -8,7 +9,8 @@ describe('PizarraMetasComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PizarraMetasComponent]
+      imports: [PizarraMetasComponent],
+      providers: PROVEEDORES_PRUEBA
     })
     .compileComponents();
 

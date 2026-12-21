@@ -1,3 +1,4 @@
+import { PROVEEDORES_PRUEBA } from '../../../../testing/proveedores-prueba';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { GestionCampoRealzzaComponent } from './gestion-campo-realzza.component';
@@ -8,7 +9,8 @@ describe('GestionCampoRealzzaComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [GestionCampoRealzzaComponent]
+      imports: [GestionCampoRealzzaComponent],
+      providers: PROVEEDORES_PRUEBA
     })
     .compileComponents();
 

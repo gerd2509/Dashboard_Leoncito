@@ -1,3 +1,4 @@
+import { PROVEEDORES_PRUEBA } from '../../../testing/proveedores-prueba';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CierreGestionComponent } from './cierre-gestion.component';
@@ -8,7 +9,8 @@ describe('CierreGestionComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CierreGestionComponent]
+      imports: [CierreGestionComponent],
+      providers: PROVEEDORES_PRUEBA
     })
     .compileComponents();
 

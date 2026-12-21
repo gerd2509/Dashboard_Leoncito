@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { lastValueFrom } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { Workbook } from 'exceljs';

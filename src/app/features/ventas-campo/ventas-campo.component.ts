@@ -4,7 +4,7 @@ import { DX_COMMON_MODULES } from '../dx_common_modules';
 import { ExcelExportService } from '../../services/excel/excel.service';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { UntypedFormBuilder, UntypedFormGroup, Validators } from '@angular/forms';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { formatNumber } from 'devextreme/localization';
 import * as XLSX from 'xlsx';
 import { LoadingOverlayComponent } from '../../shared/loading-overlay/loading-overlay.component';
@@ -893,7 +893,6 @@ export class VentasCampoComponent implements OnInit {
         });
       }
 
-      console.log(`✅ Ventas: ${this.dataVentas.length} | GO: ${this.dataGlobalGo.length} | Margen: ${this.dataMargen.length} | Evolutivo: ${this.dataEvolutivo.length}`);
       this.generarMesesGlobalGo();
       this.actualizarFiltros();
       this.importando = false;

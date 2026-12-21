@@ -1,7 +1,7 @@
 import { Component, Input, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
-import { DxPopupModule } from 'devextreme-angular';
+import { DxPopupModule } from 'devextreme-angular/ui/popup';
 import * as XLSX from 'xlsx';
 import { CargaComponent } from '../../../shared/skeleton/carga.component';
 

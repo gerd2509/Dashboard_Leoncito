@@ -6,7 +6,7 @@ import { AuthService } from '../../../services/auth.service';
 import { SedeConfigService } from '../../../services/sede-config.service';
 import { DX_COMMON_MODULES } from '../../dx_common_modules';
 import { SHARED_MATERIAL_IMPORTS } from '../../common_imports';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { ExcelExportService } from '../../../services/excel/excel.service';
 
 import { CargaComponent } from '../../../shared/skeleton/carga.component';

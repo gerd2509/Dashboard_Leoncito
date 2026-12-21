@@ -14,7 +14,7 @@ import { HorariosService, HorarioReglas, HorarioCambio, estadoDiaAsesor } from '
 import * as XLSX from 'xlsx';
 import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
-import { DxSchedulerComponent } from 'devextreme-angular';
+import { DxSchedulerComponent } from 'devextreme-angular/ui/scheduler';
 
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';

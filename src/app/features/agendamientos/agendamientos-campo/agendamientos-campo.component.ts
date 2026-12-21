@@ -4,7 +4,7 @@ import { DX_COMMON_MODULES } from '../../dx_common_modules';
 import { SheetsService } from '../../../services/service-google.service';
 import { ExcelExportService } from '../../../services/excel/excel.service';
 import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { lastValueFrom } from 'rxjs';
 import { AuthService } from '../../../services/auth.service';
 import { esGestorTiendaRealzza, tiendaFijaRealzza } from '../../../shared/canal-usuario';

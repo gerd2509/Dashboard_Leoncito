@@ -1,3 +1,4 @@
+import { PROVEEDORES_PRUEBA } from '../../../testing/proveedores-prueba';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ConvertidorExcelCsvComponent } from './convertidor-excel-csv.component';
@@ -8,7 +9,8 @@ describe('ConvertidorExcelCsvComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ConvertidorExcelCsvComponent]
+      imports: [ConvertidorExcelCsvComponent],
+      providers: PROVEEDORES_PRUEBA
     })
     .compileComponents();
 

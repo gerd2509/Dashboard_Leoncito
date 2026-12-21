@@ -1,3 +1,4 @@
+import { PROVEEDORES_PRUEBA } from '../../../../testing/proveedores-prueba';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AgendamientosKommoComponent } from './agendamientos-kommo.component';
@@ -8,7 +9,8 @@ describe('AgendamientosKommoComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AgendamientosKommoComponent]
+      imports: [AgendamientosKommoComponent],
+      providers: PROVEEDORES_PRUEBA
     })
     .compileComponents();
 

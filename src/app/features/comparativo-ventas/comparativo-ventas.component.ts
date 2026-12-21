@@ -6,7 +6,7 @@ import { ExcelExportService } from '../../services/excel/excel.service';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { CargaVentasService } from '../../services/carga-ventas.service';
 import { ASESORES_CALL, ASESORES_REALZZA } from '../../shared/asesores';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import { forkJoin } from 'rxjs';
 import { esReductora, sinRepetidas } from '../../shared/cierre-mes';
 

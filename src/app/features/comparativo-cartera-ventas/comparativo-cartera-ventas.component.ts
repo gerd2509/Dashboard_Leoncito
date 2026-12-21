@@ -1,7 +1,7 @@
 import { Component, ViewChild, inject } from '@angular/core';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
-import { DxDataGridComponent } from 'devextreme-angular';
+import { DxDataGridComponent } from 'devextreme-angular/ui/data-grid';
 import * as XLSX from 'xlsx';
 import { UntypedFormBuilder, UntypedFormGroup } from '@angular/forms';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -320,7 +320,6 @@ export class ComparativoCarteraVentasComponent {
       this.desgloseEstados = Array.from(porEstado.entries())
         .map(([estado, d]) => ({ estado, cantidad: d.cantidad, monto: Math.round(d.monto) }))
         .sort((a, b) => b.cantidad - a.cantidad);
-      console.log('🔎 Ventas cruzadas por estado:', this.desgloseEstados);
 
       // CAP por sede: solo asesores ACTIVOS que pertenecen a cada sede.
       await this.cargarCap();
