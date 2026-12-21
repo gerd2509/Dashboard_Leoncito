@@ -81,7 +81,7 @@ export class AtribucionCallComponent implements OnInit {
   ];
   // TipoBase (Realzza): los que maneja la gestión Realzza.
   readonly tipoBaseRzOpciones = [
-    'BBDD', 'CALL', 'KOMMO', 'BBDD KOMMO', 'TIENDA', 'REFERIDOS', 'BRILLA', 'EFECTIVA',
+    'BBDD', 'CALL', 'KOMMO', 'BBDD KOMMO', 'TIENDA', 'REFERIDOS', 'BRILLA', 'EFECTIVA', 'BBDD EFECTIVA',
     'MARKET PLACE', 'MARKET PLACE PRESUPUESTO', 'RECURRENTES NO ASIGNADOS', 'REDES SSENDA',
   ];
 
