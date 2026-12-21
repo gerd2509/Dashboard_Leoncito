@@ -185,3 +185,30 @@ div.kpi { cursor: default; }
   padding: 7px 16px; font-family: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; }
 .ev-vistas button.on { background: #10295C; border-color: #10295C; color: #fff; }
 .ev-vistas mat-icon { font-size: 18px; width: 18px; height: 18px; }
+
+/* Gestión del mes */
+.gm { display: inline-block; min-width: 42px; border-radius: 8px; padding: 2px 8px; font-weight: 800; font-size: 12px; }
+.gm.gm-ok { background: #E5F5EE; color: #17845F; }
+.gm.gm-medio { background: #FFF6E0; color: #8A5A00; }
+.gm.gm-bajo { background: #FDECEC; color: #B3261E; }
+.gm.gm-nd { color: #A0A8B6; }
+.gm.grande { font-size: 16px; padding: 4px 12px; }
+.gm-ayuda { font-size: 12px; color: #5B6475; margin: 4px 0 10px; line-height: 1.45; }
+.gm-metas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.gm-meta { border: 1px solid #E3E7EE; border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.gm-meta.na { opacity: .55; }
+.gm-v { font-size: 18px; font-weight: 800; color: #10295C; }
+.gm-l { font-size: 12px; font-weight: 700; color: #33405A; }
+.gm-l small { font-weight: 500; color: #6B7485; }
+.gm-d { font-size: 11px; color: #6B7485; }
+.gm-tabla-wrap { max-height: 280px; overflow: auto; border: 1px solid #E3E7EE; border-radius: 10px; }
+.gm-tabla { width: 100%; border-collapse: collapse; font-size: 12px; }
+.gm-tabla th { position: sticky; top: 0; background: #F4F6FA; color: #33405A; font-weight: 700; padding: 6px 8px; text-align: center; }
+.gm-tabla td { padding: 5px 8px; text-align: center; border-top: 1px solid #EEF1F5; }
+.gm-tabla .l { text-align: left; white-space: nowrap; }
+.gm-tabla tr.apagado td { color: #A0A8B6; background: #FAFBFC; }
+.gm-tabla .ok { color: #17845F; font-weight: 800; }
+.gm-tag { font-size: 10px; font-weight: 700; background: #EEF1F5; color: #5B6475; border-radius: 8px; padding: 1px 6px; margin-left: 4px; }
+.gm-na { color: #C2C8D2; }
+@media (max-width: 700px) { .gm-metas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media print { .gm-tabla-wrap { max-height: none; overflow: visible; } }

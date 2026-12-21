@@ -17,6 +17,12 @@ import {
 /** Ruge Realzza: las notas semanales cuentan desde la marcha blanca (semana del 21/12/2026). */
 const RUGE_DESDE = '2026-12-21';
 import { nombreDia, ultimoDiaEvaluacion } from '../../shared/semana-evaluacion';
+import {
+  AMBITOS_GESTION, DiaEntrada, GestionMes, LLAVE_GESTION, METAS_GESTION_MES, RealGestion, calcularGestionMes, claseGestion,
+  laborableSinHorario, pctGestionTexto, realVacio,
+} from '../../shared/gestion-mes';
+import { HorarioCambio, HorarioReglas, HorariosService, estadoDiaAsesor } from '../../services/horarios.service';
+import { manejaKommo } from '../../shared/asesores';
 /** Notas que exigen comentario. */
 const NOTAS_CON_COMENTARIO = [1, 2, 5];
 
@@ -47,7 +53,12 @@ interface Fila {
   embudo: EmbudoAsesor;
   semanas: NotaSemanal[];        // notas semanales Ruge del mes (por lunes)
   notaSem: number | null;        // promedio de las notas semanales
+  gestion: GestionMes | null;    // % de gestión del mes (null = sin dato o mes futuro)
 }
+
+/** Gestión del mes ya indexada por asesor + horarios de Chiclayo. */
+interface DatosGestion { porAsesor: Map<string, Map<string, RealGestion>>; reglas: HorarioReglas | null; cambios: HorarioCambio[]; }
+const normNombre = (v: string) => (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const MES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -70,6 +81,14 @@ export class EvaluacionVendedorComponent implements OnInit {
   private srv = inject(EvalVendedorService);
   private auth = inject(AuthService);
   private cap = inject(CapSedesService);
+  private horarios = inject(HorariosService);
+  // Gestión del mes (misma fórmula que el Panel de Supervisión y la medición de Cierre de Gestión).
+  readonly ambitosGestion = AMBITOS_GESTION;
+  readonly metasGestion = METAS_GESTION_MES;
+  readonly llaveGestion = Math.round(LLAVE_GESTION * 100);
+  readonly pctGestion = pctGestionTexto;
+  readonly claseGestion = claseGestion;
+  gestionError = false;
   private asesores = new AsesoresPorTienda(this.cap);
   @ViewChild('fichaPrint') fichaPrint?: ElementRef<HTMLElement>;
 
@@ -172,13 +191,15 @@ export class EvaluacionVendedorComponent implements OnInit {
       this.semanasMes = this.calcularSemanas();
       this.semanasFicha = this.conSemanaEnCurso(this.semanasMes);
       const sems = this.semanasFicha;
-      const [mot, ev, notasSem] = await Promise.all([
+      const [mot, ev, notasSem, , , datosGestion] = await Promise.all([
         lastValueFrom(this.srv.motos(this.anio, this.mes)),
         lastValueFrom(this.srv.delMes(this.anio, this.mes)),
         sems.length ? lastValueFrom(this.srv.notasSemanales(sems[0].lunes, sems[sems.length - 1].lunes)).catch(e => { console.error(e); return null; }) : Promise.resolve([] as NotaSemanal[]),
         this.asesores.cargar(),
         this.cargarCumplimiento(),
+        this.cargarGestion(),
       ]);
+      this.gestionError = datosGestion === null;
       // El servidor dice qué tiendas tiene a cargo (sede de la cuenta o, si es "todas", las del CAP).
       if (Array.isArray(ev?.tiendas)) {
         const suyas = ev.tiendas;
@@ -251,6 +272,7 @@ export class EvaluacionVendedorComponent implements OnInit {
             embudo: ev?.embudo?.[vendedor] || { kommo: 0, mp: 0, interesados: 0, dias_activos: 0, llamadas: 0, int_dni: 0, compraron: 0 },
             semanas: semPorVend.get(vendedor) || [],
             notaSem: this.promedioSemanas(semPorVend.get(vendedor) || []),
+            gestion: this.gestionDe(vendedor, t, datosGestion, hoy),
           });
         }
       }
@@ -546,6 +568,49 @@ export class EvaluacionVendedorComponent implements OnInit {
     setTimeout(() => { w.focus(); w.print(); }, 600);
   }
 
+  // ───────────── Gestión del mes ─────────────
+  private async cargarGestion(): Promise<DatosGestion | null> {
+    try {
+      const sede = 'REALZZA CHICLAYO';
+      const [rows, reglas, cambios] = await Promise.all([
+        lastValueFrom(this.srv.gestionMes(this.anio, this.mes)),
+        lastValueFrom(this.horarios.obtenerReglas(sede, this.anio, this.mes)).catch(e => { console.error(e); return null; }),
+        lastValueFrom(this.horarios.obtenerCambios(sede, this.anio, this.mes)).catch(e => { console.error(e); return [] as HorarioCambio[]; }),
+      ]);
+      const porAsesor = new Map<string, Map<string, RealGestion>>();
+      for (const r of rows || []) {
+        const k = normNombre(r.asesor);
+        if (!porAsesor.has(k)) porAsesor.set(k, new Map());
+        porAsesor.get(k)!.set(r.fecha, { llamadas: r.llamadas || 0, agenda: r.agenda || 0, market: r.market || 0, kommo: r.kommo || 0 });
+      }
+      return { porAsesor, reglas, cambios: cambios || [] };
+    } catch (e) { console.error(e); return null; }
+  }
+
+  /** Del 1 al último día con dato (hoy, o fin de mes si ya cerró). Chiclayo: días de Horarios; Piura/Lima: lun-sáb. */
+  private gestionDe(vendedor: string, tienda: string, d: DatosGestion | null, hoy: string): GestionMes | null {
+    if (!d) return null;
+    const p = (n: number) => String(n).padStart(2, '0');
+    const ini = `${this.anio}-${p(this.mes)}-01`;
+    if (ini > hoy) return null;
+    const diasMes = new Date(this.anio, this.mes, 0).getDate();
+    const fin = `${this.anio}-${p(this.mes)}-${p(diasMes)}`, hasta = fin < hoy ? fin : hoy;
+    const suyo = d.porAsesor.get(normNombre(vendedor));
+    const dias: DiaEntrada[] = [];
+    for (let dia = 1; dia <= diasMes; dia++) {
+      const fecha = `${this.anio}-${p(this.mes)}-${p(dia)}`;
+      if (fecha > hasta) break;
+      const real = suyo?.get(fecha) || realVacio();
+      const laborable = tienda === 'REALZZA' && d.reglas
+        ? estadoDiaAsesor(vendedor, new Date(this.anio, this.mes - 1, dia), d.reglas, d.cambios) === 'trabaja'
+        : laborableSinHorario(fecha, real);
+      dias.push({ fecha, laborable, real });
+    }
+    return calcularGestionMes(dias, hoy, manejaKommo(vendedor));
+  }
+  textoDiaGestion(e: string): string { return e === 'descanso' ? 'Descanso' : e === 'feriado' ? 'Feriado' : e === 'en-curso' ? 'En curso' : ''; }
+  pctMetaDia(real: number, k: keyof typeof METAS_GESTION_MES): number { return Math.min(real / this.metasGestion[k], 1) * 100; }
+
   // ───────────── Excel ─────────────
   async exportar(): Promise<void> {
     const wb = new Workbook();
@@ -558,6 +623,7 @@ export class EvaluacionVendedorComponent implements OnInit {
       ...VARIABLES_EVAL.map(v => ({ header: v.label, key: v.k, width: 14 })),
       { header: 'Promedio', key: 'prom', width: 10 }, { header: 'Diagnóstico', key: 'diag', width: 40 }, { header: 'Plan de acción', key: 'plan', width: 40 },
       { header: 'Compromiso motos', key: 'comp', width: 11 }, { header: 'Evaluado por', key: 'por', width: 22 },
+      { header: 'Gestión del mes %', key: 'gest', width: 11 }, { header: 'Días medidos', key: 'gdias', width: 9 },
       { header: 'Seguimiento', key: 'seg', width: 15 }, { header: 'Última bitácora', key: 'ult', width: 13 }, { header: 'Anotaciones del mes', key: 'nb', width: 11 },
       { header: 'Kommo', key: 'kommo', width: 8 }, { header: 'Market Place', key: 'mp', width: 9 }, { header: 'Interesados', key: 'int', width: 10 },
       { header: 'Llamadas', key: 'llam', width: 9 }, { header: 'Ventas (todas)', key: 'ventas', width: 9 },
@@ -569,7 +635,9 @@ export class EvaluacionVendedorComponent implements OnInit {
         tienda: this.nombreTienda(f.tienda), vendedor: f.vendedor, motos: f.motos, meta: META_MOTOS, brecha: f.brecha,
         proy: f.proyeccion, ritmo: f.ritmoSemana ?? '', estado: f.estado, critico: f.critico ? 'SÍ' : '',
         prom: f.promedio ?? '', diag: f.ev?.diagnostico || '', plan: f.ev?.plan_accion || '', comp: f.ev?.compromiso_motos ?? '',
-        por: f.ev?.evaluado_por || '', seg: this.textoSeguimiento(f.seguimiento), ult: this.fechaCorta(f.ultimaBitacora), nb: f.nBitacoraMes,
+        por: f.ev?.evaluado_por || '',
+        gest: f.gestion?.pct == null ? '' : Math.floor(f.gestion.pct * 1000 + 1e-6) / 10, gdias: f.gestion?.diasContados ?? '',
+        seg: this.textoSeguimiento(f.seguimiento), ult: this.fechaCorta(f.ultimaBitacora), nb: f.nBitacoraMes,
         kommo: f.embudo.kommo, mp: f.embudo.mp, int: f.embudo.interesados, llam: f.embudo.llamadas, ventas: f.ventas,
         cgen: this.convGeneral(f) ?? '', cdni: this.convDni(f) ?? '', cdniTxt: `${f.embudo.compraron || 0} de ${f.embudo.int_dni || 0}`, cmot: this.convMotos(f) ?? '',
       };

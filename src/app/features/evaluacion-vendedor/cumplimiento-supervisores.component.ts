@@ -64,6 +64,13 @@ export class CumplimientoSupervisoresComponent implements OnChanges {
   get semana(): SemanaSupervision | null { return this.data?.semanas.find(s => s.lunes === this.semSel) || null; }
   tiendasDe(s: SemanaSupervision): TiendaSemana[] { return s.tiendas.filter(t => !this.tienda || t.tienda === this.tienda); }
   tiendaEn(s: SemanaSupervision, tienda: string): TiendaSemana | undefined { return s.tiendas.find(t => t.tienda === tienda); }
+  /** Resultado de cada semana del mes para una tienda (los puntos de la tarjeta). */
+  semanasDe(tienda: string): { lunes: string; sabado: string; prueba: boolean; resultado: ResultadoSemana }[] {
+    return (this.data?.semanas || []).flatMap(s => {
+      const t = this.tiendaEn(s, tienda);
+      return t ? [{ lunes: s.lunes, sabado: s.sabado, prueba: s.prueba, resultado: t.resultado }] : [];
+    });
+  }
   get semanasCuentan(): number { return (this.data?.semanas || []).filter(s => !s.prueba).length; }
   claseResumen(p: number | null): string { return p === null ? 'r-en_curso' : p >= 100 ? 'r-cumplio' : p >= 80 ? 'r-parcial' : 'r-no_cumplio'; }
   claseNota(n: number | null): string { return n == null ? 'n0' : n < 3 ? 'n-baja' : n < 4 ? 'n-media' : 'n-alta'; }

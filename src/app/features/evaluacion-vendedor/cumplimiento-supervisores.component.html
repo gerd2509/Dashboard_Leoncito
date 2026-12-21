@@ -1,8 +1,16 @@
 <div class="cs-wrap" *ngIf="data">
-  <div class="cs-top">
-    <p>Cada supervisor evalúa a todo su equipo de <b>lunes a sábado de la misma semana</b> (si hay feriado, ese día no cuenta y se extiende al domingo), en los 3 días que elija.
-      100 % = cumplió · 80 % o más = parcial · menos = no cumplió. Es solo informativo.</p>
-    <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!data.semanas.length"><mat-icon>download</mat-icon> Excel</button>
+  <!-- Cómo se mide -->
+  <div class="cs-guia">
+    <div class="cs-pasos">
+      <div class="cs-paso"><span class="cs-num">1</span><div><b>Evalúa a todo tu equipo</b><small>Una nota por asesor, cada semana</small></div></div>
+      <div class="cs-paso"><span class="cs-num">2</span><div><b>De lunes a sábado</b><small>En los 3 días que elijas · con feriado, hasta el domingo</small></div></div>
+      <div class="cs-paso"><span class="cs-num">3</span><div><b>Resultado de la semana</b>
+        <small class="cs-leyenda"><span class="cs-res r-cumplio">Cumplió · 100 %</span><span class="cs-res r-parcial">Parcial · 80 % o más</span><span class="cs-res r-no_cumplio">No cumplió</span></small></div></div>
+    </div>
+    <div class="cs-guia-acc">
+      <span class="cs-info"><mat-icon>info</mat-icon> Solo informativo</span>
+      <button mat-stroked-button type="button" (click)="exportar()" [disabled]="!data.semanas.length"><mat-icon>download</mat-icon> Excel</button>
+    </div>
   </div>
 
   <div class="cs-vacio" *ngIf="!data.semanas.length">
@@ -10,38 +18,55 @@
   </div>
 
   <ng-container *ngIf="data.semanas.length">
-    <!-- Mes por tienda -->
+    <!-- Cómo va cada tienda en el mes -->
     <div class="cs-cards">
       <div class="cs-card" *ngFor="let t of resumen" [ngClass]="claseResumen(t.pct)">
         <div class="cs-card-top">
-          <div><b>Realzza {{ nombreTienda(t.tienda) }}</b><small>{{ t.supervisor || 'Sin supervisor en el CAP' }}</small></div>
-          <span class="cs-pct">{{ t.pct === null ? '—' : t.pct + ' %' }}</span>
+          <div class="cs-card-nom"><b>Realzza {{ nombreTienda(t.tienda) }}</b><small><mat-icon>person</mat-icon>{{ t.supervisor || 'Sin supervisor en el CAP' }}</small></div>
+          <div class="cs-pct-box">
+            <span class="cs-pct">{{ t.pct === null ? '—' : t.pct + ' %' }}</span>
+            <small>a tiempo en el mes</small>
+          </div>
         </div>
-        <p *ngIf="t.semanas">{{ t.aTiempo }} de {{ t.esperados }} evaluaciones a tiempo · {{ t.tarde }} fuera de plazo · {{ t.faltan }} sin hacer<br>
-          Cumplió {{ t.cumplidas }} de {{ t.semanas }} {{ t.semanas === 1 ? 'semana' : 'semanas' }}</p>
-        <p *ngIf="!t.semanas">{{ semanasCuentan ? 'La primera semana aún no termina.' : 'Semanas de prueba: todavía no cuentan.' }}</p>
+        <ng-container *ngIf="t.esperados; else sinCerradas">
+          <div class="cs-barra" [attr.aria-label]="t.aTiempo + ' a tiempo, ' + t.tarde + ' fuera de plazo, ' + t.faltan + ' sin hacer'">
+            <span class="b-ok" [style.width.%]="t.aTiempo / t.esperados * 100"></span>
+            <span class="b-tarde" [style.width.%]="t.tarde / t.esperados * 100"></span>
+            <span class="b-falta" [style.width.%]="t.faltan / t.esperados * 100"></span>
+          </div>
+          <div class="cs-cifras">
+            <div><b class="c-ok">{{ t.aTiempo }}</b><small>a tiempo</small></div>
+            <div><b class="c-tarde">{{ t.tarde }}</b><small>fuera de plazo</small></div>
+            <div><b class="c-falta">{{ t.faltan }}</b><small>sin hacer</small></div>
+            <div><b>{{ t.esperados }}</b><small>por evaluar</small></div>
+          </div>
+        </ng-container>
+        <ng-template #sinCerradas>
+          <p class="cs-card-nota">{{ semanasCuentan ? 'Aún no termina ninguna semana del mes: el % aparece cuando cierre la primera.' : 'Semanas de prueba: todavía no cuentan.' }}</p>
+        </ng-template>
+        <div class="cs-sems">
+          <span class="cs-sems-l">Semanas</span>
+          <span class="cs-dot" *ngFor="let w of semanasDe(t.tienda)" [ngClass]="'r-' + w.resultado" [class.prueba]="w.prueba"
+            [title]="fecha(w.lunes) + ' al ' + fecha(w.sabado) + ': ' + textoResultado(w.resultado) + (w.prueba ? ' (prueba)' : '')">{{ fecha(w.lunes) }}</span>
+          <span class="cs-sems-r" *ngIf="t.semanas">Cumplió {{ t.cumplidas }} de {{ t.semanas }}</span>
+        </div>
       </div>
     </div>
 
-    <!-- Semana por semana -->
+    <!-- Elegir semana -->
     <div class="cs-panel">
-      <h3>Semana por semana</h3>
-      <div class="cs-scroll">
-        <table class="cs-tabla">
-          <thead><tr><th class="l">Semana</th><th *ngFor="let t of resumen">{{ nombreTienda(t.tienda) }}</th></tr></thead>
-          <tbody>
-            <tr *ngFor="let s of data.semanas" (click)="semSel = s.lunes" [class.on]="semSel === s.lunes">
-              <td class="l"><button type="button" class="cs-sem" [attr.aria-pressed]="semSel === s.lunes">{{ fecha(s.lunes) }} al {{ fecha(s.sabado) }}</button>
-                <span class="cs-prueba" *ngIf="s.prueba">Prueba, no cuenta</span></td>
-              <td *ngFor="let r of resumen">
-                <ng-container *ngIf="tiendaEn(s, r.tienda) as t">
-                  <span class="cs-res" [ngClass]="'r-' + t.resultado">{{ textoResultado(t.resultado) }}</span>
-                  <small>{{ t.aTiempo }} de {{ t.esperados }} · {{ t.dias.length }} {{ t.dias.length === 1 ? 'día' : 'días' }}</small>
-                </ng-container>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <h3>Semana por semana <small>Elige una semana para ver a quién falta evaluar</small></h3>
+      <div class="cs-tabs" role="tablist">
+        <button type="button" role="tab" class="cs-tab" *ngFor="let s of data.semanas" [class.on]="semSel === s.lunes" [attr.aria-selected]="semSel === s.lunes" (click)="semSel = s.lunes">
+          <span class="cs-tab-f">{{ fecha(s.lunes) }} al {{ fecha(s.sabado) }}</span>
+          <span class="cs-tab-r">
+            <ng-container *ngFor="let r of resumen">
+              <span class="cs-res mini" *ngIf="tiendaEn(s, r.tienda) as t" [ngClass]="'r-' + t.resultado">
+                <ng-container *ngIf="resumen.length > 1">{{ nombreTienda(r.tienda) }}: </ng-container>{{ textoResultado(t.resultado) }}</span>
+            </ng-container>
+          </span>
+          <span class="cs-prueba" *ngIf="s.prueba">Prueba, no cuenta</span>
+        </button>
       </div>
     </div>
 
@@ -52,7 +77,11 @@
       <div class="cs-equipos">
         <div class="cs-equipo" *ngFor="let t of tiendasDe(s)">
           <div class="cs-eq-tit"><b>{{ nombreTienda(t.tienda) }}</b>
-            <span>{{ t.faltan ? 'Faltan ' + t.faltan + ' de ' + t.esperados : t.esperados ? 'Equipo completo' : 'Sin asesores' }}</span></div>
+            <span class="cs-res" [ngClass]="'r-' + t.resultado">{{ textoResultado(t.resultado) }}</span></div>
+          <div class="cs-eq-prog" *ngIf="t.esperados">
+            <div class="cs-barra fina"><span class="b-ok" [style.width.%]="(t.aTiempo + t.tarde) / t.esperados * 100"></span></div>
+            <span>{{ t.aTiempo + t.tarde }} de {{ t.esperados }} evaluados{{ t.faltan ? ' · faltan ' + t.faltan : '' }}</span>
+          </div>
           <div class="cs-eq-dias">Días que usó: {{ dias(t) }}</div>
           <div class="cs-ases" *ngFor="let a of t.asesores">
             <div class="cs-nom">{{ a.vendedor }}

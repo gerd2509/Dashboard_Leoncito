@@ -114,7 +114,11 @@ export interface MotosVendedor {
   rows: { vendedor: string; anio: number; mes: number; motos: number; ventas: number }[];
 }
 
+/** Gestión de un asesor en un día (GET /ruge/gestion-mes). */
+export interface GestionDiaAsesor { fecha: string; asesor: string; llamadas: number; agenda: number; market: number; kommo: number; }
+
 /** Evaluación y Plan de Desarrollo por Vendedor — Realzza. */
+
 @Injectable({ providedIn: 'root' })
 export class EvalVendedorService {
   private http = inject(HttpClient);
@@ -143,6 +147,10 @@ export class EvalVendedorService {
   }
   guardarNotaSemanal(n: NotaSemanal): Observable<{ success: boolean; evaluacion: NotaSemanal }> {
     return this.http.post<{ success: boolean; evaluacion: NotaSemanal }>(`${this.g}/ruge/evaluaciones`, n);
+  }
+  /** Gestión de cada asesor Realzza por día del mes (hasta hoy), sin agendamientos pasados. */
+  gestionMes(anio: number, mes: number): Observable<GestionDiaAsesor[]> {
+    return this.http.get<GestionDiaAsesor[]>(`${this.g}/ruge/gestion-mes`, { params: new HttpParams().set('anio', anio).set('mes', mes) });
   }
   supervisores(anio: number, mes: number): Observable<CumplimientoSupervisores> {
     return this.http.get<CumplimientoSupervisores>(`${this.g}/ruge/supervisores`, { params: new HttpParams().set('anio', anio).set('mes', mes) });

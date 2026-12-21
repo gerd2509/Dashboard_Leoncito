@@ -87,6 +87,7 @@
           <th *ngFor="let v of variables" [title]="v.label">{{ v.corto }}</th>
           <th>Prom.</th>
           <th *ngIf="semanasMes.length" title="Ruge Realzza: promedio de las notas semanales y semanas evaluadas">Nota<br>semanal</th>
+          <th [title]="'Promedio de los días laborables: ' + metasGestion.llamadas + ' llamadas, ' + metasGestion.agenda + ' agendamientos, ' + metasGestion.market + ' market place y ' + metasGestion.kommo + ' KOMMO al día. La llave es ' + llaveGestion + ' %.'">Gestión<br>del mes</th>
           <th>Seguimiento<br>diario</th>
           <th></th>
         </tr>
@@ -116,12 +117,16 @@
             <div class="seg-fecha" [class.rojo]="semPendientes(f) > 0">{{ semHechas(f) }}/{{ semanasMes.length }} sem.</div>
           </td>
           <td>
+            <span class="gm" [ngClass]="claseGestion(f.gestion?.pct ?? null)" [title]="gestionError ? 'No se pudo leer la gestión' : ''">{{ pctGestion(f.gestion?.pct ?? null) }}</span>
+            <div class="seg-fecha" *ngIf="f.gestion">{{ f.gestion.diasContados }} {{ f.gestion.diasContados === 1 ? 'día' : 'días' }}</div>
+          </td>
+          <td>
             <span class="seg" [ngClass]="'s-' + f.seguimiento">{{ textoSeguimiento(f.seguimiento) }}</span>
             <div class="seg-fecha">{{ f.ultimaBitacora ? fechaCorta(f.ultimaBitacora) : 'sin anotaciones' }}</div>
           </td>
           <td><mat-icon class="ir">chevron_right</mat-icon></td>
         </tr>
-        <tr *ngIf="!visibles.length && !cargando"><td [attr.colspan]="13 + variables.length" class="vacio">No hay vendedores para mostrar.</td></tr>
+        <tr *ngIf="!visibles.length && !cargando"><td [attr.colspan]="14 + variables.length" class="vacio">No hay vendedores para mostrar.</td></tr>
       </tbody>
     </table>
   </div>
@@ -168,6 +173,44 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- Gestión del mes -->
+      <div class="f-sec gm-sec">
+        <div class="f-sec-tit"><mat-icon>call</mat-icon> Gestión del mes
+          <span class="sp"></span>
+          <span class="gm grande" [ngClass]="claseGestion(sel.gestion?.pct ?? null)">{{ pctGestion(sel.gestion?.pct ?? null) }}</span></div>
+        <ng-container *ngIf="sel.gestion as g; else sinGestion">
+          <p class="gm-ayuda">Promedio de <b>{{ g.diasContados }}</b> {{ g.diasContados === 1 ? 'día laborable' : 'días laborables' }}. Cada meta del día cuenta hasta 100 %
+            y la llave es <b>{{ llaveGestion }} %</b>. No cuentan descansos ni feriados sin gestión, ni las re-llamadas de agendamientos ya vencidos; el día en curso suma cuando termina.</p>
+          <div class="gm-metas">
+            <div class="gm-meta" *ngFor="let a of ambitosGestion" [class.na]="!g.metas[a.k].aplica">
+              <span class="gm-v">{{ g.metas[a.k].aplica ? pctGestion(g.metas[a.k].pct) : 'No aplica' }}</span>
+              <span class="gm-l">{{ a.etiqueta }} <small>(meta {{ metasGestion[a.k] }}/día)</small></span>
+              <span class="gm-d" *ngIf="g.metas[a.k].aplica">{{ g.metas[a.k].real }} en total · meta cumplida {{ g.metas[a.k].diasOk }} de {{ g.diasContados }} días</span>
+            </div>
+          </div>
+          <div class="gm-tabla-wrap">
+            <table class="gm-tabla">
+              <thead><tr><th class="l">Día</th><th *ngFor="let a of ambitosGestion">{{ a.etiqueta }}</th><th>% del día</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let d of g.dias" [class.apagado]="d.estado === 'descanso' || d.estado === 'feriado'">
+                  <td class="l">{{ fechaCorta(d.fecha) }} <span class="gm-tag" *ngIf="textoDiaGestion(d.estado)">{{ textoDiaGestion(d.estado) }}</span></td>
+                  <td *ngFor="let a of ambitosGestion">
+                    <ng-container *ngIf="g.metas[a.k].aplica; else na">
+                      <span [class.ok]="d.real[a.k] >= metasGestion[a.k]">{{ d.real[a.k] }}</span>
+                    </ng-container>
+                    <ng-template #na><span class="gm-na">—</span></ng-template>
+                  </td>
+                  <td><span class="gm" [ngClass]="claseGestion(d.pct)" *ngIf="d.pct !== null">{{ pctGestion(d.pct) }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </ng-container>
+        <ng-template #sinGestion>
+          <p class="gm-ayuda">{{ gestionError ? 'No se pudo leer la gestión de este mes. Intenta recargar.' : 'Este mes todavía no tiene días para medir.' }}</p>
+        </ng-template>
       </div>
 
       <!-- Ruge Realzza: nota semanal -->

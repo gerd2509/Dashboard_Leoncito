@@ -1,16 +1,9 @@
 :host { display: block; }
 .cs-wrap { display: flex; flex-direction: column; gap: 14px; }
-.cs-top { display: flex; align-items: center; gap: 14px; justify-content: space-between; flex-wrap: wrap; }
-.cs-top p { margin: 0; font-size: 13px; color: #5B6575; line-height: 1.45; flex: 1 1 280px; }
 .cs-vacio { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; border: 1px solid #E3E9F2; border-radius: 14px; padding: 28px 16px; color: #5B6575; font-size: 14px; }
 
 .cs-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
-.cs-card { background: #fff; border: 1px solid #E3E9F2; border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
-.cs-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.cs-card-top b { display: block; color: #10295C; font-size: 15px; }
 .cs-card small, .cs-tabla small { display: block; color: #6B7485; font-size: 11.5px; margin-top: 2px; }
-.cs-card p { margin: 8px 0 0; font-size: 12.5px; color: #3B4558; line-height: 1.5; }
-.cs-pct { font-size: 26px; font-weight: 800; border-radius: 10px; padding: 2px 10px; white-space: nowrap; }
 
 .r-cumplio .cs-pct, .cs-res.r-cumplio { background: #E5F5EE; color: #17845F; }
 .r-parcial .cs-pct, .cs-res.r-parcial { background: #FFF6E0; color: #8A5A00; }
@@ -60,3 +53,69 @@
 .nota.n-alta { background: #E5F5EE; color: #17845F; }
 .cs-tabla .sube { color: #17845F; }
 .cs-tabla .baja { color: #B3261E; }
+
+/* Cómo se mide */
+.cs-guia { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #fff; border: 1px solid #E3E9F2; border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.04); }
+.cs-pasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; flex: 1 1 560px; }
+.cs-paso { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.cs-paso b { display: block; font-size: 13px; color: #10295C; }
+.cs-paso small { display: block; font-size: 11.5px; color: #5B6575; margin-top: 2px; line-height: 1.4; }
+.cs-num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #10295C; color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; }
+.cs-leyenda { display: flex !important; flex-wrap: wrap; gap: 4px; margin-top: 4px !important; }
+.cs-leyenda .cs-res { font-size: 11px; padding: 2px 8px; }
+.cs-guia-acc { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.cs-info { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #1A5FAD; background: #EEF4FB; border-radius: 10px; padding: 4px 10px; white-space: nowrap; }
+.cs-info mat-icon { font-size: 16px; width: 16px; height: 16px; }
+
+/* Tarjeta por tienda */
+.cs-card { background: #fff; border: 1px solid #E3E9F2; border-top: 4px solid #C7D2E3; border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.04); display: flex; flex-direction: column; gap: 10px; }
+.cs-card.r-cumplio { border-top-color: #17845F; }
+.cs-card.r-parcial { border-top-color: #E0A100; }
+.cs-card.r-no_cumplio { border-top-color: #B3261E; }
+.cs-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.cs-card-nom b { display: block; color: #10295C; font-size: 15px; }
+.cs-card-nom small { display: flex !important; align-items: center; gap: 3px; }
+.cs-card-nom mat-icon { font-size: 15px; width: 15px; height: 15px; }
+.cs-pct-box { text-align: right; }
+.cs-pct-box small { margin-top: 3px; }
+.cs-pct { display: inline-block; font-size: 24px; font-weight: 800; border-radius: 10px; padding: 2px 10px; white-space: nowrap; }
+.cs-card-nota { margin: 0; font-size: 12.5px; color: #3B4558; line-height: 1.5; }
+.cs-barra { display: flex; gap: 2px; height: 10px; border-radius: 6px; overflow: hidden; background: #EEF1F6; }
+.cs-barra span { display: block; height: 100%; }
+.cs-barra.fina { height: 6px; flex: 1; }
+.b-ok { background: #17845F; }
+.b-tarde { background: #E0A100; }
+.b-falta { background: #D9534F; }
+.cs-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.cs-cifras b { display: block; font-size: 18px; color: #1F2738; }
+.cs-cifras small { margin-top: 0 !important; font-size: 11px !important; }
+.c-ok { color: #17845F !important; }
+.c-tarde { color: #8A5A00 !important; }
+.c-falta { color: #B3261E !important; }
+.cs-sems { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; border-top: 1px dashed #E3E9F2; padding-top: 8px; }
+.cs-sems-l { font-size: 11.5px; font-weight: 700; color: #5B6575; margin-right: 2px; }
+.cs-sems-r { margin-left: auto; font-size: 12px; font-weight: 700; color: #3B4558; }
+.cs-dot { font-size: 11px; font-weight: 800; border-radius: 8px; padding: 2px 7px; }
+.cs-dot.r-cumplio { background: #E5F5EE; color: #17845F; }
+.cs-dot.r-parcial { background: #FFF6E0; color: #8A5A00; }
+.cs-dot.r-no_cumplio { background: #FDECEC; color: #B3261E; }
+.cs-dot.r-en_curso { background: #EEF4FB; color: #1A5FAD; }
+.cs-dot.r-sin_equipo { background: #F0F2F5; color: #5B6575; }
+.cs-dot.prueba { opacity: .55; border: 1px dashed currentColor; }
+
+/* Semanas como pestañas */
+.cs-panel h3 small { display: inline; font-size: 12px; font-weight: 500; color: #6B7485; margin-left: 6px; }
+.cs-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.cs-tab { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; border: 1px solid #D5DDEA; background: #fff; border-radius: 12px; padding: 8px 12px; cursor: pointer; font-family: inherit; text-align: left; }
+.cs-tab:hover { border-color: #1A5FAD; }
+.cs-tab.on { border-color: #10295C; background: #EEF4FB; box-shadow: inset 0 0 0 1px #10295C; }
+.cs-tab-f { font-size: 13px; font-weight: 800; color: #1F2738; white-space: nowrap; }
+.cs-tab-r { display: flex; flex-direction: column; gap: 3px; }
+.cs-res.mini { font-size: 11px; padding: 1px 8px; }
+.cs-eq-prog { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #3B4558; font-weight: 700; margin: 6px 0 2px; }
+.cs-eq-tit { align-items: center; }
+
+@media (max-width: 760px) {
+  .cs-pasos { grid-template-columns: 1fr; }
+  .cs-guia-acc { margin-left: 0; width: 100%; justify-content: space-between; }
+}
