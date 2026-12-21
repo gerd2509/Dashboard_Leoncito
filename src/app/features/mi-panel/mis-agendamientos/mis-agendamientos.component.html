@@ -76,8 +76,8 @@
           <b>{{ a.cliente || 'Cliente sin nombre' }}</b> · {{ pactado(a) }}<ng-container *ngIf="a.producto"> · {{ a.producto }}</ng-container>
           <div *ngIf="a.comentario">“{{ a.comentario }}”</div>
         </div>
-        <app-registro-gestion class="en-popup" *ngIf="a.fuente === 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()"></app-registro-gestion>
-        <app-registro-kommo class="en-popup" *ngIf="a.fuente !== 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()"></app-registro-kommo>
+        <app-registro-gestion class="en-popup" *ngIf="a.fuente === 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()" (cerrar)="atendiendo = null"></app-registro-gestion>
+        <app-registro-kommo class="en-popup" *ngIf="a.fuente !== 'GESTIÓN'" [agendamiento]="a" (registrado)="alRegistrar()" (cerrar)="atendiendo = null"></app-registro-kommo>
       </ng-container>
     </div>
   </div>

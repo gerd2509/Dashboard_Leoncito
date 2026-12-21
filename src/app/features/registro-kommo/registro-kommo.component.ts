@@ -59,6 +59,8 @@ export class RegistroKommoComponent implements OnInit {
   /** Atender un agendamiento desde Mi Panel: precarga al cliente y avisa al guardar. */
   @Input() agendamiento: AgendaPendiente | null = null;
   @Output() registrado = new EventEmitter<void>();
+  /** Fuera de horario (21:00): el aviso pide cerrar la ventana de registro de Mi Panel. */
+  @Output() cerrar = new EventEmitter<void>();
 
   // Opciones (valores reales de la data KOMMO).
   readonly estados = ['CONTACTO', 'NO CONTACTO'];

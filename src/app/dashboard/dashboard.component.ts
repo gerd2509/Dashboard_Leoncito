@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, HostListener } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { AgendamientosComponent } from "../features/agendamientos/agendamientos.component";
@@ -64,6 +64,7 @@ import { RegistroKommoComponent } from "../features/registro-kommo/registro-komm
 import { AtribucionCallComponent } from "../features/atribucion-call/atribucion-call.component";
 import { CargaVentasComponent } from "../features/carga-ventas/carga-ventas.component";
 import { AuthService } from '../services/auth.service';
+import { NavegacionService } from '../services/navegacion.service';
 import { LionIconComponent } from '../shared/lion-icon/lion-icon.component';
 import { RecordatorioPulsoComponent } from '../shared/recordatorio-pulso/recordatorio-pulso.component';
 import { RecordatorioCronogramaComponent } from '../shared/recordatorio-cronograma/recordatorio-cronograma.component';
@@ -359,6 +360,9 @@ export class DashboardComponent implements OnInit, OnDestroy {
       }
     }
 
+    // "Registro cerrado" (21:00) → Entendido devuelve al usuario a su panel.
+    this.subPanel = this.navegacion.irAlPanel$.subscribe(() => this.irAPanel());
+
     // Frases rotativas del leoncito
     this.fraseTimer = setInterval(() => {
       this.fraseIndex = (this.fraseIndex + 1) % this.frases.length;
@@ -368,6 +372,17 @@ export class DashboardComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     clearInterval(this.fraseTimer);
     clearTimeout(this.celebrarTimer);
+    this.subPanel?.unsubscribe();
+  }
+
+  private readonly navegacion = inject(NavegacionService);
+  private subPanel?: { unsubscribe(): void };
+
+  /** Abre el panel del usuario: Panel de Supervisión (jefaturas) o Mi Panel (vendedores). */
+  irAPanel(): void {
+    const u = this.auth.getUsuario();
+    if (this.vePanelSupervision) this.irAModulo('panel-supervisor');
+    else if (u && this.permissions.canAccess('mi-panel', u.rol, u.sede, u.modulos)) this.irAModulo('mi-panel');
   }
 
   /** Frase actual del leoncito. */

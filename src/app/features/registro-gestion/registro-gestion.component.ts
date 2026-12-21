@@ -160,6 +160,8 @@ export class RegistroGestionComponent implements OnInit {
   /** Atender un agendamiento desde Mi Panel: precarga al cliente y avisa al guardar. */
   @Input() agendamiento: AgendaPendiente | null = null;
   @Output() registrado = new EventEmitter<void>();
+  /** Fuera de horario (21:00): el aviso pide cerrar la ventana de registro de Mi Panel. */
+  @Output() cerrar = new EventEmitter<void>();
 
   readonly tipos = TIPOS_GESTION;
   readonly motivosContacto = MOTIVOS_CONTACTO;
