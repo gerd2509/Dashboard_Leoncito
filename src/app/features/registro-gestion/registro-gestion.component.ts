@@ -11,6 +11,8 @@ import { RegistroGestionService, GestionPayload, GestionRealzzaPayload, GestionC
 import { ASESORES_CALL } from '../../shared/asesores';
 import { asesorGestion, esGestorTiendaRealzza, sedeRealzzaDeUsuario, tiendaFijaRealzza } from '../../shared/canal-usuario';
 import { DX_COMMON_MODULES } from '../dx_common_modules';
+import DataSource from 'devextreme/data/data_source';
+import { AsesorRealzza, cargarAsesoresRealzza, fuenteAgrupada } from '../../shared/asesores-realzza-agrupados';
 import type { AgendaPendiente } from '../mi-panel/mis-agendamientos/mis-agendamientos.component';
 
 // ── Catálogos (fáciles de editar) ──────────────────────────────────────────────
@@ -211,7 +213,17 @@ export class RegistroGestionComponent implements OnInit {
   rzGestor = false;                 // gerente/supervisor de Piura/Lima: asesores de su CAP
   asesoresGestor: string[] = [];
   get asesoresRealzzaVista(): string[] { return this.rzGestor ? this.asesoresGestor : this.asesoresChiclayo; }
-  get rzSedeLabel(): string { return sedeRealzzaDeUsuario(this.auth.getUsuario()); }
+  // Admin / jefatura general: asesores de las 3 tiendas agrupados; la sede sale de la tienda del asesor.
+  asesoresRz: AsesorRealzza[] = [];
+  fuenteRz: DataSource | null = null;
+  get rzAgrupado(): boolean { return this.elegirCanal && !this.rzGestor; }
+  get rzSedeLabel(): string {
+    if (this.rzAgrupado) {
+      const a = this.asesoresRz.find(x => x.nombre === (this.rz.asesor || '').trim().toUpperCase());
+      if (a) return a.sede;
+    }
+    return sedeRealzzaDeUsuario(this.auth.getUsuario());
+  }
   get asesorActual(): string { return this.canal === 'call' ? this.call.asesor : this.rz.asesor; }
 
   modelo: Modelo = this.modeloVacio();
@@ -311,6 +323,7 @@ export class RegistroGestionComponent implements OnInit {
     this.canal = 'sede';
     this.cap.cargar();
     this.cap.vendedoresActivos('REALZZA CHICLAYO').then(l => this.asesoresChiclayo = l.slice().sort());
+    cargarAsesoresRealzza(this.cap).then(l => { this.asesoresRz = l; this.fuenteRz = fuenteAgrupada(l); });
     if (key && key !== 'todas' && this.sedes.some(s => s.key === key)) {
       this.sedeFija = true;
       this.seleccionarSede(this.sedes.find(x => x.key === key)!);
@@ -816,7 +829,7 @@ export class RegistroGestionComponent implements OnInit {
       estado_gestion: m.estado_gestion,
       // 'REALZZA PIURA'/'REALZZA LIMA' si el que registra es de esa sede; 'REALZZA' (como
       // siempre) para Chiclayo — mismo criterio que el asesor, tomado del login.
-      sede: sedeRealzzaDeUsuario(this.auth.getUsuario()),
+      sede: this.rzSedeLabel,   // admin: la tienda del asesor elegido
       tipo_base: m.tipo_base,
       celular_gestionado: m.celular_gestionado,
       medio_primer_contacto: m.medio_primer_contacto,

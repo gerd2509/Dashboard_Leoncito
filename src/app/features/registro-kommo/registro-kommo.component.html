@@ -22,9 +22,13 @@
       <div class="rk-grid">
         <div class="rk-field rk-2">
           <label>Asesor *</label>
-          <dx-select-box [dataSource]="asesores" [(value)]="f.asesor" [searchEnabled]="true"
+          <dx-select-box *ngIf="!agrupado" [dataSource]="asesores" [(value)]="f.asesor" [searchEnabled]="true"
             [acceptCustomValue]="true" [disabled]="esVendedor" placeholder="Selecciona o escribe"
             [isValid]="!(intento && invAsesor)" (onValueChanged)="touched()"
+            stylingMode="outlined"></dx-select-box>
+          <dx-select-box *ngIf="agrupado" [dataSource]="fuenteRz" [grouped]="true" displayExpr="nombre" valueExpr="nombre" [(value)]="f.asesor"
+            [searchEnabled]="true" [acceptCustomValue]="true" [disabled]="esVendedor" placeholder="Selecciona o escribe (Chiclayo · Piura · Lima)"
+            [isValid]="!(intento && invAsesor)" (onValueChanged)="elegirAsesor()"
             stylingMode="outlined"></dx-select-box>
         </div>
         <div class="rk-field">

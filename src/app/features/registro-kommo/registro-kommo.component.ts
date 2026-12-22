@@ -10,6 +10,8 @@ import { ASESORES_CALL } from '../../shared/asesores';
 import { canalDeUsuario, asesorGestion, esGestorTiendaRealzza, sedeRealzzaDeUsuario, Canal } from '../../shared/canal-usuario';
 import { CapSedesService } from '../../services/cap-sedes.service';
 import { sedeAbierta } from '../../services/sede-config.service';
+import DataSource from 'devextreme/data/data_source';
+import { AsesorRealzza, cargarAsesoresRealzza, fuenteAgrupada } from '../../shared/asesores-realzza-agrupados';
 import type { AgendaPendiente } from '../mi-panel/mis-agendamientos/mis-agendamientos.component';
 
 // Modelo del formulario (todos string para el binding de DevExtreme).
@@ -87,13 +89,23 @@ export class RegistroKommoComponent implements OnInit {
     'Olmos', 'Jayanca', 'Cayalti', 'Motupe', 'Mochumi', 'Morrope', 'Oyotun'].filter(s => sedeAbierta(s));
 
   private readonly asesoresCall = ASESORES_CALL.map(a => a.nombre).sort();
-  // Chiclayo/Piura/Lima: ambos salen del Maestro CAP (ya no hay lista hardcodeada).
-  private asesoresChiclayo: string[] = [];
+  // Admin / jefatura general: asesores de las 3 tiendas (Maestro CAP), agrupados por tienda.
+  private asesoresRz: AsesorRealzza[] = [];
+  fuenteRz: DataSource | null = null;
+  /** Combo agrupado por tienda (Realzza sin tienda fija). */
+  get agrupado(): boolean { return this.canal === 'REALZZA' && !this.gestorTienda && !this.esVendedor; }
   // Gerente/supervisor de Piura/Lima: elige entre los asesores de su CAP (no es fijo).
   private asesoresGestor: string[] = [];
   get asesores(): string[] {
     if (this.canal !== 'REALZZA') return this.asesoresCall;
-    return this.gestorTienda ? this.asesoresGestor : this.asesoresChiclayo;
+    return this.esVendedor ? (this.asesorFijo ? [this.asesorFijo] : []) : this.asesoresGestor;
+  }
+  /** Al elegir un asesor de la lista agrupada, la sede pasa a ser la de su tienda. */
+  elegirAsesor(): void {
+    this.touched();
+    if (!this.agrupado || this.sedeFijoRealzza) return;
+    const a = this.asesoresRz.find(x => x.nombre === (this.f.asesor || '').trim().toUpperCase());
+    if (a) this.f.sede = a.sede === 'REALZZA PIURA' ? 'Realzza Piura' : a.sede === 'REALZZA LIMA' ? 'Realzza Lima' : 'Realzza';
   }
 
   // Gating por rol: qué canal(es) puede registrar este usuario.
@@ -125,7 +137,7 @@ export class RegistroKommoComponent implements OnInit {
     this.resetForm();
     if (this.agendamiento) this.precargar(this.agendamiento);
     if (this.gestorTienda) this.cap.vendedoresActivos(sedeRealzzaDeUsuario(this.auth.getUsuario())).then(l => this.asesoresGestor = l);
-    else if (this.canalesPermitidos.includes('REALZZA')) this.cap.vendedoresActivos('REALZZA CHICLAYO').then(l => this.asesoresChiclayo = l.slice().sort());
+    else if (this.canalesPermitidos.includes('REALZZA')) cargarAsesoresRealzza(this.cap).then(l => { this.asesoresRz = l; this.fuenteRz = fuenteAgrupada(l); });
   }
 
   get registrador(): string { return this.auth.getUsuario()?.nombre ?? ''; }
