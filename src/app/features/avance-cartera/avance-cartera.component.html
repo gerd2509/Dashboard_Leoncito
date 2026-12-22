@@ -179,7 +179,9 @@
         </div>
         <div class="part-venta-body">
           <div class="part-venta-donut">
-            <dx-pie-chart [dataSource]="participacionVenta" palette="Soft" type="doughnut">
+            <dx-pie-chart [dataSource]="participacionVenta" palette="Soft" type="doughnut" [innerRadius]="0.62"
+              resolveLabelOverlapping="shift" [customizeLabel]="ocultarEtiquetaChica" centerTemplate="centroVenta">
+              <dxo-size [height]="340"></dxo-size>
               <dxi-series argumentField="tipo" valueField="monto">
                 <dxo-label [visible]="true" [customizeText]="customizeLabelVenta" backgroundColor="none">
                   <dxo-connector [visible]="true" [width]="1"></dxo-connector>
@@ -187,11 +189,11 @@
               </dxi-series>
               <dxo-legend verticalAlignment="bottom" horizontalAlignment="center"></dxo-legend>
               <dxo-tooltip [enabled]="true" [customizeTooltip]="customizeTooltipVenta"></dxo-tooltip>
+              <svg *dxTemplate="let pie of 'centroVenta'">
+                <text text-anchor="middle" x="100" y="92" class="pvc-label">Venta total</text>
+                <text text-anchor="middle" x="100" y="117" class="pvc-monto" [attr.font-size]="tamanoCentro(pie)">{{ soles(totalMontoTipo(participacionVenta)) }}</text>
+              </svg>
             </dx-pie-chart>
-            <div class="part-venta-centro">
-              <span class="pvc-label">Venta Total</span>
-              <span class="pvc-monto">{{ soles(totalMontoTipo(participacionVenta)) }}</span>
-            </div>
           </div>
           <div class="part-venta-tabla">
             <table>
@@ -203,6 +205,7 @@
                   <td>{{ t.pct }}%</td>
                 </tr>
               </tbody>
+              <tfoot><tr><td class="left">TOTAL</td><td>{{ soles(totalMontoTipo(participacionVenta)) }}</td><td>100%</td></tr></tfoot>
             </table>
           </div>
         </div>
@@ -219,6 +222,7 @@
                 <td>{{ n.pct }}%</td>
               </tr>
             </tbody>
+            <tfoot><tr><td class="left">TOTAL</td><td>{{ soles(totalMontoTipo(naturalezaVenta)) }}</td><td>100%</td></tr></tfoot>
           </table>
         </div>
 

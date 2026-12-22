@@ -2044,4 +2044,11 @@ export class AvanceCarteraComponent implements OnInit, AfterViewChecked, OnDestr
 
   customizeTooltipVenta = (arg: any) => ({ text: `${arg.argumentText}: ${this.soles(arg.value)} (${arg.percentText})` });
   customizeLabelVenta = (arg: any) => `${arg.argumentText}: ${arg.percentText}`;
+  /** Porciones de menos del 2 %: sin etiqueta (se encimaban); siguen en la leyenda, el tooltip y la tabla. */
+  ocultarEtiquetaChica = (p: any) => (p.percent < 0.02 ? { visible: false } : {});
+  /** Tamaño del monto del centro según el hueco de la dona, para que nunca se corte. */
+  tamanoCentro(pie: any): number {
+    const r = pie?.getInnerRadius?.() || 70;
+    return Math.max(12, Math.min(22, Math.floor(r / 4.2)));
+  }
 }

@@ -150,13 +150,8 @@ mat-icon.girando { animation: ac-spin .8s linear infinite; }
 .participacion-venta h3 small { font-weight: 500; color: var(--gris); margin-left: 6px; }
 .part-venta-body { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; align-items: center; }
 .part-venta-donut { position: relative; }
-.part-venta-centro {
-  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  text-align: center; pointer-events: none; max-width: 55%;
-}
-.part-venta-centro .pvc-label { font-size: 13px; font-weight: 600; color: var(--gris); }
-.part-venta-centro .pvc-monto { font-size: 18px; font-weight: 800; color: var(--azul); line-height: 1.2; }
+.part-venta-donut .pvc-label { font-size: 13px; font-weight: 600; fill: #6B7485; }
+.part-venta-donut .pvc-monto { font-weight: 800; fill: #1A5FAD; }
 .part-venta-tabla table, .part-venta-naturaleza table, .part-venta-detalle table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .part-venta-tabla th, .part-venta-naturaleza th, .part-venta-detalle th { background: var(--azul); color: #fff; font-weight: 600; padding: 8px 10px; text-align: center; white-space: nowrap; }
 .part-venta-tabla th.left, .part-venta-tabla td.left,
@@ -402,3 +397,4 @@ tfoot td { padding: 9px 12px; text-align: center; font-weight: 800; color: #1E3A
 .cruce-in  { background: #e7f6ea; color: #2E7D32; }   /* entran de otra base */
 .cruce-out { background: #fff4e0; color: #b26a00; }   /* salen a otra sede */
 .cruce.clic { cursor: pointer; }
+.part-venta-tabla tfoot td, .part-venta-naturaleza tfoot td { background: var(--azul); color: #fff; font-weight: 800; border-top: 2px solid var(--azul); }
