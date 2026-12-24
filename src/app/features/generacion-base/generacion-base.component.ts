@@ -166,6 +166,7 @@ export class GeneracionBaseComponent implements OnInit {
           UltEstado: c.ult_estado, Vivienda: c.vivienda, Microzona: c.microzona, TipoCliente: c.tipo_cliente,
           VctoProxNoPagado: c.vcto_prox, AtrasoUltimaCompra: c.atraso_ult_cv, RangoAtrasos: c.rango,
           Vigencia: c.vigencia, Retanqueo: si(c.retanqueo), Dormido: si(c.dormido),
+          EnBaseDelMes: si(c.en_base), GestionadoContactMes: si(c.en_gestion),
           ...(todos ? { Entra: si(c.entra), Motivo: c.motivo || '' } : {}),
         }));
         const wb = XLSX.utils.book_new();

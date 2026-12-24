@@ -25,6 +25,9 @@ export interface Generacion {
 export interface ResumenCandidatos {
   success: boolean;
   universo: number; entran: number; retanqueo: number; dormidos: number; dormidos_extra: number;
+  /** Retanqueo cruzado con la «base actual» del mes del corte. */
+  ret_en_base: number; ret_en_gestion: number; ret_nuevos: number;
+  base_actual: { mes?: string; cartera_piso?: number | null; fin_mes?: number };
   descartes: { motivo: string; n: number }[];
   por_vigencia: { vigencia: string; n: number }[];
   calculado_en: string | null;
@@ -34,7 +37,7 @@ export interface Candidato {
   dni: string; cuotas_adeuda: number; cuotas_pagadas: number; ultima_fecha_pago: string | null; dias: number | null;
   atraso_max: number; ult_estado: string; vivienda: string; microzona: string; tipo_cliente: string;
   vcto_prox: string | null; atraso_ult_cv: number | null; rango: number | null; vigencia: string;
-  retanqueo: boolean; dormido: boolean; entra: boolean; motivo: string | null;
+  retanqueo: boolean; dormido: boolean; en_base: boolean; en_gestion: boolean; entra: boolean; motivo: string | null;
 }
 
 export interface LocalFijo { local: string; sede: string | null; filtro_bds: boolean; }

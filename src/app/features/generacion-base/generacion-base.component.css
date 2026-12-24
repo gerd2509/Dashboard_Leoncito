@@ -125,6 +125,9 @@
 }
 .gb-barra-ind div { width: 35%; animation: gb-ind 1.2s ease-in-out infinite; }
 @keyframes gb-ind { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.gb-cruce { display: flex; flex-direction: column; gap: 6px; max-width: 620px; }
+.gb-cruce h4 { margin: 0; font-size: 13.5px; color: #1E3A5F; text-transform: none; }
+.gb-cruce small { font-size: 12px; color: #6b8299; }
 .gb-acciones { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .gb-acciones small { font-size: 12px; color: #4A6A88; }
 .gb-fijas-toggle { align-self: flex-start; }
