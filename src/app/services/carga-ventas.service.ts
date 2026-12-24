@@ -1,10 +1,17 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, firstValueFrom } from 'rxjs';
+import * as XLSX from 'xlsx';
 import { environment } from '../../environments/environment';
 
 /** Datasets que se pueden cargar desde el módulo Carga de Ventas. */
-export type CargaTipo = 'ventas' | 'margen' | 'ventas-call' | 'ventas-realzza' | 'kommo-call' | 'kommo-realzza';
+export type CargaTipo = 'ventas' | 'margen' | 'primeras-cuotas';
+
+/** Datasets que se cargan POR PARTES (el navegador lee el Excel y manda bloques). */
+export const CARGA_POR_LOTES: CargaTipo[] = ['ventas', 'primeras-cuotas'];
+
+/** Avance de una carga por partes. */
+export interface AvanceLotes { fase: 'leyendo' | 'subiendo'; hechos: number; total: number; }
 
 /** Resultado de una carga (POST .../import). Los campos varían según el dataset. */
 export interface ResultadoCargaVentas {
@@ -57,13 +64,70 @@ export class CargaVentasService {
 
   private pathDe(tipo: CargaTipo): string {
     switch (tipo) {
-      case 'margen':         return 'margen-ventas';
-      case 'ventas-call':    return 'ventas-call';
-      case 'ventas-realzza': return 'ventas-realzza';
-      case 'kommo-call':     return 'leads-kommo-call';
-      case 'kommo-realzza':  return 'leads-kommo-realzza';
-      default:               return 'ventas';
+      case 'margen':          return 'margen-ventas';
+      case 'primeras-cuotas': return 'primeras-cuotas';
+      default:                return 'ventas';
     }
+  }
+
+  /**
+   * Carga POR PARTES: el Excel se lee aquí (el servidor no tiene memoria para abrir
+   * AFECTACIONES desde 2020 con todas sus columnas) y se manda en bloques {headers, rows}.
+   * En PRIMERAS CUOTAS todas las cuotas de un CodigoCV van en el mismo bloque, porque el
+   * servidor reemplaza por CodigoCV. Al final se registra la carga.
+   */
+  async importarPorLotes(tipo: CargaTipo, archivo: File, cargadoPor: string,
+                         avance: (a: AvanceLotes) => void): Promise<ResultadoCargaVentas> {
+    avance({ fase: 'leyendo', hechos: 0, total: 0 });
+    await new Promise(r => setTimeout(r, 30));   // deja pintar el aviso antes de leer
+    const wb = XLSX.read(await archivo.arrayBuffer(), { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const aoa = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, raw: true, defval: null, blankrows: false });
+    const headers = (aoa[0] || []).map(h => String(h ?? '').trim());
+    const iCv = headers.findIndex(h => h.toLowerCase().replace(/[^a-z]/g, '') === 'codigocv');
+    if (iCv < 0) throw new Error('El archivo no tiene la columna CodigoCV.');
+    let data = aoa.slice(1).filter(f => f && f[iCv] !== null && f[iCv] !== '');
+    if (!data.length) throw new Error('El archivo no tiene filas con CodigoCV.');
+
+    // Bloques: ventas de 2000 filas (53 columnas); primeras cuotas (9 columnas) de ~4500 sin
+    // partir un CodigoCV. Bloques grandes = pocas peticiones (el servidor limita 600 / 15 min).
+    const bloques: any[][][] = [];
+    if (tipo === 'primeras-cuotas') {
+      data = data.map((f, i) => [f, i] as [any[], number])
+        .sort((a, b) => (Number(a[0][iCv]) - Number(b[0][iCv])) || (a[1] - b[1])).map(x => x[0]);
+      let actual: any[][] = [];
+      for (let i = 0; i < data.length; i++) {
+        actual.push(data[i]);
+        const cambia = i + 1 >= data.length || String(data[i + 1][iCv]) !== String(data[i][iCv]);
+        if (cambia && actual.length >= 4500) { bloques.push(actual); actual = []; }
+      }
+      if (actual.length) bloques.push(actual);
+    } else {
+      for (let i = 0; i < data.length; i += 2000) bloques.push(data.slice(i, i + 2000));
+    }
+
+    const ruta = `${this.root}/${this.pathDe(tipo)}/import`;
+    const tot = { filas: 0, insertados: 0, actualizados: 0, codigos: 0, reemplazados: 0 };
+    for (let b = 0; b < bloques.length; b++) {
+      avance({ fase: 'subiendo', hechos: b, total: bloques.length });
+      let r: any = null;
+      for (let intento = 1; ; intento++) {   // hasta 3 intentos por bloque (red / arranque en frío)
+        try { r = await firstValueFrom(this.http.post<any>(`${ruta}/lote`, { headers, rows: bloques[b] })); break; }
+        catch (e: any) {
+          if (intento >= 3 || (e?.status && e.status < 500)) {
+            const msg = e?.error?.message || 'Se cortó la conexión.';
+            throw new Error(`Falló el bloque ${b + 1} de ${bloques.length}: ${msg} Lo ya guardado se conserva; vuelve a subir el archivo para completar.`);
+          }
+          await new Promise(res => setTimeout(res, 3000 * intento));
+        }
+      }
+      for (const k of Object.keys(tot) as (keyof typeof tot)[]) tot[k] += Number(r?.[k]) || 0;
+    }
+    avance({ fase: 'subiendo', hechos: bloques.length, total: bloques.length });
+    const fin = await firstValueFrom(this.http.post<any>(`${ruta}/fin`, { ...tot, archivo: archivo.name, cargado_por: cargadoPor }));
+    return tipo === 'primeras-cuotas'
+      ? { success: true, filas: tot.filas, codigos: tot.codigos, reemplazados: tot.reemplazados, updated_at: fin?.updated_at ?? '' }
+      : { success: true, filas: tot.filas, insertados: tot.insertados, actualizados: tot.actualizados, updated_at: fin?.updated_at ?? '' };
   }
 
   /** Sube el Excel al dataset indicado. Emite progreso de subida + respuesta final. */

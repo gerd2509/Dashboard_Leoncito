@@ -38,7 +38,7 @@
 
   <!-- Zona de carga -->
   <div class="drop-card">
-    <input type="file" (change)="onArchivo($event)" accept=".xlsx, .xls" hidden #fileInput
+    <input type="file" (change)="onArchivo($event)" accept=".xlsx, .xls, .xlsb, .csv" hidden #fileInput
       [disabled]="subiendo" />
 
     <div class="file-row">
@@ -60,7 +60,7 @@
         <div class="barra-track">
           <div class="barra-fill" [style.width.%]="progreso"></div>
         </div>
-        <span class="progreso-txt">Subiendo archivo… {{ progreso }}%</span>
+        <span class="progreso-txt">{{ faseTxt || 'Subiendo archivo…' }} {{ progreso }}%</span>
       </ng-container>
 
       <!-- Fase 2: el servidor procesa (animación) -->

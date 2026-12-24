@@ -5,6 +5,7 @@ import { AuthService } from '../../services/auth.service';
 import {
   CargaVentasService,
   CargaTipo,
+  CARGA_POR_LOTES,
   EstadoVentas,
   ResultadoCargaVentas,
 } from '../../services/carga-ventas.service';
@@ -34,7 +35,7 @@ export class CargaVentasComponent implements OnInit, OnDestroy {
     {
       tipo: 'ventas', label: 'Ventas', icono: 'point_of_sale',
       descripcion: 'Ventas por sede (afectaciones). Se actualiza por CodigoCV.',
-      ayuda: 'El archivo debe incluir la columna CodigoCV (clave). Volver a subirlo no duplica datos.',
+      ayuda: 'El archivo debe incluir la columna CodigoCV (clave). Volver a subirlo no duplica datos. Si trae las columnas de la consulta ampliada (FechaUltimoPago, DiasAtrasados, Zona, teléfonos…) también se guardan; si no las trae, las que ya estaban se conservan. El Excel se lee en tu equipo y se envía por partes, así que puede ser grande (desde 2020).',
     },
     {
       tipo: 'margen', label: 'Margen de Ventas', icono: 'percent',
@@ -42,24 +43,9 @@ export class CargaVentasComponent implements OnInit, OnDestroy {
       ayuda: 'El archivo debe incluir CodigoCV. Un CodigoCV puede tener varias líneas; al re-subir se reemplazan las de esos códigos.',
     },
     {
-      tipo: 'ventas-call', label: 'Ventas Call', icono: 'headset_mic',
-      descripcion: 'Evolutivo de ventas del canal Call. Se actualiza por CodigoCV.',
-      ayuda: 'Tabla propia (ventas_call). Mi Panel del asesor Call lee siempre de aquí (mes actual y meses anteriores). El archivo debe incluir CodigoCV.',
-    },
-    {
-      tipo: 'ventas-realzza', label: 'Ventas Realzza', icono: 'storefront',
-      descripcion: 'Evolutivo de ventas del canal Realzza (por sede). Se actualiza por CodigoCV.',
-      ayuda: 'Tabla propia (ventas_realzza). En Realzza el vendedor es la sede. Las notas de crédito y refacturaciones se aplican por su fecha de afectación (DiaAF/MesAF/AñoAF). El archivo debe incluir CodigoCV.',
-    },
-    {
-      tipo: 'kommo-call', label: 'Kommo Call', icono: 'hub',
-      descripcion: 'Leads Kommo del canal Call. Se actualiza por ID de lead.',
-      ayuda: 'Tabla propia (leads_kommo_call). Exporta de Kommo con: ID, Nombre del lead, Contacto principal, Responsable, Embudo de ventas, Fecha de creación, Última modificación el, Modificado por, Etiquetas del lead. Sirve para "Maduración de Leads".',
-    },
-    {
-      tipo: 'kommo-realzza', label: 'Kommo Realzza', icono: 'hub',
-      descripcion: 'Leads Kommo del canal Realzza. Se actualiza por ID de lead.',
-      ayuda: 'Tabla propia (leads_kommo_realzza). Mismas columnas del export de Kommo. Sirve para "Maduración de Leads".',
+      tipo: 'primeras-cuotas', label: 'Primeras Cuotas', icono: 'event_note',
+      descripcion: 'Cronograma de cuotas por CodigoCV. Se reemplaza por CodigoCV.',
+      ayuda: 'Columnas: Numero, Capital, Interes, MontoCuota, Vencimiento, MontoPagado, FechaPago, EstadoTipoProducto, CodigoCV. Al re-subir se reemplazan las cuotas de los CodigoCV del archivo. Se usa para la Generación de Base (cuotas que adeuda, vencimientos y atrasos).',
     },
   ];
   tipo: CargaTipo = 'ventas';
@@ -117,9 +103,13 @@ export class CargaVentasComponent implements OnInit, OnDestroy {
     input.value = '';
   }
 
+  /** Texto de la fase de una carga por partes ('' = carga clásica). */
+  faseTxt = '';
+
   subir(): void {
     if (!this.archivo || this.subiendo) return;
     if (this.pollTimer) { clearTimeout(this.pollTimer); this.pollTimer = null; }
+    if (CARGA_POR_LOTES.includes(this.tipo)) { this.subirPorLotes(); return; }
     this.subiendo = true;
     this.procesando = false;
     this.progreso = 0;
@@ -174,6 +164,30 @@ export class CargaVentasComponent implements OnInit, OnDestroy {
           ?? 'No se pudo subir el archivo. Revisa tu conexión o el tamaño del archivo.';
       },
     });
+  }
+
+  /** Ventas y Primeras Cuotas: el Excel se lee aquí y se manda en bloques. */
+  private async subirPorLotes(): Promise<void> {
+    const archivo = this.archivo!;
+    this.subiendo = true; this.procesando = false; this.progreso = 0;
+    this.resultado = null; this.error = '';
+    try {
+      const nombre = this.auth.getUsuario()?.nombre ?? '';
+      this.resultado = await this.srv.importarPorLotes(this.tipo, archivo, nombre, (a) => {
+        if (a.fase === 'leyendo') { this.faseTxt = 'Leyendo el Excel en tu equipo…'; this.progreso = 0; }
+        else {
+          this.progreso = a.total ? Math.round((a.hechos / a.total) * 100) : 0;
+          this.faseTxt = `Guardando bloque ${Math.min(a.hechos + 1, a.total)} de ${a.total}…`;
+        }
+      });
+      this.archivo = null;
+      this.cargarEstado();
+    } catch (e: any) {
+      this.error = e?.message || 'No se pudo cargar el archivo.';
+      this.cargarEstado();
+    } finally {
+      this.subiendo = false; this.faseTxt = '';
+    }
   }
 
   /** Consulta /estado cada 3s mientras el backend procesa el margen en segundo plano. */
