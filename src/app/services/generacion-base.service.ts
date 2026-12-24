@@ -18,7 +18,27 @@ export interface Generacion {
   afiliaciones: number;
   afiliaciones_entran: number;
   masiva: number;
+  candidatos: number;
+  candidatos_en: string | null;
 }
+
+export interface ResumenCandidatos {
+  success: boolean;
+  universo: number; entran: number; retanqueo: number; dormidos: number; dormidos_extra: number;
+  descartes: { motivo: string; n: number }[];
+  por_vigencia: { vigencia: string; n: number }[];
+  calculado_en: string | null;
+}
+
+export interface Candidato {
+  dni: string; cuotas_adeuda: number; cuotas_pagadas: number; ultima_fecha_pago: string | null; dias: number | null;
+  atraso_max: number; ult_estado: string; vivienda: string; microzona: string; tipo_cliente: string;
+  vcto_prox: string | null; atraso_ult_cv: number | null; rango: number | null; vigencia: string;
+  retanqueo: boolean; dormido: boolean; entra: boolean; motivo: string | null;
+}
+
+export interface LocalFijo { local: string; sede: string | null; filtro_bds: boolean; }
+export interface MicrozonaFija { microzona: string; zona: string | null; atendida: boolean; dormidos: boolean; }
 
 export interface ResumenGeneracion {
   success: boolean;
@@ -38,6 +58,7 @@ export interface ResumenGeneracion {
 export class GeneracionBaseService {
   private http = inject(HttpClient);
   private root = `${environment.generacionBase}/generaciones`;
+  private cfg = `${environment.generacionBase}/config`;
 
   listar(): Observable<Generacion[]> {
     return this.http.get<Generacion[]>(this.root);
@@ -53,6 +74,32 @@ export class GeneracionBaseService {
 
   resumen(id: number): Observable<ResumenGeneracion> {
     return this.http.get<ResumenGeneracion>(`${this.root}/${id}/resumen`);
+  }
+
+  /** Paso 2: calcula los candidatos en el servidor (tarda ~30 s) y los guarda en la generación. */
+  calcularCandidatos(id: number): Observable<{ success: boolean; universo: number }> {
+    return this.http.post<{ success: boolean; universo: number }>(`${this.root}/${id}/candidatos`, {});
+  }
+
+  resumenCandidatos(id: number): Observable<ResumenCandidatos> {
+    return this.http.get<ResumenCandidatos>(`${this.root}/${id}/candidatos/resumen`);
+  }
+
+  /** Detalle para Excel: solo los que entran, o todos (con el motivo de descarte). */
+  candidatos(id: number, todos = false): Observable<Candidato[]> {
+    return this.http.get<Candidato[]>(`${this.root}/${id}/candidatos${todos ? '?todos=1' : ''}`);
+  }
+
+  config(): Observable<{ success: boolean; locales: LocalFijo[]; microzonas: MicrozonaFija[] }> {
+    return this.http.get<{ success: boolean; locales: LocalFijo[]; microzonas: MicrozonaFija[] }>(this.cfg);
+  }
+
+  guardarLocal(l: LocalFijo): Observable<{ success: boolean }> {
+    return this.http.put<{ success: boolean }>(`${this.cfg}/local`, l);
+  }
+
+  guardarMicrozona(m: MicrozonaFija): Observable<{ success: boolean }> {
+    return this.http.put<{ success: boolean }>(`${this.cfg}/microzona`, m);
   }
 
   /**

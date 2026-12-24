@@ -11,9 +11,9 @@
 
   <!-- Pasos -->
   <ol class="gb-pasos">
-    <li *ngFor="let p of pasos" [class.activo]="p.n === 1" [class.pendiente]="p.n > 1">
+    <li *ngFor="let p of pasos" [class.activo]="p.n <= 2" [class.pendiente]="p.n > 2">
       <span class="gb-paso-n">{{ p.n }}</span>
-      <span class="gb-paso-txt"><b>{{ p.titulo }}</b><small>{{ p.n > 1 ? 'Próxima etapa' : p.desc }}</small></span>
+      <span class="gb-paso-txt"><b>{{ p.titulo }}</b><small>{{ p.n > 2 ? 'Próxima etapa' : p.desc }}</small></span>
     </li>
   </ol>
 
@@ -53,7 +53,7 @@
             <b>{{ tipoTxt(g.tipo) }} · {{ periodoTxt(g.periodo) }}</b>
             <span class="gb-chip">{{ g.estado }}</span>
           </div>
-          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones · {{ g.masiva | number }} masiva</small>
+          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones · {{ g.masiva | number }} masiva<ng-container *ngIf="g.candidatos_en"> · {{ g.candidatos | number }} candidatos</ng-container></small>
         </li>
       </ul>
     </section>
@@ -148,12 +148,118 @@
             </div>
           </div>
 
-          <p class="gb-nota">
-            <mat-icon>info</mat-icon>
-            El cálculo de candidatos (paso 2) usa las ventas y primeras cuotas que ya están en Carga de Ventas.
-            Se activa en la siguiente etapa, después de validarlo contra el GeneradorBBDD del 30-nov.
-          </p>
         </ng-container>
+
+        <!-- Paso 2: candidatos -->
+        <div class="gb-paso2">
+          <div class="gb-paso2-head">
+            <div>
+              <h4><span class="gb-paso-n">2</span> Candidatos</h4>
+              <small>
+                Desde las ventas y primeras cuotas de Carga de Ventas, al corte del {{ seleccion.fecha_corte | date:'dd/MM/yyyy' }}.
+                {{ seleccion.tipo === 'FIN_MES' ? 'Fin de mes: retanqueo + dormidos.' : 'Quincena: solo retanqueo.' }}
+              </small>
+            </div>
+            <button mat-flat-button color="primary" (click)="calcular()" [disabled]="ocupado">
+              <mat-icon>calculate</mat-icon> {{ calculando ? 'Calculando…' : (cand ? 'Recalcular' : 'Calcular candidatos') }}
+            </button>
+          </div>
+          <div class="gb-progreso" *ngIf="calculando">
+            <div class="gb-barra gb-barra-ind"><div></div></div>
+            <small>Revisando afectaciones y cuotas de cada cliente… puede tardar hasta un minuto.</small>
+          </div>
+          <p class="gb-error" *ngIf="errorCand">{{ errorCand }}</p>
+          <app-carga [visible]="cargandoCand && !cand && !calculando" forma="kpis:4" [barra]="false" mensaje="Cargando candidatos…"></app-carga>
+          <p class="gb-vacio" *ngIf="!cargandoCand && !cand && !calculando">Todavía no se calcularon los candidatos de esta generación.</p>
+
+          <ng-container *ngIf="cand">
+            <div class="gb-kpis">
+              <div class="gb-kpi"><span>Clientes revisados</span><b>{{ cand.universo | number }}</b><small>con ventas a crédito desde 2020</small></div>
+              <div class="gb-kpi destacado"><span>Entran</span><b>{{ cand.entran | number }}</b><small>calculado {{ cand.calculado_en | date:'dd/MM HH:mm' }}</small></div>
+              <div class="gb-kpi"><span>Retanqueo</span><b>{{ cand.retanqueo | number }}</b><small>pasan los 10 filtros</small></div>
+              <div class="gb-kpi"><span>Dormidos</span><b>{{ cand.dormidos | number }}</b>
+                <small>{{ seleccion.tipo === 'FIN_MES' ? (cand.dormidos_extra | number) + ' se suman al retanqueo' : 'no entran en quincena' }}</small></div>
+            </div>
+            <div class="gb-tablas">
+              <div *ngIf="cand.descartes.length">
+                <h4>Descartados por motivo</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Primer filtro que no pasa</th><th class="num">Clientes</th></tr></thead>
+                  <tbody><tr *ngFor="let d of cand.descartes"><td>{{ d.motivo }}</td><td class="num">{{ d.n | number }}</td></tr></tbody>
+                </table>
+              </div>
+              <div *ngIf="cand.por_vigencia.length">
+                <h4>Los que entran, por vigencia</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Vigencia</th><th class="num">Clientes</th></tr></thead>
+                  <tbody><tr *ngFor="let v of cand.por_vigencia"><td>{{ v.vigencia }}</td><td class="num">{{ v.n | number }}</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="gb-acciones">
+              <button mat-stroked-button (click)="descargar(false)" [disabled]="descargando || calculando">
+                <mat-icon>download</mat-icon> Excel de los que entran
+              </button>
+              <button mat-stroked-button (click)="descargar(true)" [disabled]="descargando || calculando">
+                <mat-icon>table_view</mat-icon> Excel de todos (con motivo)
+              </button>
+              <small *ngIf="descargando">Preparando el Excel…</small>
+            </div>
+            <p class="gb-nota">
+              <mat-icon>info</mat-icon>
+              Falta quitar los DNIs que ya están en la base actual o en gestión: eso va en el paso 3 (limpieza y asignación).
+            </p>
+          </ng-container>
+
+          <!-- Tablas fijas -->
+          <button type="button" class="gb-link gb-fijas-toggle" (click)="abrirFijas()">
+            <mat-icon>{{ verFijas ? 'expand_less' : 'tune' }}</mat-icon>
+            {{ verFijas ? 'Ocultar tablas fijas' : 'Tablas fijas: locales y microzonas' }}
+          </button>
+          <div class="gb-fijas" *ngIf="verFijas">
+            <app-carga [visible]="cargandoFijas" forma="tabla:6:3" [barra]="false" mensaje="Cargando tablas fijas…"></app-carga>
+            <p class="gb-error" *ngIf="errorFijas">{{ errorFijas }}</p>
+            <ng-container *ngIf="!cargandoFijas && (locales.length || microzonas.length)">
+              <p class="gb-nota"><mat-icon>info</mat-icon> Los cambios se guardan al marcar y se aplican al volver a calcular.</p>
+              <div class="gb-tablas">
+                <div>
+                  <h4>Locales (FILTRO BDS)</h4>
+                  <div class="gb-scroll">
+                    <table class="gb-tabla">
+                      <thead><tr><th>Local</th><th>Sede</th><th>Entra</th></tr></thead>
+                      <tbody>
+                        <tr *ngFor="let l of locales">
+                          <td>{{ l.local }}</td><td>{{ l.sede }}</td>
+                          <td><input type="checkbox" [checked]="l.filtro_bds" (change)="cambiarLocal(l)" /></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h4>Microzonas</h4>
+                  <div class="gb-mz-barra">
+                    <input type="search" placeholder="Buscar microzona…" [(ngModel)]="filtroMz" />
+                    <input type="text" placeholder="Nueva microzona" [(ngModel)]="nuevaMz" (keyup.enter)="agregarMz()" />
+                    <button mat-stroked-button (click)="agregarMz()" [disabled]="!nuevaMz.trim()"><mat-icon>add</mat-icon> Agregar</button>
+                  </div>
+                  <div class="gb-scroll">
+                    <table class="gb-tabla">
+                      <thead><tr><th>Microzona</th><th>Atendida</th><th>Dormidos</th></tr></thead>
+                      <tbody>
+                        <tr *ngFor="let m of microzonasFiltradas">
+                          <td>{{ m.microzona }}</td>
+                          <td><input type="checkbox" [checked]="m.atendida" (change)="cambiarMz(m, 'atendida')" /></td>
+                          <td><input type="checkbox" [checked]="m.dormidos" (change)="cambiarMz(m, 'dormidos')" /></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+        </div>
       </ng-container>
     </section>
   </div>

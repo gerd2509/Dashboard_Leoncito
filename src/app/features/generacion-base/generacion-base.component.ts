@@ -1,17 +1,20 @@
 import { Component, OnInit, inject } from '@angular/core';
+import * as XLSX from 'xlsx';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import {
-  ArchivoGeneracion, Generacion, GeneracionBaseService, ResumenGeneracion,
+  ArchivoGeneracion, Candidato, Generacion, GeneracionBaseService, LocalFijo, MicrozonaFija,
+  ResumenCandidatos, ResumenGeneracion,
 } from '../../services/generacion-base.service';
 
 interface EstadoSubida { subiendo: boolean; txt: string; pct: number; error: string; ok: string; }
 
 /**
  * Generación de Base (solo admin): fin de mes y retanqueo quincenal.
- * Paso 1 (este): crear la generación y subir sus archivos — AFILIACIONES y consulta masiva.
- * Pasos 2-4 (candidatos, limpieza/asignación, descargas) se construyen después de validar
- * el cálculo contra el GeneradorBBDD del 30-nov.
+ * Paso 1: crear la generación y subir sus archivos — AFILIACIONES y consulta masiva.
+ * Paso 2: candidatos (Filtrador del GeneradorBBDD) calculados en el servidor desde ventas +
+ * primeras cuotas con la fecha de corte; validado 99,5 % contra el Excel del 30-nov.
+ * Pasos 3-4 (limpieza/asignación, descargas) vienen después.
  */
 @Component({
   selector: 'app-generacion-base',
@@ -55,6 +58,22 @@ export class GeneracionBaseComponent implements OnInit {
     masiva: { subiendo: false, txt: '', pct: 0, error: '', ok: '' },
   };
 
+  // Paso 2
+  cand: ResumenCandidatos | null = null;
+  cargandoCand = false;
+  calculando = false;
+  descargando = false;
+  errorCand = '';
+
+  // Tablas fijas
+  verFijas = false;
+  locales: LocalFijo[] = [];
+  microzonas: MicrozonaFija[] = [];
+  cargandoFijas = false;
+  filtroMz = '';
+  nuevaMz = '';
+  errorFijas = '';
+
   ngOnInit(): void {
     // Por defecto: la base del mes siguiente, con corte hoy.
     const hoy = new Date();
@@ -65,7 +84,7 @@ export class GeneracionBaseComponent implements OnInit {
   }
 
   get ocupado(): boolean {
-    return this.subidas.afiliaciones.subiendo || this.subidas.masiva.subiendo;
+    return this.subidas.afiliaciones.subiendo || this.subidas.masiva.subiendo || this.calculando;
   }
 
   cargar(seleccionarId?: number): void {
@@ -101,6 +120,7 @@ export class GeneracionBaseComponent implements OnInit {
       this.subidas[k] = { subiendo: false, txt: '', pct: 0, error: '', ok: refrescar ? this.subidas[k].ok : '' };
     }
     this.cargarResumen();
+    this.cargarCandidatos();
   }
 
   cargarResumen(): void {
@@ -112,11 +132,92 @@ export class GeneracionBaseComponent implements OnInit {
     });
   }
 
+  cargarCandidatos(): void {
+    if (!this.seleccion) return;
+    this.cargandoCand = true; this.errorCand = '';
+    this.srv.resumenCandidatos(this.seleccion.id).subscribe({
+      next: (r) => { this.cand = r.calculado_en ? r : null; this.cargandoCand = false; },
+      error: () => { this.cand = null; this.cargandoCand = false; },
+    });
+  }
+
+  calcular(): void {
+    if (!this.seleccion || this.ocupado) return;
+    this.calculando = true; this.errorCand = '';
+    const id = this.seleccion.id;
+    this.srv.calcularCandidatos(id).subscribe({
+      next: () => { this.calculando = false; this.cargar(id); },
+      error: (e) => { this.calculando = false; this.errorCand = e?.error?.message || 'No se pudo calcular los candidatos.'; },
+    });
+  }
+
+  /** Excel con los que entran (o todos, con el motivo de descarte). */
+  descargar(todos: boolean): void {
+    if (!this.seleccion || this.descargando) return;
+    const g = this.seleccion;
+    this.descargando = true; this.errorCand = '';
+    this.srv.candidatos(g.id, todos).subscribe({
+      next: (l) => {
+        this.descargando = false;
+        const si = (b: boolean) => (b ? 'SI' : 'NO');
+        const filas = l.map((c: Candidato) => ({
+          DNI: c.dni, CuotasAdeuda: c.cuotas_adeuda, CuotasPagadas: c.cuotas_pagadas,
+          UltimaFechaPago: c.ultima_fecha_pago, Dias: c.dias, AtrasoMaximo: c.atraso_max,
+          UltEstado: c.ult_estado, Vivienda: c.vivienda, Microzona: c.microzona, TipoCliente: c.tipo_cliente,
+          VctoProxNoPagado: c.vcto_prox, AtrasoUltimaCompra: c.atraso_ult_cv, RangoAtrasos: c.rango,
+          Vigencia: c.vigencia, Retanqueo: si(c.retanqueo), Dormido: si(c.dormido),
+          ...(todos ? { Entra: si(c.entra), Motivo: c.motivo || '' } : {}),
+        }));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), 'Candidatos');
+        XLSX.writeFile(wb, `Candidatos_${g.tipo === 'FIN_MES' ? 'FinDeMes' : 'Quincena'}_${g.periodo}${todos ? '_todos' : ''}.xlsx`);
+      },
+      error: () => { this.descargando = false; this.errorCand = 'No se pudo descargar el detalle.'; },
+    });
+  }
+
+  abrirFijas(): void {
+    this.verFijas = !this.verFijas;
+    if (!this.verFijas || this.locales.length) return;
+    this.cargandoFijas = true; this.errorFijas = '';
+    this.srv.config().subscribe({
+      next: (r) => { this.locales = r.locales; this.microzonas = r.microzonas; this.cargandoFijas = false; },
+      error: () => { this.cargandoFijas = false; this.errorFijas = 'No se pudieron cargar las tablas fijas.'; },
+    });
+  }
+
+  get microzonasFiltradas(): MicrozonaFija[] {
+    const f = this.filtroMz.trim().toUpperCase();
+    return f ? this.microzonas.filter(m => m.microzona.toUpperCase().includes(f) || (m.zona || '').toUpperCase().includes(f)) : this.microzonas;
+  }
+
+  /** Cambia un check y lo guarda al toque; si falla, lo devuelve como estaba. */
+  cambiarLocal(l: LocalFijo): void {
+    l.filtro_bds = !l.filtro_bds; this.errorFijas = '';
+    this.srv.guardarLocal(l).subscribe({ error: () => { l.filtro_bds = !l.filtro_bds; this.errorFijas = 'No se pudo guardar el local.'; } });
+  }
+
+  cambiarMz(m: MicrozonaFija, campo: 'atendida' | 'dormidos'): void {
+    m[campo] = !m[campo]; this.errorFijas = '';
+    this.srv.guardarMicrozona(m).subscribe({ error: () => { m[campo] = !m[campo]; this.errorFijas = 'No se pudo guardar la microzona.'; } });
+  }
+
+  agregarMz(): void {
+    const nombre = this.nuevaMz.trim().toUpperCase();
+    if (!nombre) return;
+    if (this.microzonas.some(m => m.microzona.toUpperCase() === nombre)) { this.errorFijas = 'Esa microzona ya existe.'; return; }
+    const m: MicrozonaFija = { microzona: nombre, zona: null, atendida: true, dormidos: false };
+    this.srv.guardarMicrozona(m).subscribe({
+      next: () => { this.microzonas = [...this.microzonas, m].sort((a, b) => a.microzona.localeCompare(b.microzona)); this.nuevaMz = ''; },
+      error: () => { this.errorFijas = 'No se pudo agregar la microzona.'; },
+    });
+  }
+
   borrar(): void {
     if (!this.seleccion) return;
     const id = this.seleccion.id;
     this.srv.eliminar(id).subscribe({
-      next: () => { this.seleccion = null; this.resumen = null; this.confirmarBorrar = false; this.cargar(); },
+      next: () => { this.seleccion = null; this.resumen = null; this.cand = null; this.confirmarBorrar = false; this.cargar(); },
       error: (e) => { this.confirmarBorrar = false; this.errorLista = e?.error?.message || 'No se pudo eliminar.'; },
     });
   }
