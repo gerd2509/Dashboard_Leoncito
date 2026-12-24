@@ -63,6 +63,7 @@ import { MaduracionLeadsComponent } from "../features/maduracion-leads/maduracio
 import { RegistroKommoComponent } from "../features/registro-kommo/registro-kommo.component";
 import { AtribucionCallComponent } from "../features/atribucion-call/atribucion-call.component";
 import { CargaVentasComponent } from "../features/carga-ventas/carga-ventas.component";
+import { GeneracionBaseComponent } from "../features/generacion-base/generacion-base.component";
 import { AuthService } from '../services/auth.service';
 import { NavegacionService } from '../services/navegacion.service';
 import { LionIconComponent } from '../shared/lion-icon/lion-icon.component';
@@ -159,6 +160,7 @@ interface MenuItem {
     RegistroKommoComponent,
     AtribucionCallComponent,
     CargaVentasComponent,
+    GeneracionBaseComponent,
   ],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.css']
@@ -296,7 +298,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
         { label: 'Conversor CSV',        icon: 'sync_alt',           modulo: 'conversor-csv' },
         { label: 'Limpieza BBDD',        icon: 'cleaning_services',  modulo: 'limpieza-bbdd' },
         { label: 'Optimizar Rutas GPS',  icon: 'route',              modulo: 'gps-ruta' },
-        { label: 'Carga de Ventas',      icon: 'cloud_upload',       modulo: 'carga-ventas' }
+        { label: 'Carga de Ventas',      icon: 'cloud_upload',       modulo: 'carga-ventas' },
+        { label: 'Generación de Base',   icon: 'dataset',            modulo: 'generacion-base' }
       ]
     },
     {

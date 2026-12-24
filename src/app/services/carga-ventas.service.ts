@@ -24,6 +24,7 @@ export interface ResultadoCargaVentas {
   updated_at: string;
   message?: string;
   procesando?: boolean;   // margen: el backend procesa en segundo plano → hay que consultar /estado
+  faltan?: string[];      // ventas: columnas de siempre que no venían en el archivo (no se tocaron)
 }
 
 /** Venta Realzza con el DNI del cliente (GET /ventas-realzza/ventas-cliente). */
@@ -81,10 +82,16 @@ export class CargaVentasService {
     avance({ fase: 'leyendo', hechos: 0, total: 0 });
     await new Promise(r => setTimeout(r, 30));   // deja pintar el aviso antes de leer
     const wb = XLSX.read(await archivo.arrayBuffer(), { type: 'array' });
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const aoa = XLSX.utils.sheet_to_json<any[]>(ws, { header: 1, raw: true, defval: null, blankrows: false });
+    // Con varias hojas se usa la que tiene CodigoCV y más columnas (no siempre la primera).
+    const esCv = (h: any) => String(h ?? '').toLowerCase().replace(/[^a-z]/g, '') === 'codigocv';
+    let aoa: any[][] = [], ancho = -1;
+    for (const nombre of wb.SheetNames) {
+      const filas = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[nombre], { header: 1, raw: true, defval: null, blankrows: false });
+      const cab = filas[0] || [];
+      if (cab.some(esCv) && cab.length > ancho) { aoa = filas; ancho = cab.length; }
+    }
     const headers = (aoa[0] || []).map(h => String(h ?? '').trim());
-    const iCv = headers.findIndex(h => h.toLowerCase().replace(/[^a-z]/g, '') === 'codigocv');
+    const iCv = headers.findIndex(esCv);
     if (iCv < 0) throw new Error('El archivo no tiene la columna CodigoCV.');
     let data = aoa.slice(1).filter(f => f && f[iCv] !== null && f[iCv] !== '');
     if (!data.length) throw new Error('El archivo no tiene filas con CodigoCV.');
@@ -108,6 +115,7 @@ export class CargaVentasService {
 
     const ruta = `${this.root}/${this.pathDe(tipo)}/import`;
     const tot = { filas: 0, insertados: 0, actualizados: 0, codigos: 0, reemplazados: 0 };
+    let faltan: string[] = [];   // columnas de siempre que el archivo no trae (se conservan las de la BD)
     for (let b = 0; b < bloques.length; b++) {
       avance({ fase: 'subiendo', hechos: b, total: bloques.length });
       let r: any = null;
@@ -122,12 +130,13 @@ export class CargaVentasService {
         }
       }
       for (const k of Object.keys(tot) as (keyof typeof tot)[]) tot[k] += Number(r?.[k]) || 0;
+      if (b === 0 && Array.isArray(r?.faltan)) faltan = r.faltan;
     }
     avance({ fase: 'subiendo', hechos: bloques.length, total: bloques.length });
     const fin = await firstValueFrom(this.http.post<any>(`${ruta}/fin`, { ...tot, archivo: archivo.name, cargado_por: cargadoPor }));
     return tipo === 'primeras-cuotas'
       ? { success: true, filas: tot.filas, codigos: tot.codigos, reemplazados: tot.reemplazados, updated_at: fin?.updated_at ?? '' }
-      : { success: true, filas: tot.filas, insertados: tot.insertados, actualizados: tot.actualizados, updated_at: fin?.updated_at ?? '' };
+      : { success: true, filas: tot.filas, insertados: tot.insertados, actualizados: tot.actualizados, updated_at: fin?.updated_at ?? '', faltan };
   }
 
   /** Sube el Excel al dataset indicado. Emite progreso de subida + respuesta final. */

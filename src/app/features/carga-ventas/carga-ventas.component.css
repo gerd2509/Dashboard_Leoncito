@@ -246,6 +246,14 @@
   color: #6b8299;
 }
 
+/* Aviso: columnas que no venían en el archivo */
+.result-card.ok .result-aviso {
+  display: flex; gap: 6px; align-items: flex-start;
+  margin: 10px 0 0; padding: 8px 10px; border-radius: 8px;
+  background: #fff6e0; border: 1px solid #f0d28a; color: #6d4c00; font-size: 13px;
+}
+.result-card.ok .result-aviso mat-icon { color: #b26a00; font-size: 18px; width: 18px; height: 18px; }
+
 /* Ayuda */
 .ayuda {
   display: flex;

@@ -8,4 +8,5 @@ export const environment = {
   ventasBase: 'http://localhost:3000/ventas',
   gestionBase: 'http://localhost:3000/gestion',
   aulaBase: 'http://localhost:3000/aula',
+  generacionBase: 'http://localhost:3000/generacion',
 };

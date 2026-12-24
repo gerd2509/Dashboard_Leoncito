@@ -1,0 +1,160 @@
+<div class="gb-wrap">
+
+  <!-- Encabezado -->
+  <div class="gb-head">
+    <span class="gb-head-chip"><mat-icon>dataset</mat-icon></span>
+    <div>
+      <h2>Generación de Base</h2>
+      <p>Base de fin de mes y retanqueo quincenal. Afectaciones y primeras cuotas se suben en Carga de Ventas.</p>
+    </div>
+  </div>
+
+  <!-- Pasos -->
+  <ol class="gb-pasos">
+    <li *ngFor="let p of pasos" [class.activo]="p.n === 1" [class.pendiente]="p.n > 1">
+      <span class="gb-paso-n">{{ p.n }}</span>
+      <span class="gb-paso-txt"><b>{{ p.titulo }}</b><small>{{ p.n > 1 ? 'Próxima etapa' : p.desc }}</small></span>
+    </li>
+  </ol>
+
+  <div class="gb-grid">
+
+    <!-- Columna izquierda: nueva + lista -->
+    <section class="gb-card">
+      <h3>Nueva generación</h3>
+      <div class="gb-tipo">
+        <button type="button" [class.sel]="nuevoTipo === 'FIN_MES'" (click)="nuevoTipo = 'FIN_MES'">
+          <mat-icon>event</mat-icon> Fin de mes
+        </button>
+        <button type="button" [class.sel]="nuevoTipo === 'QUINCENA'" (click)="nuevoTipo = 'QUINCENA'">
+          <mat-icon>update</mat-icon> Quincena
+        </button>
+      </div>
+      <label class="gb-campo">
+        <span>Mes de la base</span>
+        <input type="month" [(ngModel)]="nuevoPeriodo" />
+      </label>
+      <label class="gb-campo">
+        <span>Fecha de corte</span>
+        <input type="date" [(ngModel)]="nuevaFecha" />
+      </label>
+      <button mat-flat-button color="primary" class="gb-btn-full" (click)="crear()" [disabled]="creando">
+        <mat-icon>add</mat-icon> {{ creando ? 'Creando…' : 'Crear generación' }}
+      </button>
+      <p class="gb-error" *ngIf="errorCrear">{{ errorCrear }}</p>
+
+      <h3 class="gb-sep">Generaciones</h3>
+      <app-carga [visible]="cargando && !generaciones.length" forma="tabla:4:2" [barra]="false" mensaje="Cargando generaciones…"></app-carga>
+      <p class="gb-error" *ngIf="errorLista">{{ errorLista }}</p>
+      <p class="gb-vacio" *ngIf="!cargando && !generaciones.length && !errorLista">Todavía no hay generaciones. Crea la primera arriba.</p>
+      <ul class="gb-lista" *ngIf="generaciones.length">
+        <li *ngFor="let g of generaciones" [class.sel]="seleccion?.id === g.id" (click)="elegir(g)">
+          <div class="gb-lista-top">
+            <b>{{ tipoTxt(g.tipo) }} · {{ periodoTxt(g.periodo) }}</b>
+            <span class="gb-chip">{{ g.estado }}</span>
+          </div>
+          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones · {{ g.masiva | number }} masiva</small>
+        </li>
+      </ul>
+    </section>
+
+    <!-- Columna derecha: detalle -->
+    <section class="gb-card gb-detalle">
+      <ng-container *ngIf="!seleccion">
+        <div class="gb-vacio gb-vacio-grande">
+          <mat-icon>touch_app</mat-icon>
+          <p>Crea o elige una generación para subir sus archivos.</p>
+        </div>
+      </ng-container>
+
+      <ng-container *ngIf="seleccion">
+        <div class="gb-det-head">
+          <div>
+            <h3>{{ tipoTxt(seleccion.tipo) }} · {{ periodoTxt(seleccion.periodo) }}</h3>
+            <small>Corte {{ seleccion.fecha_corte | date:'dd/MM/yyyy' }} · creada por {{ seleccion.creado_por || '—' }}</small>
+          </div>
+          <div class="gb-borrar" *ngIf="seleccion.estado === 'BORRADOR'">
+            <button type="button" class="gb-link-rojo" *ngIf="!confirmarBorrar" (click)="confirmarBorrar = true" [disabled]="ocupado">
+              <mat-icon>delete</mat-icon> Eliminar
+            </button>
+            <span *ngIf="confirmarBorrar" class="gb-confirma">
+              ¿Eliminar esta generación y sus archivos?
+              <button type="button" class="gb-link-rojo" (click)="borrar()">Sí, eliminar</button>
+              <button type="button" class="gb-link" (click)="confirmarBorrar = false">No</button>
+            </span>
+          </div>
+        </div>
+
+        <!-- Archivos -->
+        <div class="gb-archivos">
+          <div class="gb-archivo" *ngFor="let a of archivosDef">
+            <div class="gb-archivo-top">
+              <mat-icon>{{ a.icono }}</mat-icon>
+              <div>
+                <b>{{ a.titulo }}</b>
+                <small>{{ a.ayuda }}</small>
+              </div>
+            </div>
+            <div class="gb-archivo-estado" *ngIf="archivoDe(a.tipo) as f">
+              <mat-icon>description</mat-icon>
+              <span>{{ f.archivo || 'archivo' }} · {{ f.filas | number }} filas · {{ f.creado_en | date:'dd/MM HH:mm' }}</span>
+            </div>
+            <input type="file" hidden #inp accept=".xlsx, .xls, .xlsb, .csv" (change)="onArchivo(a.tipo, $event)" />
+            <button mat-stroked-button (click)="inp.click()" [disabled]="ocupado">
+              <mat-icon>upload</mat-icon> {{ archivoDe(a.tipo) ? 'Reemplazar archivo' : 'Subir archivo' }}
+            </button>
+            <div class="gb-progreso" *ngIf="subidas[a.tipo].subiendo">
+              <div class="gb-barra"><div [style.width.%]="subidas[a.tipo].pct"></div></div>
+              <small>{{ subidas[a.tipo].txt }}</small>
+            </div>
+            <p class="gb-ok" *ngIf="subidas[a.tipo].ok"><mat-icon>check_circle</mat-icon> {{ subidas[a.tipo].ok }}</p>
+            <p class="gb-error" *ngIf="subidas[a.tipo].error">{{ subidas[a.tipo].error }}</p>
+          </div>
+        </div>
+
+        <!-- Resumen -->
+        <app-carga [visible]="cargandoResumen && !resumen" forma="kpis:4 tabla:5:3" mensaje="Cargando resumen…"></app-carga>
+        <ng-container *ngIf="resumen">
+          <div class="gb-kpis">
+            <div class="gb-kpi"><span>Afiliaciones en el archivo</span><b>{{ resumen.afiliaciones.total | number }}</b></div>
+            <div class="gb-kpi destacado"><span>Afiliaciones que entran</span><b>{{ resumen.afiliaciones.dnis_entran | number }}</b><small>DNI únicos · APROBADO + BOK/NB</small></div>
+            <div class="gb-kpi"><span>Consulta masiva</span><b>{{ resumen.masiva.dnis | number }}</b><small>DNI únicos</small></div>
+            <div class="gb-kpi"><span>Masiva con teléfono</span><b>{{ resumen.masiva.con_telefono | number }}</b></div>
+          </div>
+
+          <div class="gb-tablas">
+            <div *ngIf="resumen.afiliaciones.por_estado.length">
+              <h4>Afiliaciones por estado y bancarización</h4>
+              <table class="gb-tabla">
+                <thead><tr><th>Estado</th><th>Bancarización</th><th class="num">Filas</th><th>¿Entra?</th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let r of resumen.afiliaciones.por_estado" [class.entra]="r.entra">
+                    <td>{{ r.estado }}</td><td>{{ r.bancarizacion }}</td><td class="num">{{ r.n | number }}</td>
+                    <td>{{ r.entra ? 'Sí' : 'No' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div *ngIf="resumen.masiva.por_bancarizacion.length">
+              <h4>Consulta masiva por bancarización</h4>
+              <table class="gb-tabla">
+                <thead><tr><th>Bancarización</th><th class="num">Filas</th></tr></thead>
+                <tbody>
+                  <tr *ngFor="let r of resumen.masiva.por_bancarizacion">
+                    <td>{{ r.bancarizacion }}</td><td class="num">{{ r.n | number }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <p class="gb-nota">
+            <mat-icon>info</mat-icon>
+            El cálculo de candidatos (paso 2) usa las ventas y primeras cuotas que ya están en Carga de Ventas.
+            Se activa en la siguiente etapa, después de validarlo contra el GeneradorBBDD del 30-nov.
+          </p>
+        </ng-container>
+      </ng-container>
+    </section>
+  </div>
+</div>
