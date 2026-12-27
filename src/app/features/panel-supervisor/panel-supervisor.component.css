@@ -2,6 +2,8 @@
   --bien: #17845F; --medio: #B77900; --bajo: #C43C32; }
 .ps-caja { container-type: inline-size; }
 .ps { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; color: var(--tinta); font-size: 14.5px; line-height: 1.45; padding-bottom: 24px; }
+/* El admin ve más tablas (todas las tiendas, expedientes): más ancho para que entren los textos. */
+.ps.ps-ancho { max-width: 1640px; }
 .ps p, .ps h3 { margin: 0; }
 .ps button { font-family: inherit; }
 .ps button:focus-visible, .ps input:focus-visible { outline: 3px solid #7DB6F0; outline-offset: 2px; }
