@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { lastValueFrom } from 'rxjs';
 import { AgendaEquipoComponent } from './agenda-equipo.component';
+import { ExpedientesControlComponent } from './expedientes-control.component';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { manejaKommo, nombreCorto } from '../../shared/asesores';
 import { AuthService } from '../../services/auth.service';
@@ -18,7 +19,7 @@ import {
   AgendaPanel, AsesorPanel, DiaPanel, MarcaPanel, PanelSupervisor, PanelSupervisorService, ProcesoPanel, TiendaPanel,
 } from '../../services/panel-supervisor.service';
 
-type Tab = 'hoy' | 'semana' | 'desempeno';
+type Tab = 'hoy' | 'semana' | 'desempeno' | 'expedientes';
 type EstadoCorte = 'listo' | 'ahora' | 'falta' | 'luego';
 interface FilaEquipo extends AsesorPanel { corto: string; descansa: boolean; avance: number; celdas: { v: number; meta: number; pct: number; aplica: boolean }[]; }
 interface Tarea { icono: string; titulo: string; hecho: number; meta: number; pct: number; texto: string; boton: string; modulo: string; listo: boolean; }
@@ -41,7 +42,7 @@ const PROCESOS: Record<ProcesoPanel, { titulo: string; icono: string; detalle: (
 @Component({
   selector: 'app-panel-supervisor',
   standalone: true,
-  imports: [CommonModule, MatIconModule, CargaComponent, AgendaEquipoComponent, AvisoHorarioComponent],
+  imports: [CommonModule, MatIconModule, CargaComponent, AgendaEquipoComponent, AvisoHorarioComponent, ExpedientesControlComponent],
   templateUrl: './panel-supervisor.component.html',
   styleUrl: './panel-supervisor.component.css',
 })
@@ -64,6 +65,7 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
     { id: 'hoy', texto: 'Hoy', icono: 'today' },
     { id: 'semana', texto: 'Mi semana', icono: 'groups' },
     { id: 'desempeno', texto: 'Mi desempeño', icono: 'insights' },
+    { id: 'expedientes', texto: 'Expedientes de motos', icono: 'description' },
   ];
   readonly esAdmin = this.auth.getUsuario()?.rol === 'admin';
 

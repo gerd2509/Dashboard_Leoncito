@@ -28,11 +28,12 @@ interface HistMes {
 import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { LionIconComponent } from '../../shared/lion-icon/lion-icon.component';
 import { MisAgendamientosComponent, ResumenAgenda } from './mis-agendamientos/mis-agendamientos.component';
+import { MisExpedientesComponent } from './mis-expedientes/mis-expedientes.component';
 import { cuentaOperacion } from '../../shared/cierre-mes';
 
 @Component({
   selector: 'app-mi-panel',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, SkeletonComponent, LionIconComponent, MisAgendamientosComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, SkeletonComponent, LionIconComponent, MisAgendamientosComponent, MisExpedientesComponent],
   templateUrl: './mi-panel.component.html',
   styleUrl: './mi-panel.component.css',
 })

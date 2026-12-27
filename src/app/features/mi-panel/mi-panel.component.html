@@ -68,6 +68,9 @@
     <!-- ══════════ MIS AGENDAMIENTOS — hoy / atrasados / próximos (Realzza y Call) ══════════ -->
     <app-mis-agendamientos *ngIf="esRealzza || esCall" (resumen)="onResumenAgenda($event)" (registrado)="cargarGestiones()"></app-mis-agendamientos>
 
+    <!-- Expedientes de motos (Realzza): pasos que marca el asesor; los verifica el jefe de tienda -->
+    <app-mis-expedientes *ngIf="esRealzza"></app-mis-expedientes>
+
     <!-- Tarjeta con el detalle -->
     <section class="mp-panel seg" *ngIf="esRealzza && (segAlertas.length || segCargando)" [class.open]="abiertos['seg']">
       <button class="mp-panel-head" type="button" (click)="togglePanel('seg')">

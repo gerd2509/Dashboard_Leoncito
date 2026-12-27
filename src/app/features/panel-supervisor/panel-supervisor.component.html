@@ -161,6 +161,9 @@
         <p class="nota">Las letras son los días de la semana: el check indica que ese día se anotó seguimiento al asesor.</p>
       </section>
 
+      <!-- ── Expedientes de motos: lo marcado por los asesores, para verificar ── -->
+      <app-expedientes-control *ngIf="tab === 'expedientes'" [tienda]="t.tienda"></app-expedientes-control>
+
       <!-- ── Desempeño ── -->
       <ng-container *ngIf="tab === 'desempeno'">
         <section class="card desemp">

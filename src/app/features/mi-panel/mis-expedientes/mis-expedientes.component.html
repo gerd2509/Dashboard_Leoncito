@@ -1,0 +1,86 @@
+<!-- Aviso: expedientes atrasados u observados por el jefe -->
+<div class="me-alerta" *ngIf="!cargando && (atrasados.length || observados.length)" role="status">
+  <mat-icon>warning</mat-icon>
+  <div>
+    <b *ngIf="observados.length">Tu jefe observó {{ observados.length === 1 ? '1 expediente' : observados.length + ' expedientes' }}. </b>
+    <b *ngIf="atrasados.length">Tienes {{ atrasados.length === 1 ? '1 expediente de moto atrasado' : atrasados.length + ' expedientes de motos atrasados' }}.</b>
+    <span> Cada paso tiene un plazo máximo de {{ plazo }} días.</span>
+  </div>
+  <button type="button" class="me-btn pri" (click)="irAExpedientes()">Ir a mis expedientes</button>
+</div>
+
+<section class="me-panel" id="mis-expedientes" [class.open]="abierto">
+  <button class="me-head" type="button" (click)="abierto = !abierto" [attr.aria-expanded]="abierto">
+    <span class="me-ico"><mat-icon>description</mat-icon></span>
+    <span class="me-title">Mis expedientes de motos</span>
+    <span class="me-sum" *ngIf="!error && !cargando">
+      <b>{{ pendientes.length }}</b> por completar · <b class="rojo">{{ atrasados.length }}</b> atrasados</span>
+    <mat-icon class="me-chev">expand_more</mat-icon>
+  </button>
+
+  <div class="me-body" *ngIf="abierto">
+    <div class="me-barra">
+      <div class="me-tabs">
+        <button type="button" [class.on]="vista === 'pendientes'" (click)="vista = 'pendientes'">Por completar <i>{{ pendientes.length }}</i></button>
+        <button type="button" class="venc" [class.on]="vista === 'atrasados'" (click)="vista = 'atrasados'">Atrasados <i>{{ atrasados.length }}</i></button>
+        <button type="button" [class.on]="vista === 'entregados'" (click)="vista = 'entregados'">Entregados <i>{{ entregados.length }}</i></button>
+      </div>
+      <button type="button" class="me-ref" [disabled]="cargando" (click)="cargar()" title="Actualizar" aria-label="Actualizar">
+        <mat-icon [class.gira]="cargando">refresh</mat-icon></button>
+    </div>
+    <p class="me-nota">Toda moto facturada a tu nombre aparece aquí sola. Marca cada paso apenas lo hagas: máximo {{ plazo }} días por paso.</p>
+
+    <div class="me-vacio" *ngIf="error"><mat-icon>cloud_off</mat-icon> No se pudieron cargar tus expedientes.
+      <button type="button" class="me-link" (click)="cargar()">Reintentar</button></div>
+    <app-skeleton *ngIf="!error && cargando && !filas.length" tipo="tabla" [filas]="3" [columnas]="4" mensaje="Cargando tus expedientes…"></app-skeleton>
+    <div class="me-vacio" *ngIf="!error && !cargando && !visibles.length">
+      <mat-icon>task_alt</mat-icon>
+      {{ vista === 'pendientes' ? 'No tienes expedientes por completar.' : vista === 'atrasados' ? 'No tienes expedientes atrasados.' : 'Aún no entregas expedientes.' }}
+    </div>
+
+    <div class="me-lista" *ngIf="!error">
+      <article class="me-item" *ngFor="let f of visibles; trackBy: porCv" [class.late]="f.atrasado || f.observado" [class.sel]="expandido === f.codigo_cv">
+        <div class="me-fila">
+          <div class="me-cuando">{{ dia(f.fecha_cv) }}<small>{{ f.dias === 1 ? '1 día' : f.dias + ' días' }}</small></div>
+          <div class="me-info">
+            <div class="me-nom">{{ f.producto | titlecase }} <span class="me-ent">{{ f.entidad }}</span></div>
+            <div class="me-datos">CV {{ f.codigo_cv }} · S/ {{ f.monto | number:'1.2-2' }} · <span [class.rojo]="f.atrasado">{{ plazoTexto(f) }}</span></div>
+            <div class="me-obs" *ngIf="f.observado"><mat-icon>report</mat-icon> Observado{{ f.verificado_por ? ' por ' + (f.verificado_por | titlecase) : '' }}: “{{ f.observacion }}”</div>
+            <div class="me-chips">
+              <span class="me-st {{ c.clase }}" *ngFor="let c of chips(f)"><mat-icon *ngIf="c.clase === 'ok'">check</mat-icon><b *ngIf="c.clase !== 'ok'">{{ c.n }}</b>{{ c.texto }}</span>
+            </div>
+          </div>
+          <div class="me-acc" *ngIf="f.paso <= 4">
+            <button type="button" class="me-btn pri" *ngIf="f.paso === 1" [disabled]="guardando === f.codigo_cv" (click)="marcar(f, { paso: 'banc', hecho: true })">Sí, la solicité</button>
+            <button type="button" class="me-btn pri" *ngIf="f.paso === 2" [disabled]="guardando === f.codigo_cv" (click)="marcar(f, { paso: 'docs', hecho: true })">Ya los envié</button>
+            <button type="button" class="me-btn pri" *ngIf="f.paso === 3" [disabled]="guardando === f.codigo_cv" (click)="marcar(f, { paso: 'inmat', hecho: true })">Ya la tengo</button>
+            <button type="button" class="me-btn pri" *ngIf="f.paso === 4" (click)="expandido = expandido === f.codigo_cv ? null : f.codigo_cv">
+              {{ expandido === f.codigo_cv ? 'Cerrar' : 'Completar expediente' }}</button>
+            <button type="button" class="me-link" *ngIf="f.paso >= 2" [disabled]="guardando === f.codigo_cv" (click)="deshacer(f)">Deshacer último paso</button>
+          </div>
+        </div>
+        <p class="me-err" *ngIf="errores[f.codigo_cv]">{{ errores[f.codigo_cv] }}</p>
+
+        <!-- Paso 4: lista de documentos -->
+        <div class="me-check" *ngIf="expandido === f.codigo_cv && f.paso === 4">
+          <div class="me-prog"><div [style.width.%]="f.total ? f.completos / f.total * 100 : 0"></div></div>
+          <p class="me-cuenta"><b>{{ f.completos }} de {{ f.total }}</b> documentos{{ f.completos < f.total ? ' · faltan ' + (f.total - f.completos) : '' }}</p>
+          <div class="me-casado">
+            <span>¿El cliente es casado(a)?</span>
+            <button type="button" class="me-btn" [class.pri]="f.casado === true" [disabled]="guardando === f.codigo_cv" (click)="marcar(f, { casado: true })">Sí</button>
+            <button type="button" class="me-btn" [class.pri]="f.casado === false" [disabled]="guardando === f.codigo_cv" (click)="marcar(f, { casado: false })">No</button>
+          </div>
+          <div class="me-docs">
+            <label class="me-doc" *ngFor="let d of f.documentos" [class.falta]="!d.ok">
+              <input type="checkbox" [checked]="d.ok" [disabled]="d.clave === 'inmatriculacion' || guardando === f.codigo_cv" (change)="marcarDoc(f, d.clave, $event)">
+              {{ d.nombre }}<small *ngIf="d.clave === 'inmatriculacion'">se marca con el paso 3</small>
+            </label>
+            <p class="me-na" *ngIf="!f.cuota_inicial">Boleta de inicial: no aplica, la venta no tuvo inicial.</p>
+          </div>
+          <button type="button" class="me-btn pri ancho" [disabled]="!puedeEntregar(f) || guardando === f.codigo_cv" (click)="marcar(f, { entregar: true })">Entregar expediente completo</button>
+          <p class="me-nota">Se activa cuando marcas todos los documentos e indicas si es casado(a). Tu jefe de tienda lo verificará.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
