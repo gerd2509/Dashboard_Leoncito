@@ -3,9 +3,26 @@ import * as XLSX from 'xlsx';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import {
-  ArchivoGeneracion, Candidato, Generacion, GeneracionBaseService, LocalFijo, MicrozonaFija,
-  ResumenCandidatos, ResumenGeneracion,
+  ArchivoGeneracion, Candidato, EstadoProveedor, FilaBase, Generacion, GeneracionBaseService, LocalFijo,
+  MicrozonaFija, ResumenBase, ResumenCandidatos, ResumenGeneracion,
 } from '../../services/generacion-base.service';
+
+/** Columnas del Excel de la base (nombres como en la Sheet1 del DniSeleccionador). */
+const COLS_EXCEL: [string, string][] = [
+  ['dni', 'DNI'], ['origen', 'Origen'], ['tipo_base', 'TipoBase'], ['tipo_cliente', 'TipoCliente'],
+  ['recurrencia', 'Recurrencia'], ['nombre', 'NombreCliente'], ['zona', 'Zonas'], ['sede', 'SedeUltimaCompra'],
+  ['microzona', 'Microzona'], ['departamento', 'Departamento'], ['provincia', 'Provincia'], ['distrito', 'Distrito'],
+  ['centro_poblado', 'CentroPoblado'], ['tipo_via', 'TipoVia'], ['nombre_via', 'NombreVia'], ['numero_via', 'NumeroVia'],
+  ['tipo_zona', 'TipoZona'], ['referencia', 'Referencia'], ['numeros', 'Numeros'], ['cel_actual', 'CEL actual'],
+  ['telefono', 'Telefono'], ['movil', 'Movil'], ['nextel', 'Nextel'], ['fax', 'Fax'],
+  ['proveedor1', 'ProvedorExterno1'], ['proveedor2', 'ProvedorExterno2'], ['proveedor3', 'ProvedorExterno3'],
+  ['email', 'Email'], ['aval1', 'Aval1'], ['relacion_aval1', 'RelacionAval1'], ['referidos', 'Referidos'],
+  ['condicion_domicilio', 'CondicionDomicilio'], ['cme6', 'CME6'], ['cme12', 'CME12'], ['vendedor', 'Vendedor'],
+  ['monto_cuota', 'UltimaCuota'], ['cuotas_adeuda', 'CuotasAdeuda'], ['cuotas_pagadas', 'C.Pagadas'],
+  ['ultima_fecha_pago', 'UltimaFechaPago'], ['dias', 'Dias'], ['bancarizado', 'Bancarizado'], ['deuda_sbs', 'DeudaSBS'],
+  ['recurrencia_banca', 'Recurrencia filtro banca'], ['edad', 'Edad'], ['detalle_gestion', 'DETALLE GESTION'],
+  ['producto_interes', 'Producto Interes'], ['fecha_gestion', 'FechaUltimaGestion'],
+];
 
 interface EstadoSubida { subiendo: boolean; txt: string; pct: number; error: string; ok: string; }
 
@@ -14,7 +31,9 @@ interface EstadoSubida { subiendo: boolean; txt: string; pct: number; error: str
  * Paso 1: crear la generación y subir sus archivos — AFILIACIONES (y consulta masiva solo en quincena).
  * Paso 2: candidatos (Filtrador del GeneradorBBDD) calculados en el servidor desde ventas +
  * primeras cuotas con la fecha de corte; validado 99,5 % contra el Excel del 30-nov.
- * Pasos 3-4 (limpieza/asignación, descargas) vienen después.
+ * Paso 3: armado de la base (= DniSeleccionador): datos de la última compra, Proveedor Externo,
+ * consulta masiva y última gestión de sedes; validado contra la plantilla del 24-oct.
+ * Paso 4 (asignación piso/Realzza/contact y vendedores) viene después.
  */
 @Component({
   selector: 'app-generacion-base',
@@ -28,8 +47,8 @@ export class GeneracionBaseComponent implements OnInit {
   readonly pasos = [
     { n: 1, titulo: 'Archivos', desc: 'Afiliaciones (+ masiva en quincena)' },
     { n: 2, titulo: 'Candidatos', desc: 'Retanqueo desde afectaciones y cuotas' },
-    { n: 3, titulo: 'Limpieza y asignación', desc: 'Teléfonos, migración, vendedores' },
-    { n: 4, titulo: 'Descargas', desc: 'Base Piso, Realzza, DNIs, resumen' },
+    { n: 3, titulo: 'Armado de la base', desc: 'Datos, teléfonos, proveedor y gestión' },
+    { n: 4, titulo: 'Asignación y descargas', desc: 'Piso, Realzza, contact, vendedores' },
   ];
   readonly archivosDef: { tipo: ArchivoGeneracion; titulo: string; icono: string; ayuda: string }[] = [
     { tipo: 'afiliaciones', titulo: 'Afiliaciones', icono: 'how_to_reg',
@@ -71,6 +90,18 @@ export class GeneracionBaseComponent implements OnInit {
   descargando = false;
   errorCand = '';
 
+  // Paso 3
+  base: ResumenBase | null = null;
+  cargandoBase = false;
+  armando = false;
+  descargandoBase = false;
+  errorBase = '';
+
+  // Proveedor Externo (tabla fija)
+  prov: EstadoProveedor | null = null;
+  provModo: 'combinar' | 'reemplazar' = 'combinar';
+  provSubida: EstadoSubida = { subiendo: false, txt: '', pct: 0, error: '', ok: '' };
+
   // Tablas fijas
   verFijas = false;
   locales: LocalFijo[] = [];
@@ -87,10 +118,12 @@ export class GeneracionBaseComponent implements OnInit {
     this.nuevoPeriodo = `${sig.getFullYear()}-${String(sig.getMonth() + 1).padStart(2, '0')}`;
     this.nuevaFecha = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     this.cargar();
+    this.cargarProveedor();
   }
 
   get ocupado(): boolean {
-    return this.subidas.afiliaciones.subiendo || this.subidas.masiva.subiendo || this.calculando;
+    return this.subidas.afiliaciones.subiendo || this.subidas.masiva.subiendo || this.calculando
+      || this.armando || this.provSubida.subiendo;
   }
 
   cargar(seleccionarId?: number): void {
@@ -127,6 +160,76 @@ export class GeneracionBaseComponent implements OnInit {
     }
     this.cargarResumen();
     this.cargarCandidatos();
+    this.cargarBase();
+  }
+
+  // ── Paso 3 ──────────────────────────────────────────────────────────────
+  cargarBase(): void {
+    if (!this.seleccion) return;
+    this.cargandoBase = true; this.errorBase = '';
+    this.srv.resumenBase(this.seleccion.id).subscribe({
+      next: (r) => { this.base = r.armado_en ? r : null; this.cargandoBase = false; },
+      error: () => { this.base = null; this.cargandoBase = false; },
+    });
+  }
+
+  armar(): void {
+    if (!this.seleccion || this.ocupado) return;
+    this.armando = true; this.errorBase = '';
+    const id = this.seleccion.id;
+    this.srv.armarBase(id).subscribe({
+      next: () => { this.armando = false; this.cargar(id); },
+      error: (e) => { this.armando = false; this.errorBase = e?.error?.message || 'No se pudo armar la base.'; },
+    });
+  }
+
+  /** Excel de la base armada (o de todos, con el motivo de descarte). */
+  descargarBase(todos: boolean): void {
+    if (!this.seleccion || this.descargandoBase) return;
+    const g = this.seleccion;
+    this.descargandoBase = true; this.errorBase = '';
+    this.srv.base(g.id, todos).subscribe({
+      next: (l: FilaBase[]) => {
+        this.descargandoBase = false;
+        const filas = l.map(f => {
+          const o: Record<string, unknown> = {};
+          for (const [k, t] of COLS_EXCEL) o[t] = f[k] ?? '';
+          if (todos) { o['Entra'] = f['entra'] ? 'SI' : 'NO'; o['Motivo'] = f['motivo'] || ''; }
+          return o;
+        });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas), 'Base');
+        XLSX.writeFile(wb, `Base_${g.tipo === 'FIN_MES' ? 'FinDeMes' : 'Quincena'}_${g.periodo}${todos ? '_todos' : ''}.xlsx`);
+      },
+      error: () => { this.descargandoBase = false; this.errorBase = 'No se pudo descargar la base.'; },
+    });
+  }
+
+  pct(n: number, total: number): string {
+    return total ? `${Math.round((n / total) * 100)}%` : '—';
+  }
+
+  // ── Proveedor Externo ───────────────────────────────────────────────────
+  cargarProveedor(): void {
+    this.srv.proveedor().subscribe({ next: (r) => { this.prov = r; }, error: () => { this.prov = null; } });
+  }
+
+  async onProveedor(ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo || this.ocupado) return;
+    const s = this.provSubida;
+    Object.assign(s, { subiendo: true, txt: '', pct: 0, error: '', ok: '' });
+    try {
+      const r = await this.srv.subirProveedor(archivo, this.provModo, (txt, pct) => { s.txt = txt; s.pct = pct; });
+      s.ok = `${r.filas.toLocaleString('es-PE')} DNIs guardados` + (r.sinDni ? ` · ${r.sinDni} filas sin DNI` : '');
+      this.cargarProveedor();
+    } catch (e: any) {
+      s.error = e?.message || 'No se pudo subir la lista del proveedor.';
+    } finally {
+      s.subiendo = false;
+    }
   }
 
   cargarResumen(): void {
@@ -224,7 +327,7 @@ export class GeneracionBaseComponent implements OnInit {
     if (!this.seleccion) return;
     const id = this.seleccion.id;
     this.srv.eliminar(id).subscribe({
-      next: () => { this.seleccion = null; this.resumen = null; this.cand = null; this.confirmarBorrar = false; this.cargar(); },
+      next: () => { this.seleccion = null; this.resumen = null; this.cand = null; this.base = null; this.confirmarBorrar = false; this.cargar(); },
       error: (e) => { this.confirmarBorrar = false; this.errorLista = e?.error?.message || 'No se pudo eliminar.'; },
     });
   }

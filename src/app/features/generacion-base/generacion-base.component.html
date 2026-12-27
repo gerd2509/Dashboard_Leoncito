@@ -11,9 +11,9 @@
 
   <!-- Pasos -->
   <ol class="gb-pasos">
-    <li *ngFor="let p of pasos" [class.activo]="p.n <= 2" [class.pendiente]="p.n > 2">
+    <li *ngFor="let p of pasos" [class.activo]="p.n <= 3" [class.pendiente]="p.n > 3">
       <span class="gb-paso-n">{{ p.n }}</span>
-      <span class="gb-paso-txt"><b>{{ p.titulo }}</b><small>{{ p.n > 2 ? 'Próxima etapa' : p.desc }}</small></span>
+      <span class="gb-paso-txt"><b>{{ p.titulo }}</b><small>{{ p.n > 3 ? 'Próxima etapa' : p.desc }}</small></span>
     </li>
   </ol>
 
@@ -53,7 +53,7 @@
             <b>{{ tipoTxt(g.tipo) }} · {{ periodoTxt(g.periodo) }}</b>
             <span class="gb-chip">{{ g.estado }}</span>
           </div>
-          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones<ng-container *ngIf="g.tipo === 'QUINCENA'"> · {{ g.masiva | number }} masiva</ng-container><ng-container *ngIf="g.candidatos_en"> · {{ g.candidatos | number }} candidatos</ng-container></small>
+          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones<ng-container *ngIf="g.tipo === 'QUINCENA'"> · {{ g.masiva | number }} masiva</ng-container><ng-container *ngIf="g.candidatos_en"> · {{ g.candidatos | number }} candidatos</ng-container><ng-container *ngIf="g.base_en"> · base {{ g.base | number }}</ng-container></small>
         </li>
       </ul>
     </section>
@@ -222,11 +222,119 @@
               </button>
               <small *ngIf="descargando">Preparando el Excel…</small>
             </div>
+          </ng-container>
+        </div>
+
+        <!-- Paso 3: armado de la base -->
+        <div class="gb-paso2" *ngIf="cand">
+          <div class="gb-paso2-head">
+            <div>
+              <h4><span class="gb-paso-n">3</span> Armado de la base</h4>
+              <small>
+                A los que entran (y a las afiliaciones) se les pega su última compra, Proveedor Externo,
+                {{ seleccion.tipo === 'QUINCENA' ? 'la consulta masiva ' : '' }}y la última gestión de sedes
+                (formulario de sedes + lo que Lambayeque y Ferreñafe registran en la plataforma).
+                Se quitan los que compraron el mes anterior o este mes{{ seleccion.tipo === 'QUINCENA' ? ' y los DEF-DUD / OBSERVADO' : '' }}.
+              </small>
+            </div>
+            <button mat-flat-button color="primary" (click)="armar()" [disabled]="ocupado">
+              <mat-icon>construction</mat-icon> {{ armando ? 'Armando…' : (base ? 'Volver a armar' : 'Armar la base') }}
+            </button>
+          </div>
+
+          <!-- Proveedor Externo (tabla fija) -->
+          <div class="gb-prov">
+            <mat-icon>contact_phone</mat-icon>
+            <div class="gb-prov-txt">
+              <b>Proveedor Externo</b>
+              <small *ngIf="prov && prov.dnis">
+                {{ prov.dnis | number }} DNIs con celulares · lista fija
+                <ng-container *ngIf="prov.ultima_carga"> · subida el {{ prov.ultima_carga.creado_en | date:'dd/MM/yyyy' }}{{ prov.ultima_carga.archivo ? ' (' + prov.ultima_carga.archivo + ')' : '' }}</ng-container>
+              </small>
+              <small *ngIf="prov && !prov.dnis" class="gb-aviso">Todavía no se subió. Sube la plantilla DniSeleccionador (se toma la hoja PROVEDOR).</small>
+            </div>
+            <select [(ngModel)]="provModo" [disabled]="ocupado" title="Cómo se guarda la lista nueva">
+              <option value="combinar">Combinar (actualiza y agrega)</option>
+              <option value="reemplazar">Reemplazar la lista</option>
+            </select>
+            <input type="file" hidden #inpProv accept=".xlsx, .xls, .xlsb" (change)="onProveedor($event)" />
+            <button mat-stroked-button (click)="inpProv.click()" [disabled]="ocupado">
+              <mat-icon>upload</mat-icon> {{ prov?.dnis ? 'Actualizar lista' : 'Subir lista' }}
+            </button>
+          </div>
+          <div class="gb-progreso" *ngIf="provSubida.subiendo">
+            <div class="gb-barra"><div [style.width.%]="provSubida.pct"></div></div>
+            <small>{{ provSubida.txt }}</small>
+          </div>
+          <p class="gb-ok" *ngIf="provSubida.ok"><mat-icon>check_circle</mat-icon> {{ provSubida.ok }}</p>
+          <p class="gb-error" *ngIf="provSubida.error">{{ provSubida.error }}</p>
+
+          <div class="gb-progreso" *ngIf="armando">
+            <div class="gb-barra gb-barra-ind"><div></div></div>
+            <small>Juntando datos, teléfonos y gestiones de cada cliente… puede tardar hasta un minuto.</small>
+          </div>
+          <p class="gb-error" *ngIf="errorBase">{{ errorBase }}</p>
+          <app-carga [visible]="cargandoBase && !base && !armando" forma="kpis:4" [barra]="false" mensaje="Cargando la base…"></app-carga>
+          <p class="gb-vacio" *ngIf="!cargandoBase && !base && !armando">Todavía no se armó la base de esta generación.</p>
+
+          <ng-container *ngIf="base">
+            <div class="gb-kpis">
+              <div class="gb-kpi destacado"><span>Base</span><b>{{ base.entran | number }}</b><small>armada {{ base.armado_en | date:'dd/MM HH:mm' }}</small></div>
+              <div class="gb-kpi"><span>Con algún número</span><b>{{ base.con_numeros | number }}</b><small>{{ pct(base.con_numeros, base.entran) }} · {{ base.sin_numeros | number }} sin número</small></div>
+              <div class="gb-kpi"><span>Con Proveedor Externo</span><b>{{ base.con_proveedor | number }}</b><small>{{ pct(base.con_proveedor, base.entran) }}</small></div>
+              <div class="gb-kpi"><span>Con gestión de sedes</span><b>{{ base.con_gestion | number }}</b><small>{{ base.con_cel_actual | number }} con celular actualizado</small></div>
+            </div>
+            <p class="gb-nota" *ngIf="seleccion.tipo === 'QUINCENA' && base.sin_masiva">
+              <mat-icon>info</mat-icon>
+              {{ base.sin_masiva | number }} clientes no están en la consulta masiva (sin bancarización ni edad): igual entran.
+            </p>
+            <div class="gb-tablas">
+              <div>
+                <h4>Por tipo de base</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Tipo de base</th><th class="num">Clientes</th></tr></thead>
+                  <tbody><tr *ngFor="let r of base.por_tipo_base"><td>{{ r.k || '—' }}</td><td class="num">{{ r.n | number }}</td></tr></tbody>
+                </table>
+              </div>
+              <div>
+                <h4>Por tipo de cliente</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Tipo de cliente</th><th class="num">Clientes</th></tr></thead>
+                  <tbody><tr *ngFor="let r of base.por_tipo_cliente"><td>{{ r.k || '—' }}</td><td class="num">{{ r.n | number }}</td></tr></tbody>
+                </table>
+              </div>
+              <div>
+                <h4>Por zona</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Zona</th><th class="num">Clientes</th></tr></thead>
+                  <tbody><tr *ngFor="let r of base.por_zona"><td>{{ r.k }}</td><td class="num">{{ r.n | number }}</td></tr></tbody>
+                </table>
+              </div>
+              <div *ngIf="base.descartes.length">
+                <h4>Quitados en este paso</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Motivo</th><th class="num">Clientes</th></tr></thead>
+                  <tbody><tr *ngFor="let d of base.descartes"><td>{{ d.motivo }}</td><td class="num">{{ d.n | number }}</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="gb-acciones">
+              <button mat-stroked-button (click)="descargarBase(false)" [disabled]="descargandoBase || armando">
+                <mat-icon>download</mat-icon> Excel de la base
+              </button>
+              <button mat-stroked-button (click)="descargarBase(true)" [disabled]="descargandoBase || armando">
+                <mat-icon>table_view</mat-icon> Excel de todos (con motivo)
+              </button>
+              <small *ngIf="descargandoBase">Preparando el Excel…</small>
+            </div>
             <p class="gb-nota">
               <mat-icon>info</mat-icon>
-              Siguiente etapa (paso 3): limpieza de teléfonos y asignación de vendedores.
+              Siguiente etapa (paso 4): asignación a piso, Realzza y contact, y reparto de vendedores.
             </p>
           </ng-container>
+        </div>
+
+        <div class="gb-paso2 gb-paso-fijas">
 
           <!-- Tablas fijas -->
           <button type="button" class="gb-link gb-fijas-toggle" (click)="abrirFijas()">

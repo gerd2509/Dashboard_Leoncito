@@ -20,6 +20,8 @@ export interface Generacion {
   masiva: number;
   candidatos: number;
   candidatos_en: string | null;
+  base: number;
+  base_en: string | null;
 }
 
 export interface ResumenCandidatos {
@@ -38,6 +40,26 @@ export interface Candidato {
   atraso_max: number; ult_estado: string; vivienda: string; microzona: string; tipo_cliente: string;
   vcto_prox: string | null; atraso_ult_cv: number | null; rango: number | null; vigencia: string;
   retanqueo: boolean; dormido: boolean; en_base: boolean; en_gestion: boolean; entra: boolean; motivo: string | null;
+}
+
+/** Paso 3: resumen de la base armada. */
+export interface ResumenBase {
+  success: boolean;
+  total: number; entran: number; afiliaciones: number; con_numeros: number; sin_numeros: number;
+  con_proveedor: number; con_cel_actual: number; con_gestion: number; sin_masiva: number;
+  descartes: { motivo: string; n: number }[];
+  por_tipo_base: { k: string; n: number }[];
+  por_tipo_cliente: { k: string; n: number }[];
+  por_zona: { k: string; n: number }[];
+  armado_en: string | null;
+}
+
+/** Fila de la base armada (= Sheet1 del DniSeleccionador). */
+export type FilaBase = Record<string, string | number | boolean | null>;
+
+export interface EstadoProveedor {
+  success: boolean; dnis: number; con_celular: number; actualizado_en: string | null;
+  ultima_carga: { archivo: string | null; filas: number; modo: string; cargado_por: string | null; creado_en: string } | null;
 }
 
 export interface LocalFijo { local: string; sede: string | null; filtro_bds: boolean; }
@@ -91,6 +113,76 @@ export class GeneracionBaseService {
   /** Detalle para Excel: solo los que entran, o todos (con el motivo de descarte). */
   candidatos(id: number, todos = false): Observable<Candidato[]> {
     return this.http.get<Candidato[]>(`${this.root}/${id}/candidatos${todos ? '?todos=1' : ''}`);
+  }
+
+  /** Paso 3: arma la base (datos de la última compra, teléfonos, gestión, masiva). ~40 s. */
+  armarBase(id: number): Observable<{ success: boolean; filas: number }> {
+    return this.http.post<{ success: boolean; filas: number }>(`${this.root}/${id}/base`, {});
+  }
+
+  resumenBase(id: number): Observable<ResumenBase> {
+    return this.http.get<ResumenBase>(`${this.root}/${id}/base/resumen`);
+  }
+
+  base(id: number, todos = false): Observable<FilaBase[]> {
+    return this.http.get<FilaBase[]>(`${this.root}/${id}/base${todos ? '?todos=1' : ''}`);
+  }
+
+  proveedor(): Observable<EstadoProveedor> {
+    return this.http.get<EstadoProveedor>(`${environment.generacionBase}/proveedor`);
+  }
+
+  /**
+   * Sube la lista del Proveedor Externo (DNI + Cel1-3). Sirve la plantilla entera
+   * (2_Plantilla_DniSeleccionador_Filtrado: se usa la hoja PROVEDOR) o un Excel solo con esa tabla.
+   * 'combinar' actualiza/agrega por DNI; 'reemplazar' borra la lista anterior.
+   */
+  async subirProveedor(archivo: File, modo: 'combinar' | 'reemplazar',
+                       avance: (txt: string, pct: number) => void): Promise<{ filas: number; sinDni: number }> {
+    avance('Leyendo el Excel en tu equipo…', 0);
+    await new Promise(r => setTimeout(r, 30));
+    const buf = await archivo.arrayBuffer();
+    // Si es la plantilla entera (33 MB, 5 hojas) solo se lee la hoja PROVEDOR: mucho más rápido.
+    const nombres = XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames;
+    const hojaProv = nombres.find(n => /PROVE/i.test(n));
+    const wb = XLSX.read(buf, { type: 'array', ...(hojaProv ? { sheets: hojaProv } : {}) });
+    const norm = (h: any) => String(h ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const CLAVES = ['DNITXT', 'DNI', 'NRODOCUMENTOCPT', 'NRODOCUMENTO', 'DOCUMENTO', 'DNICLIENTE'];
+    const esCel = (h: any) => /^(CEL|CELULAR|TELEFONO|TEL|MOVIL)[0-9]*$/.test(norm(h));
+    // Primero la hoja que se llame PROVEDOR/PROVEEDOR; si no, la primera con DNI + celulares.
+    const hojas = [...wb.SheetNames].sort((a, b) => Number(/PROVE/i.test(b)) - Number(/PROVE/i.test(a)));
+    let filas: any[][] = [], iCab = -1;
+    for (const nombre of hojas) {
+      const f = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[nombre], { header: 1, raw: true, defval: null, blankrows: false });
+      const i = f.slice(0, 15).findIndex(r => Array.isArray(r) && r.some(h => CLAVES.includes(norm(h))) && r.some(esCel));
+      if (i >= 0) { filas = f; iCab = i; break; }
+    }
+    if (iCab < 0) throw new Error('No encontré una hoja con la columna del DNI y Cel1, Cel2, Cel3.');
+    const headers = filas[iCab].map(h => (h === null || h === undefined ? '' : String(h).trim()));
+    const data = filas.slice(iCab + 1);
+    if (!data.length) throw new Error('La hoja no tiene filas debajo de los encabezados.');
+
+    const B = 2000, total = Math.ceil(data.length / B);
+    let guardadas = 0, sinDni = 0;
+    for (let b = 0; b < total; b++) {
+      avance(`Guardando bloque ${b + 1} de ${total}…`, Math.round((b / total) * 100));
+      const body = { headers, rows: data.slice(b * B, (b + 1) * B), inicio: b === 0, modo };
+      let r: any = null;
+      for (let intento = 1; ; intento++) {
+        try { r = await firstValueFrom(this.http.post<any>(`${environment.generacionBase}/proveedor/lote`, body)); break; }
+        catch (e: any) {
+          if (intento >= 3 || (e?.status && e.status < 500)) {
+            throw new Error(e?.error?.message || `Falló el bloque ${b + 1} de ${total}. Vuelve a subir el archivo.`);
+          }
+          await new Promise(res => setTimeout(res, 3000 * intento));
+        }
+      }
+      guardadas += Number(r?.filas) || 0;
+      sinDni += Number(r?.sin_dni) || 0;
+    }
+    avance('Terminando…', 100);
+    await firstValueFrom(this.http.post(`${environment.generacionBase}/proveedor/fin`, { archivo: archivo.name, filas: guardadas, modo }));
+    return { filas: guardadas, sinDni };
   }
 
   config(): Observable<{ success: boolean; locales: LocalFijo[]; microzonas: MicrozonaFija[] }> {
