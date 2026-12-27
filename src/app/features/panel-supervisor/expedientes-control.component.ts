@@ -4,11 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { Workbook } from 'exceljs';
 import * as FileSaver from 'file-saver';
-import { ExpedientesMotoService, FilaExpediente, ResumenVendedorExp, diaCorto } from '../../services/expedientes-moto.service';
+import { EXPEDIENTES_DESDE, ExpedientesMotoService, FilaExpediente, ResumenVendedorExp, diaCorto } from '../../services/expedientes-moto.service';
 import { nombreCorto } from '../../shared/asesores';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'setiembre', 'octubre', 'noviembre', 'diciembre'];
-const PASOS = ['', 'Bancarización sin solicitar', 'Documentos sin enviar', 'Esperando inmatriculación', 'Expediente por completar'];
+const PASOS = ['', 'Bancarización sin solicitar', 'Documentos sin enviar', 'Inmatriculación sin recibir', 'Expediente por completar'];
 
 /**
  * Expedientes de motos de una tienda (Panel del supervisor, también para el admin): lo que cada
@@ -23,7 +23,7 @@ const PASOS = ['', 'Bancarización sin solicitar', 'Documentos sin enviar', 'Esp
   template: `
   <section class="card ec">
     <div class="ec-cab">
-      <div><h3>Expedientes de motos</h3><p>Lo que marcó cada asesor. Plazo: {{ plazo }} días por paso. Verifica los entregados.</p></div>
+      <div><h3>Expedientes de motos</h3><p>Lo que marcó cada asesor. Plazo: {{ plazo }} días desde la venta para todo. Verifica los entregados.</p></div>
       <div class="ec-mes">
         <button type="button" (click)="mover(-1)" aria-label="Mes anterior"><mat-icon>chevron_left</mat-icon></button>
         <b>{{ nombreMes | titlecase }} {{ anioSel }}</b>
@@ -32,6 +32,7 @@ const PASOS = ['', 'Bancarización sin solicitar', 'Documentos sin enviar', 'Esp
       <button type="button" class="ec-xls" [disabled]="!filas.length" (click)="exportar()"><mat-icon>file_download</mat-icon> Excel</button>
     </div>
 
+    <p class="ec-previa" *ngIf="vistaPrevia"><mat-icon>visibility</mat-icon> Vista previa del administrador con ventas anteriores. Asesores y jefes de tienda lo ven desde el {{ dia(inicio) }} de 2027, con las ventas desde ese día.</p>
     <p class="ec-msg" *ngIf="cargando">Cargando expedientes…</p>
     <p class="ec-msg err" *ngIf="error">{{ error }} <button type="button" class="ec-link" (click)="cargar()">Reintentar</button></p>
 
@@ -107,7 +108,9 @@ export class ExpedientesControlComponent implements OnChanges {
 
   anioSel = this.anio; mesSel = this.mes;
   cargando = false; error = '';
-  plazo = 3; hoy = '';
+  plazo = 3; hoy = ''; desde = '';
+  readonly inicio = EXPEDIENTES_DESDE;
+  get vistaPrevia(): boolean { return !!this.desde && this.desde < EXPEDIENTES_DESDE; }
   filas: FilaExpediente[] = [];
   vendedores: ResumenVendedorExp[] = [];
   observando: number | null = null; obs = '';
@@ -138,7 +141,7 @@ export class ExpedientesControlComponent implements OnChanges {
   cargar(): void {
     this.cargando = true; this.error = '';
     this.srv.control(this.anioSel, this.mesSel).subscribe({
-      next: (r) => { this.hoy = r.hoy; this.plazo = r.plazo; this.aplicar(r.rows || []); this.cargando = false; },
+      next: (r) => { this.hoy = r.hoy; this.plazo = r.plazo; this.desde = (r as { desde?: string }).desde || ''; this.aplicar(r.rows || []); this.cargando = false; },
       error: (e) => { this.error = e?.error?.message || 'No se pudieron cargar los expedientes.'; this.cargando = false; },
     });
   }

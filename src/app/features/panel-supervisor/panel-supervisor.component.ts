@@ -4,6 +4,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { lastValueFrom } from 'rxjs';
 import { AgendaEquipoComponent } from './agenda-equipo.component';
 import { ExpedientesControlComponent } from './expedientes-control.component';
+import { EXPEDIENTES_DESDE } from '../../services/expedientes-moto.service';
+
+const hoyLima = (): string => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import { manejaKommo, nombreCorto } from '../../shared/asesores';
 import { AuthService } from '../../services/auth.service';
@@ -68,6 +71,8 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
     { id: 'expedientes', texto: 'Expedientes de motos', icono: 'description' },
   ];
   readonly esAdmin = this.auth.getUsuario()?.rol === 'admin';
+  /** Expedientes de motos: la jefatura lo ve desde el 2-ene-2027; el admin, desde ya (vista previa). */
+  readonly tabsVisibles = this.tabs.filter(x => x.id !== 'expedientes' || this.esAdmin || hoyLima() >= EXPEDIENTES_DESDE);
 
   cargando = false;
   error = '';

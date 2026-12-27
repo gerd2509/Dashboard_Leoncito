@@ -29,8 +29,8 @@ export class ExpedientesMotoService {
   private http = inject(HttpClient);
   private url = `${environment.gestionBase || environment.apiBase}/expedientes-moto`;
 
-  mios(): Observable<{ hoy: string; plazo: number; rows: FilaExpediente[] }> {
-    return this.http.get<{ hoy: string; plazo: number; rows: FilaExpediente[] }>(`${this.url}/mios`);
+  mios(): Observable<{ hoy: string; plazo: number; desde: string; rows: FilaExpediente[] }> {
+    return this.http.get<{ hoy: string; plazo: number; desde: string; rows: FilaExpediente[] }>(`${this.url}/mios`);
   }
   marcar(cv: number, marca: MarcaExpediente): Observable<{ success: boolean; fila: FilaExpediente }> {
     return this.http.post<{ success: boolean; fila: FilaExpediente }>(`${this.url}/${cv}`, marca);
@@ -43,6 +43,9 @@ export class ExpedientesMotoService {
     return this.http.post<{ success: boolean; fila: FilaExpediente }>(`${this.url}/${cv}/verificar`, ok ? { ok: true } : { ok: false, observacion });
   }
 }
+
+/** Día en que empieza el control para asesores y jefes (el admin lo ve antes, como vista previa). */
+export const EXPEDIENTES_DESDE = '2027-01-02';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
 /** '2026-12-17' o '2026-12-17 10:30' → '17-dic' */

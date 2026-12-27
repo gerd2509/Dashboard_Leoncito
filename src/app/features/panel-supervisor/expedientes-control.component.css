@@ -49,3 +49,5 @@ tr.fila-rojo td { background: #FFF8F8; }
 .bar { display: inline-block; width: 60px; height: 7px; border-radius: 99px; background: #E6EDF5; vertical-align: middle; margin-right: 6px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: #17845F; }
 @media (max-width: 760px) { .card { padding: 16px 14px; } .ec-mes b { min-width: 0; } }
+.ec-previa { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: #EEF5FD; color: #1D4F8C; font-size: 13px; }
+.ec-previa mat-icon { flex: none; }

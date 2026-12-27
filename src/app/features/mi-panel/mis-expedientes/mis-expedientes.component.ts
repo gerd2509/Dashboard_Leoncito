@@ -28,6 +28,9 @@ export class MisExpedientesComponent implements OnInit {
   vista: Vista = 'pendientes';
   hoy = '';
   plazo = 3;
+  desde = '';
+  /** Antes del inicio del control (2-ene-2027) la sección no se muestra si no hay nada. */
+  get mostrar(): boolean { return this.error || this.filas.length > 0 || (!!this.hoy && this.hoy >= this.desde); }
   filas: FilaExpediente[] = [];
   expandido: number | null = null;   // CV con la lista de documentos abierta
   guardando: number | null = null;
@@ -49,7 +52,7 @@ export class MisExpedientesComponent implements OnInit {
     this.cargando = true;
     this.error = false;
     this.srv.mios().subscribe({
-      next: (r) => { this.hoy = r.hoy; this.plazo = r.plazo; this.filas = r.rows || []; this.cargando = false; },
+      next: (r) => { this.hoy = r.hoy; this.plazo = r.plazo; this.desde = r.desde || ''; this.filas = r.rows || []; this.cargando = false; },
       error: () => { this.error = true; this.cargando = false; },
     });
   }
@@ -95,7 +98,7 @@ export class MisExpedientesComponent implements OnInit {
       f.docs_en ? { n: 2, texto: `Documentos enviados ${diaCorto(f.docs_en)}`, clase: 'ok' }
         : p === 2 ? actual(2, '¿Ya enviaste los documentos a inmatricular?', 'Documentos sin enviar') : { n: 2, texto: 'Documentos', clase: 'off' },
       f.inmat_en ? { n: 3, texto: `Inmatriculación recibida ${diaCorto(f.inmat_en)}`, clase: 'ok' }
-        : p === 3 ? { n: 3, texto: '¿Ya llegó la inmatriculación?', clase: 'now' } : { n: 3, texto: 'Inmatriculación', clase: 'off' },
+        : p === 3 ? actual(3, '¿Ya llegó la inmatriculación?', 'Inmatriculación sin recibir') : { n: 3, texto: 'Inmatriculación', clase: 'off' },
       f.entregado_en ? { n: 4, texto: `Expediente entregado ${diaCorto(f.entregado_en)}`, clase: 'ok' }
         : p === 4 ? actual(4, `Expediente: ${f.completos} de ${f.total} documentos`, `Expediente (${f.completos} de ${f.total})`) : { n: 4, texto: 'Expediente', clase: 'off' },
     ];
@@ -103,10 +106,9 @@ export class MisExpedientesComponent implements OnInit {
 
   plazoTexto(f: FilaExpediente): string {
     if (f.paso === 5) return f.verificado ? `Verificado${f.verificado_por ? ' por ' + f.verificado_por : ''} el ${diaCorto(f.verificado_en)}` : 'Entregado · falta que tu jefe lo verifique';
-    if (f.paso === 3) return 'Sin plazo: espera la inmatriculación';
     if (!f.vence) return '';
     if (f.atrasado) return `Venció el ${diaCorto(f.vence)}`;
-    return f.vence === this.hoy ? 'Vence hoy' : `Vence el ${diaCorto(f.vence)}`;
+    return f.vence === this.hoy ? 'Todo vence hoy' : `Todo vence el ${diaCorto(f.vence)}`;
   }
 
   puedeEntregar(f: FilaExpediente): boolean { return f.casado !== null && f.completos === f.total; }

@@ -1,10 +1,11 @@
+<ng-container *ngIf="mostrar">
 <!-- Aviso: expedientes atrasados u observados por el jefe -->
 <div class="me-alerta" *ngIf="!cargando && (atrasados.length || observados.length)" role="status">
   <mat-icon>warning</mat-icon>
   <div>
     <b *ngIf="observados.length">Tu jefe observó {{ observados.length === 1 ? '1 expediente' : observados.length + ' expedientes' }}. </b>
     <b *ngIf="atrasados.length">Tienes {{ atrasados.length === 1 ? '1 expediente de moto atrasado' : atrasados.length + ' expedientes de motos atrasados' }}.</b>
-    <span> Cada paso tiene un plazo máximo de {{ plazo }} días.</span>
+    <span> Tienes {{ plazo }} días desde la venta para completar todo.</span>
   </div>
   <button type="button" class="me-btn pri" (click)="irAExpedientes()">Ir a mis expedientes</button>
 </div>
@@ -28,7 +29,7 @@
       <button type="button" class="me-ref" [disabled]="cargando" (click)="cargar()" title="Actualizar" aria-label="Actualizar">
         <mat-icon [class.gira]="cargando">refresh</mat-icon></button>
     </div>
-    <p class="me-nota">Toda moto facturada a tu nombre aparece aquí sola. Marca cada paso apenas lo hagas: máximo {{ plazo }} días por paso.</p>
+    <p class="me-nota">Toda moto facturada a tu nombre aparece aquí sola. Tienes {{ plazo }} días desde la venta para pedir la bancarización, enviar a inmatricular y entregar el expediente completo.</p>
 
     <div class="me-vacio" *ngIf="error"><mat-icon>cloud_off</mat-icon> No se pudieron cargar tus expedientes.
       <button type="button" class="me-link" (click)="cargar()">Reintentar</button></div>
@@ -84,3 +85,4 @@
     </div>
   </div>
 </section>
+</ng-container>

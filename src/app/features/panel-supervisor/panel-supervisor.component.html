@@ -58,7 +58,7 @@
       <div class="ps-aviso" *ngIf="aviso" role="status"><mat-icon>info</mat-icon>{{ aviso }}</div>
 
       <nav class="tabs" role="tablist">
-        <button type="button" role="tab" *ngFor="let x of tabs" [attr.aria-selected]="tab === x.id" [class.on]="tab === x.id" (click)="tab = x.id">
+        <button type="button" role="tab" *ngFor="let x of tabsVisibles" [attr.aria-selected]="tab === x.id" [class.on]="tab === x.id" (click)="tab = x.id">
           <mat-icon>{{ x.icono }}</mat-icon>{{ esAdmin ? x.texto.replace('Mi semana', 'Su semana').replace('Mi desempeño', 'Su desempeño') : x.texto }}
           <i *ngIf="x.id === 'semana' && pendientesEvaluar && d.midiendo">{{ pendientesEvaluar }}</i>
         </button>
