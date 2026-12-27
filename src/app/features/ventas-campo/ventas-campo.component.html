@@ -634,15 +634,15 @@
     </div>
 </div>
 
-<!-- ===== MOTOS CON ALIADOS (GLOBAL GO / ALFIN / EFECTIVA) ===== -->
+<!-- ===== MOTOS CON ALIADOS (GLOBAL GO / ALFIN / EFECTIVA) Y CRÉDITO PROPIO ===== -->
 <div class="section-header section-header-moto">
     <mat-icon>two_wheeler</mat-icon>
     Ventas Motos / Mototaxis / Moto Cargueras
-    <span class="moto-nota">Global GO · Alfin · Efectiva</span>
+    <span class="moto-nota">Global GO · Alfin · Efectiva · Crédito propio</span>
 </div>
 <dx-data-grid class="grid-motos" [dataSource]="motosAliados" [columns]="motosAliadosColumnas" [summary]="motosAliadosResumen"
     [showBorders]="true" [showColumnLines]="true" [showRowLines]="true" [rowAlternationEnabled]="true"
-    [columnAutoWidth]="true" [hoverStateEnabled]="true" noDataText="Sin motos con aliados en el periodo"
+    [columnAutoWidth]="true" [hoverStateEnabled]="true" noDataText="Sin motos en el periodo"
     (onCellPrepared)="onCellPreparedAliados($event)">
     <dxo-paging [enabled]="false"></dxo-paging>
 </dx-data-grid>

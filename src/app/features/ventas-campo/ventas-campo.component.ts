@@ -1799,11 +1799,12 @@ export class VentasCampoComponent implements OnInit {
   private readonly textoSoles = (c: any) => c.value ? 'S/ ' + formatNumber(Math.round(c.value), '#,##0') : '–';
   private readonly textoUnidades = (c: any) => c.value ? String(c.value) : '–';
 
-  /** Motos vendidas con aliados por vendedor. Incluye las no derivadas. Monto NETO
+  /** Motos vendidas con aliados y con crédito propio (entidad LEONCITO) por vendedor. Incluye las no derivadas. Monto NETO
    *  (− NC/incautaciones en su mes de afectación) y N° sin anuladas ni refacturaciones:
    *  mismo criterio que "Motos por Entidad", con la que debe cuadrar. */
   generarMotosAliados(): void {
-    const ENTIDADES = ['GLOBAL GO', 'ALFIN', 'EFECTIVA'];
+    const ENTIDADES = ['GLOBAL GO', 'ALFIN', 'EFECTIVA', 'LEONCITO'];
+    const TITULOS: Record<string, string> = { LEONCITO: 'CRÉDITO PROPIO' };
     const CLASES = [
       { id: 'LINEAL', caption: 'MOTO LINEAL' },
       { id: 'TAXI',   caption: 'MOTOTAXI' },
@@ -1843,7 +1844,7 @@ export class VentasCampoComponent implements OnInit {
     this.motosAliadosColumnas = [
       { dataField: 'Vendedor', caption: 'VENDEDOR', alignment: 'left', minWidth: 110 },
       ...ENTIDADES.map((entidad, e) => ({
-        caption: entidad, alignment: 'center', name: `ent${e}`,
+        caption: TITULOS[entidad] || entidad, alignment: 'center', name: `ent${e}`,
         columns: [
           ...CLASES.filter(c => usadas.has(`m${e}${c.id}`)).map(c => soles(`m${e}${c.id}`, c.caption)),
           unidades(`ops${e}`, 'N° OPS', { cssClass: 'moto-ops' }),
@@ -1916,7 +1917,7 @@ export class VentasCampoComponent implements OnInit {
   onCellPreparedAliados(e: any) {
     this.onCellPreparedResumen(e);
     if (e.rowType !== 'header') return;
-    const COLORES: Record<string, string> = { ent0: '#1A5FAD', ent1: '#C2560C', ent2: '#2F7D32', entTotal: '#293964' };
+    const COLORES: Record<string, string> = { ent0: '#1A5FAD', ent1: '#C2560C', ent2: '#2F7D32', ent3: '#6A3FB5', entTotal: '#293964' };
     const campo = (e.column?.dataField || '').toString();
     const m = /^(?:m|ops)(\d)/.exec(campo);
     const color = COLORES[e.column?.name] || (m ? COLORES[`ent${m[1]}`] : COLORES['entTotal']);
