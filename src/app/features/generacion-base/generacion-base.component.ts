@@ -28,7 +28,7 @@ interface EstadoSubida { subiendo: boolean; txt: string; pct: number; error: str
 
 /**
  * Generación de Base (solo admin): fin de mes y retanqueo quincenal.
- * Paso 1: crear la generación y subir sus archivos — AFILIACIONES (y consulta masiva solo en quincena).
+ * Paso 1: crear la generación y subir sus archivos — AFILIACIONES y consulta masiva (en fin de mes y en quincena).
  * Paso 2: candidatos (Filtrador del GeneradorBBDD) calculados en el servidor desde ventas +
  * primeras cuotas con la fecha de corte; validado 99,5 % contra el Excel del 30-nov.
  * Paso 3: armado de la base (= DniSeleccionador): datos de la última compra, Proveedor Externo,
@@ -45,7 +45,7 @@ export class GeneracionBaseComponent implements OnInit {
   private srv = inject(GeneracionBaseService);
 
   readonly pasos = [
-    { n: 1, titulo: 'Archivos', desc: 'Afiliaciones (+ masiva en quincena)' },
+    { n: 1, titulo: 'Archivos', desc: 'Afiliaciones + consulta masiva' },
     { n: 2, titulo: 'Candidatos', desc: 'Retanqueo desde afectaciones y cuotas' },
     { n: 3, titulo: 'Armado de la base', desc: 'Datos, teléfonos, proveedor y gestión' },
     { n: 4, titulo: 'Asignación y descargas', desc: 'Piso, Realzza, contact, vendedores' },
@@ -57,11 +57,8 @@ export class GeneracionBaseComponent implements OnInit {
       ayuda: 'Archivo REPORTE_FINAL (.xls). Entran todos los DNI.' },
   ];
 
-  /** La consulta masiva solo se usa en la quincena; fin de mes solo pide afiliaciones. */
-  get archivosVisibles() {
-    const quincena = this.seleccion?.tipo === 'QUINCENA';
-    return this.archivosDef.filter(a => a.tipo !== 'masiva' || quincena);
-  }
+  /** Fin de mes y quincena piden los dos archivos: afiliaciones y consulta masiva. */
+  get archivosVisibles() { return this.archivosDef; }
 
   generaciones: Generacion[] = [];
   cargando = false;

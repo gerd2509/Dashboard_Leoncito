@@ -53,7 +53,7 @@
             <b>{{ tipoTxt(g.tipo) }} · {{ periodoTxt(g.periodo) }}</b>
             <span class="gb-chip">{{ g.estado }}</span>
           </div>
-          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones<ng-container *ngIf="g.tipo === 'QUINCENA'"> · {{ g.masiva | number }} masiva</ng-container><ng-container *ngIf="g.candidatos_en"> · {{ g.candidatos | number }} candidatos</ng-container><ng-container *ngIf="g.base_en"> · base {{ g.base | number }}</ng-container></small>
+          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones · {{ g.masiva | number }} masiva<ng-container *ngIf="g.candidatos_en"> · {{ g.candidatos | number }} candidatos</ng-container><ng-container *ngIf="g.base_en"> · base {{ g.base | number }}</ng-container></small>
         </li>
       </ul>
     </section>
@@ -118,8 +118,8 @@
           <div class="gb-kpis">
             <div class="gb-kpi"><span>Afiliaciones en el archivo</span><b>{{ resumen.afiliaciones.total | number }}</b></div>
             <div class="gb-kpi destacado"><span>Afiliaciones que entran</span><b>{{ resumen.afiliaciones.dnis_entran | number }}</b><small>DNI únicos · APROBADO + BOK/NB</small></div>
-            <div class="gb-kpi" *ngIf="seleccion.tipo === 'QUINCENA'"><span>Consulta masiva</span><b>{{ resumen.masiva.dnis | number }}</b><small>DNI únicos</small></div>
-            <div class="gb-kpi" *ngIf="seleccion.tipo === 'QUINCENA'"><span>Masiva con teléfono</span><b>{{ resumen.masiva.con_telefono | number }}</b></div>
+            <div class="gb-kpi"><span>Consulta masiva</span><b>{{ resumen.masiva.dnis | number }}</b><small>DNI únicos</small></div>
+            <div class="gb-kpi"><span>Masiva con teléfono</span><b>{{ resumen.masiva.con_telefono | number }}</b></div>
           </div>
 
           <div class="gb-tablas">
@@ -135,7 +135,7 @@
                 </tbody>
               </table>
             </div>
-            <div *ngIf="seleccion.tipo === 'QUINCENA' && resumen.masiva.por_bancarizacion.length">
+            <div *ngIf="resumen.masiva.por_bancarizacion.length">
               <h4>Consulta masiva por bancarización</h4>
               <table class="gb-tabla">
                 <thead><tr><th>Bancarización</th><th class="num">Filas</th></tr></thead>
@@ -232,9 +232,9 @@
               <h4><span class="gb-paso-n">3</span> Armado de la base</h4>
               <small>
                 A los que entran (y a las afiliaciones) se les pega su última compra, Proveedor Externo,
-                {{ seleccion.tipo === 'QUINCENA' ? 'la consulta masiva ' : '' }}y la última gestión de sedes
+                la consulta masiva y la última gestión de sedes
                 (formulario de sedes + lo que Lambayeque y Ferreñafe registran en la plataforma).
-                Se quitan los que compraron el mes anterior o este mes{{ seleccion.tipo === 'QUINCENA' ? ' y los DEF-DUD / OBSERVADO' : '' }}.
+                Se quitan los que compraron el mes anterior o este mes y los DEF-DUD / OBSERVADO.
               </small>
             </div>
             <button mat-flat-button color="primary" (click)="armar()" [disabled]="ocupado">
@@ -284,7 +284,7 @@
               <div class="gb-kpi"><span>Con Proveedor Externo</span><b>{{ base.con_proveedor | number }}</b><small>{{ pct(base.con_proveedor, base.entran) }}</small></div>
               <div class="gb-kpi"><span>Con gestión de sedes</span><b>{{ base.con_gestion | number }}</b><small>{{ base.con_cel_actual | number }} con celular actualizado</small></div>
             </div>
-            <p class="gb-nota" *ngIf="seleccion.tipo === 'QUINCENA' && base.sin_masiva">
+            <p class="gb-nota" *ngIf="base.sin_masiva">
               <mat-icon>info</mat-icon>
               {{ base.sin_masiva | number }} clientes no están en la consulta masiva (sin bancarización ni edad): igual entran.
             </p>
