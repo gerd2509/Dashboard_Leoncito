@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, inject } from '@angular/core';
+import { Component, HostListener, Input, OnChanges, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
@@ -46,37 +46,31 @@ const PASOS = ['', 'Bancarización sin solicitar', 'Documentos sin enviar', 'Inm
         <div class="alerta"><span>Atrasados</span><b class="rojo">{{ atrasados.length }}</b><small>pasaron su plazo</small></div>
       </div>
 
-      <h4>Por verificar <i>{{ porVerificar.length }}</i></h4>
-      <p class="ec-vacio" *ngIf="!porVerificar.length">No hay expedientes entregados pendientes de verificar.</p>
-      <div class="ec-ver">
-        <article *ngFor="let f of porVerificar; trackBy: porCv">
-          <div class="ec-ver-info">
-            <b>CV {{ f.codigo_cv }} · {{ f.producto | titlecase }}</b>
-            <span>{{ corto(f.vendedor) }} · {{ f.entidad }} · facturada {{ dia(f.fecha_cv) }} · entregado {{ dia(f.entregado_en) }}</span>
-            <span class="ec-docs"><mat-icon>checklist</mat-icon>{{ f.completos }} de {{ f.total }}: {{ nombresDocs(f) }}{{ f.casado ? ' · casado(a)' : '' }}</span>
-          </div>
-          <div class="ec-ver-acc" *ngIf="observando !== f.codigo_cv">
-            <button type="button" class="ec-btn pri" [disabled]="guardando === f.codigo_cv" (click)="verificar(f)"><mat-icon>verified</mat-icon> Verificar</button>
-            <button type="button" class="ec-btn" [disabled]="guardando === f.codigo_cv" (click)="observando = f.codigo_cv; obs = ''"><mat-icon>report</mat-icon> Observar</button>
-          </div>
-          <div class="ec-obs" *ngIf="observando === f.codigo_cv">
-            <label [for]="'obs-' + f.codigo_cv">¿Qué falta o qué está mal? El asesor lo verá en su panel.</label>
-            <textarea [id]="'obs-' + f.codigo_cv" rows="2" maxlength="300" [(ngModel)]="obs"></textarea>
-            <div><button type="button" class="ec-btn pri" [disabled]="!obs.trim() || guardando === f.codigo_cv" (click)="observar(f)">Enviar observación</button>
-              <button type="button" class="ec-btn" (click)="observando = null">Cancelar</button></div>
-          </div>
-          <p class="ec-err" *ngIf="errores[f.codigo_cv]">{{ errores[f.codigo_cv] }}</p>
-        </article>
+      <!-- Por verificar y atrasados: una fila por asesor; el detalle se abre en una ventana -->
+      <div class="ec-dos">
+        <div class="ec-grupo">
+          <h4>Por verificar <i>{{ porVerificar.length }}</i></h4>
+          <p class="ec-vacio" *ngIf="!porVerificar.length">No hay expedientes entregados pendientes de verificar.</p>
+          <ul class="ec-asesores" *ngIf="porVerificar.length">
+            <li *ngFor="let g of grupos(porVerificar); trackBy: porVendedor">
+              <div><b>{{ corto(g.vendedor) }}</b><small>entregó el más antiguo el {{ dia(masAntiguo(g.items)) }}</small></div>
+              <span class="ec-cnt n">{{ g.items.length }}</span>
+              <button type="button" class="ec-btn pri" (click)="abrir('verificar', g.vendedor)"><mat-icon>fact_check</mat-icon> Revisar</button>
+            </li>
+          </ul>
+        </div>
+        <div class="ec-grupo">
+          <h4>Atrasados <i class="r">{{ atrasados.length }}</i></h4>
+          <p class="ec-vacio" *ngIf="!atrasados.length">Nadie está fuera de plazo.</p>
+          <ul class="ec-asesores" *ngIf="atrasados.length">
+            <li *ngFor="let g of grupos(atrasados); trackBy: porVendedor">
+              <div><b>{{ corto(g.vendedor) }}</b><small>hasta {{ g.items[0].diasAtraso }} días de atraso{{ conNota(g.items) ? ' · ' + conNota(g.items) + ' con mensaje' : '' }}</small></div>
+              <span class="ec-cnt r">{{ g.items.length }}</span>
+              <button type="button" class="ec-btn" (click)="abrir('atrasados', g.vendedor)"><mat-icon>visibility</mat-icon> Ver</button>
+            </li>
+          </ul>
+        </div>
       </div>
-
-      <h4>Atrasados <i class="r">{{ atrasados.length }}</i></h4>
-      <p class="ec-vacio" *ngIf="!atrasados.length">Nadie está fuera de plazo.</p>
-      <div class="ec-tabla" *ngIf="atrasados.length"><table>
-        <thead><tr><th>CV</th><th class="izq">Asesor</th><th class="izq">Moto</th><th>Facturada</th><th class="izq">Dónde se quedó</th><th>Días de atraso</th></tr></thead>
-        <tbody><tr *ngFor="let f of atrasados; trackBy: porCv">
-          <td>{{ f.codigo_cv }}</td><td class="izq">{{ corto(f.vendedor) }}</td><td class="izq">{{ f.producto | titlecase }}</td><td>{{ dia(f.fecha_cv) }}</td>
-          <td class="izq"><span class="tag">{{ pasoTexto(f) }}</span></td><td class="rojo">{{ f.diasAtraso }}</td></tr></tbody>
-      </table></div>
 
       <h4>Por asesor</h4>
       <p class="ec-vacio" *ngIf="!vendedores.length">Sin motos facturadas en {{ nombreMes }}.</p>
@@ -88,17 +82,73 @@ const PASOS = ['', 'Bancarización sin solicitar', 'Documentos sin enviar', 'Inm
           <td><span class="bar"><i [style.width.%]="v.verificados / v.motos * 100"></i></span>{{ v.verificados / v.motos * 100 | number:'1.0-0' }}%</td></tr></tbody>
       </table></div>
 
-      <h4>Todas las motos</h4>
-      <div class="ec-tabla" *ngIf="filas.length"><table>
+      <h4>Todas las motos <i>{{ filas.length }}</i></h4>
+      <div class="ec-filtros" *ngIf="filas.length">
+        <label class="ec-buscar"><mat-icon>search</mat-icon>
+          <input type="search" placeholder="Buscar CV, asesor, moto o entidad…" [(ngModel)]="busca" (ngModelChange)="pagina = 1" aria-label="Buscar en todas las motos" /></label>
+        <select [(ngModel)]="filtroEstado" (ngModelChange)="pagina = 1" aria-label="Filtrar por estado">
+          <option value="">Todos los estados</option>
+          <option value="atrasado">Atrasados</option>
+          <option value="tramite">En trámite</option>
+          <option value="observado">Observados / con mensaje</option>
+          <option value="porverificar">Por verificar</option>
+          <option value="verificado">Verificados</option>
+        </select>
+      </div>
+      <p class="ec-vacio" *ngIf="filas.length && !filtradas.length">Ninguna moto coincide con la búsqueda.</p>
+      <div class="ec-tabla" *ngIf="filtradas.length"><table>
         <thead><tr><th>CV</th><th class="izq">Asesor</th><th class="izq">Moto</th><th class="izq">Entidad</th><th>Facturada</th><th>Bancarización</th><th>Docs enviados</th><th>Inmatriculación</th><th>Expediente</th><th class="izq">Estado</th></tr></thead>
-        <tbody><tr *ngFor="let f of filas; trackBy: porCv" [class.fila-rojo]="f.atrasado">
+        <tbody><tr *ngFor="let f of paginaFilas; trackBy: porCv" [class.fila-rojo]="f.atrasado">
           <td>{{ f.codigo_cv }}</td><td class="izq">{{ corto(f.vendedor) }}</td><td class="izq">{{ f.producto | titlecase }}</td><td class="izq">{{ f.entidad }}</td>
           <td>{{ dia(f.fecha_cv) }}</td><td>{{ dia(f.banc_en) || '—' }}</td><td>{{ dia(f.docs_en) || '—' }}</td><td>{{ dia(f.inmat_en) || '—' }}</td>
           <td>{{ f.entregado_en ? dia(f.entregado_en) : f.completos + '/' + f.total }}</td>
           <td class="izq"><span class="tag {{ claseEstado(f) }}">{{ estado(f) }}</span></td></tr></tbody>
       </table></div>
+      <div class="ec-pag" *ngIf="filtradas.length > porPagina">
+        <span>{{ (pagina - 1) * porPagina + 1 }}–{{ min(pagina * porPagina, filtradas.length) }} de {{ filtradas.length }}</span>
+        <button type="button" (click)="pagina = pagina - 1" [disabled]="pagina === 1" aria-label="Página anterior"><mat-icon>chevron_left</mat-icon></button>
+        <button type="button" *ngFor="let p of paginas" [class.sel]="p === pagina" (click)="pagina = p">{{ p }}</button>
+        <button type="button" (click)="pagina = pagina + 1" [disabled]="pagina === totalPaginas" aria-label="Página siguiente"><mat-icon>chevron_right</mat-icon></button>
+      </div>
     </ng-container>
-  </section>`,
+  </section>
+
+  <!-- Ventana con el detalle de un asesor -->
+  <div class="ec-capa" *ngIf="pop" (click)="cerrar()">
+    <div class="ec-pop" role="dialog" aria-modal="true" [attr.aria-label]="tituloPop" (click)="$event.stopPropagation()">
+      <div class="ec-pop-cab">
+        <div><h3>{{ tituloPop }}</h3><p>{{ corto(pop.vendedor) }} · {{ itemsPop.length }} {{ itemsPop.length === 1 ? 'moto' : 'motos' }}</p></div>
+        <button type="button" class="ec-x" (click)="cerrar()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+      </div>
+      <p class="ec-vacio" *ngIf="!itemsPop.length">{{ pop.tipo === 'verificar' ? 'Ya revisaste todos los de este asesor.' : 'Este asesor ya no tiene atrasados.' }}</p>
+      <div class="ec-ver">
+        <article *ngFor="let f of itemsPop; trackBy: porCv" [class.atr]="pop.tipo === 'atrasados'">
+          <div class="ec-ver-info">
+            <b>CV {{ f.codigo_cv }} · {{ f.producto | titlecase }}</b>
+            <span>{{ f.entidad }} · facturada {{ dia(f.fecha_cv) }}<ng-container *ngIf="pop.tipo === 'verificar'"> · entregado {{ dia(f.entregado_en) }}</ng-container></span>
+            <span class="ec-docs" *ngIf="pop.tipo === 'verificar'"><mat-icon>checklist</mat-icon>{{ f.completos }} de {{ f.total }}: {{ nombresDocs(f) }}{{ f.casado ? ' · casado(a)' : '' }}</span>
+            <span *ngIf="pop.tipo === 'atrasados'"><span class="tag">{{ pasoTexto(f) }}</span> <b class="rojo">{{ f.diasAtraso }} días de atraso</b></span>
+            <span class="ec-nota" *ngIf="pop.tipo === 'atrasados' && f.observacion"><mat-icon>chat</mat-icon>Tu mensaje: «{{ f.observacion }}»</span>
+          </div>
+          <div class="ec-ver-acc" *ngIf="observando !== f.codigo_cv">
+            <ng-container *ngIf="pop.tipo === 'verificar'">
+              <button type="button" class="ec-btn pri" [disabled]="guardando === f.codigo_cv" (click)="verificar(f)"><mat-icon>verified</mat-icon> Verificar</button>
+              <button type="button" class="ec-btn" [disabled]="guardando === f.codigo_cv" (click)="observando = f.codigo_cv; obs = ''"><mat-icon>report</mat-icon> Observar</button>
+            </ng-container>
+            <button type="button" class="ec-btn" *ngIf="pop.tipo === 'atrasados'" [disabled]="guardando === f.codigo_cv" (click)="observando = f.codigo_cv; obs = f.observacion || ''">
+              <mat-icon>chat</mat-icon> {{ f.observacion ? 'Cambiar mensaje' : 'Enviar mensaje' }}</button>
+          </div>
+          <div class="ec-obs" *ngIf="observando === f.codigo_cv">
+            <label [for]="'obs-' + f.codigo_cv">{{ pop.tipo === 'verificar' ? '¿Qué falta o qué está mal? El asesor lo verá en su panel.' : 'Mensaje para el asesor (lo verá en su panel hasta que entregue).' }}</label>
+            <textarea [id]="'obs-' + f.codigo_cv" rows="2" maxlength="300" [(ngModel)]="obs"></textarea>
+            <div><button type="button" class="ec-btn pri" [disabled]="!obs.trim() || guardando === f.codigo_cv" (click)="observar(f)">{{ pop.tipo === 'verificar' ? 'Enviar observación' : 'Enviar mensaje' }}</button>
+              <button type="button" class="ec-btn" (click)="observando = null">Cancelar</button></div>
+          </div>
+          <p class="ec-err" *ngIf="errores[f.codigo_cv]">{{ errores[f.codigo_cv] }}</p>
+        </article>
+      </div>
+    </div>
+  </div>`,
 })
 export class ExpedientesControlComponent implements OnChanges {
   private srv = inject(ExpedientesMotoService);
@@ -129,6 +179,59 @@ export class ExpedientesControlComponent implements OnChanges {
   get verificados(): number { return this.delMes.filter(f => f.verificado).length; }
   cuenta(paso: number): number { return this.filas.filter(f => f.paso === paso).length; }
 
+  // Ventana de detalle por asesor
+  pop: { tipo: 'verificar' | 'atrasados'; vendedor: string } | null = null;
+  get tituloPop(): string { return this.pop?.tipo === 'verificar' ? 'Por verificar' : 'Atrasados'; }
+  /** Se recalcula con las filas actuales: al verificar, la moto sale de la lista. */
+  get itemsPop(): FilaExpediente[] {
+    if (!this.pop) return [];
+    const base = this.pop.tipo === 'verificar' ? this.porVerificar : this.atrasados;
+    return base.filter(f => f.vendedor === this.pop!.vendedor);
+  }
+  abrir(tipo: 'verificar' | 'atrasados', vendedor: string): void { this.pop = { tipo, vendedor }; this.observando = null; this.obs = ''; }
+  cerrar(): void { this.pop = null; this.observando = null; }
+  @HostListener('document:keydown.escape') alEscape(): void { if (this.pop) this.cerrar(); }
+
+  /** Agrupa por asesor, el que tiene más primero (las filas ya vienen ordenadas). */
+  grupos(lista: FilaExpediente[]): { vendedor: string; items: FilaExpediente[] }[] {
+    const m = new Map<string, FilaExpediente[]>();
+    for (const f of lista) { const g = m.get(f.vendedor); if (g) g.push(f); else m.set(f.vendedor, [f]); }
+    return [...m.entries()].map(([vendedor, items]) => ({ vendedor, items }))
+      .sort((a, b) => b.items.length - a.items.length || a.vendedor.localeCompare(b.vendedor));
+  }
+  masAntiguo(items: FilaExpediente[]): string { return items.map(f => f.entregado_en || '').filter(Boolean).sort()[0] || ''; }
+  conNota(items: FilaExpediente[]): number { return items.filter(f => !!f.observacion).length; }
+  porVendedor(_: number, g: { vendedor: string }): string { return g.vendedor; }
+
+  // Todas las motos: búsqueda, filtro por estado y páginas de 10
+  busca = ''; filtroEstado = ''; pagina = 1;
+  readonly porPagina = 10;
+  readonly min = Math.min;
+  get filtradas(): FilaExpediente[] {
+    const q = this.busca.trim().toUpperCase();
+    return this.filas.filter(f => {
+      if (q && !`${f.codigo_cv} ${f.vendedor} ${f.producto} ${f.entidad} ${this.estado(f)}`.toUpperCase().includes(q)) return false;
+      switch (this.filtroEstado) {
+        case 'atrasado': return f.atrasado;
+        case 'tramite': return f.paso <= 4 && !f.atrasado && !f.observado;
+        case 'observado': return f.observado;
+        case 'porverificar': return f.paso === 5 && !f.verificado;
+        case 'verificado': return f.verificado;
+        default: return true;
+      }
+    });
+  }
+  get totalPaginas(): number { return Math.max(1, Math.ceil(this.filtradas.length / this.porPagina)); }
+  get paginaFilas(): FilaExpediente[] {
+    const p = Math.min(this.pagina, this.totalPaginas);
+    return this.filtradas.slice((p - 1) * this.porPagina, p * this.porPagina);
+  }
+  /** Hasta 7 números alrededor de la página actual. */
+  get paginas(): number[] {
+    const t = this.totalPaginas, ini = Math.max(1, Math.min(this.pagina - 3, t - 6));
+    return Array.from({ length: Math.min(7, t) }, (_, i) => ini + i);
+  }
+
   ngOnChanges(): void { this.anioSel = this.anio; this.mesSel = this.mes; this.cargar(); }
 
   mover(d: number): void {
@@ -139,7 +242,7 @@ export class ExpedientesControlComponent implements OnChanges {
   }
 
   cargar(): void {
-    this.cargando = true; this.error = '';
+    this.cargando = true; this.error = ''; this.pop = null; this.pagina = 1;
     this.srv.control(this.anioSel, this.mesSel).subscribe({
       next: (r) => { this.hoy = r.hoy; this.plazo = r.plazo; this.desde = (r as { desde?: string }).desde || ''; this.aplicar(r.rows || []); this.cargando = false; },
       error: (e) => { this.error = e?.error?.message || 'No se pudieron cargar los expedientes.'; this.cargando = false; },
