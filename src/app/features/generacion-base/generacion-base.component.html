@@ -53,7 +53,7 @@
             <b>{{ tipoTxt(g.tipo) }} · {{ periodoTxt(g.periodo) }}</b>
             <span class="gb-chip">{{ g.estado }}</span>
           </div>
-          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones · {{ g.masiva | number }} masiva<ng-container *ngIf="g.candidatos_en"> · {{ g.candidatos | number }} candidatos</ng-container></small>
+          <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones<ng-container *ngIf="g.tipo === 'QUINCENA'"> · {{ g.masiva | number }} masiva</ng-container><ng-container *ngIf="g.candidatos_en"> · {{ g.candidatos | number }} candidatos</ng-container></small>
         </li>
       </ul>
     </section>
@@ -87,7 +87,7 @@
 
         <!-- Archivos -->
         <div class="gb-archivos">
-          <div class="gb-archivo" *ngFor="let a of archivosDef">
+          <div class="gb-archivo" *ngFor="let a of archivosVisibles">
             <div class="gb-archivo-top">
               <mat-icon>{{ a.icono }}</mat-icon>
               <div>
@@ -118,8 +118,8 @@
           <div class="gb-kpis">
             <div class="gb-kpi"><span>Afiliaciones en el archivo</span><b>{{ resumen.afiliaciones.total | number }}</b></div>
             <div class="gb-kpi destacado"><span>Afiliaciones que entran</span><b>{{ resumen.afiliaciones.dnis_entran | number }}</b><small>DNI únicos · APROBADO + BOK/NB</small></div>
-            <div class="gb-kpi"><span>Consulta masiva</span><b>{{ resumen.masiva.dnis | number }}</b><small>DNI únicos</small></div>
-            <div class="gb-kpi"><span>Masiva con teléfono</span><b>{{ resumen.masiva.con_telefono | number }}</b></div>
+            <div class="gb-kpi" *ngIf="seleccion.tipo === 'QUINCENA'"><span>Consulta masiva</span><b>{{ resumen.masiva.dnis | number }}</b><small>DNI únicos</small></div>
+            <div class="gb-kpi" *ngIf="seleccion.tipo === 'QUINCENA'"><span>Masiva con teléfono</span><b>{{ resumen.masiva.con_telefono | number }}</b></div>
           </div>
 
           <div class="gb-tablas">
@@ -135,7 +135,7 @@
                 </tbody>
               </table>
             </div>
-            <div *ngIf="resumen.masiva.por_bancarizacion.length">
+            <div *ngIf="seleccion.tipo === 'QUINCENA' && resumen.masiva.por_bancarizacion.length">
               <h4>Consulta masiva por bancarización</h4>
               <table class="gb-tabla">
                 <thead><tr><th>Bancarización</th><th class="num">Filas</th></tr></thead>
