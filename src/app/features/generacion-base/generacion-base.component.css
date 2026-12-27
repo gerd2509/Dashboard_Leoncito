@@ -14,23 +14,39 @@
 .gb-head h2 { margin: 0; font-size: 22px; font-weight: 800; color: #1E3A5F; }
 .gb-head p { margin: 4px 0 0; color: #4A6A88; font-size: 13.5px; }
 
-/* Pasos */
-.gb-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.gb-pasos li {
-  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  border-radius: 12px; border: 2px solid #d8e8f5; background: #fbfdff;
+/* Barra de pasos: fija arriba mientras se recorre el detalle; cada paso es un botón */
+.gb-stepper {
+  position: sticky; top: 0; z-index: 5;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  margin: 0 -16px; padding: 10px 16px; background: rgba(255,255,255,.97);
+  border-bottom: 1px solid #e1ecf5; backdrop-filter: blur(4px);
 }
-.gb-pasos li.activo { border-color: #00A8BF; background: #eefbfd; }
-.gb-pasos li.pendiente { opacity: .6; }
+.gb-stepper button {
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px; text-align: left; cursor: pointer;
+  border-radius: 12px; border: 2px solid #d8e8f5; background: #fbfdff; font: inherit; min-width: 0;
+  transition: border-color .15s, background .15s;
+}
+.gb-stepper button:hover:not(:disabled) { border-color: #9fdbe5; }
+.gb-stepper button:focus-visible { outline: 3px solid #80deea; outline-offset: 2px; }
+.gb-stepper button:disabled { cursor: not-allowed; opacity: .55; }
+.gb-stepper button.hecho { border-color: #b7e4c7; background: #f3fbf5; }
+.gb-stepper button.sel { border-color: #00A8BF; background: #eefbfd; box-shadow: 0 2px 8px rgba(0,168,191,.15); }
 .gb-paso-n {
   width: 28px; height: 28px; border-radius: 50%; flex: none;
   display: inline-flex; align-items: center; justify-content: center;
   font-weight: 800; font-size: 13px; color: #fff; background: #9db3c8;
 }
-.gb-pasos li.activo .gb-paso-n { background: #00A8BF; }
-.gb-paso-txt { display: flex; flex-direction: column; line-height: 1.2; }
-.gb-paso-txt b { font-size: 13.5px; color: #1E3A5F; }
-.gb-paso-txt small { font-size: 11.5px; color: #6b8299; }
+.gb-paso-n mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.gb-stepper button.hecho .gb-paso-n { background: #2E7D32; }
+.gb-stepper button.sel .gb-paso-n { background: #00A8BF; }
+.gb-paso-txt { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+.gb-paso-txt b { font-size: 13px; color: #1E3A5F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-paso-txt small { font-size: 11.5px; color: #6b8299; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Cada paso y su navegación al pie */
+.gb-paso { display: flex; flex-direction: column; gap: 12px; }
+.gb-nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid #e8f0f7; }
+.gb-mini { display: block; font-size: 11.5px; color: #6b8299; margin-top: 4px; }
 
 /* Layout */
 .gb-grid { display: grid; grid-template-columns: 340px 1fr; gap: 16px; align-items: start; }
@@ -58,6 +74,7 @@
 .gb-lista-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .gb-lista b { font-size: 13.5px; color: #1E3A5F; text-transform: capitalize; }
 .gb-lista small { font-size: 12px; color: #6b8299; }
+.gb-chip.listo { background: #e3f4e8; color: #2E7D32; }
 .gb-chip { font-size: 10.5px; font-weight: 800; letter-spacing: .3px; padding: 2px 8px; border-radius: 999px; background: #eef2f6; color: #4A6A88; }
 
 /* Detalle */
@@ -118,6 +135,7 @@
 .gb-paso2 { border-top: 1px solid #e1ecf5; padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
 .gb-paso2-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
 .gb-paso2-head h4 { margin: 0 0 4px; display: flex; align-items: center; gap: 8px; font-size: 15px; color: #1E3A5F; }
+.gb-paso2-head > div { flex: 1 1 360px; min-width: 0; }
 .gb-paso2-head small { color: #6b8299; font-size: 12.5px; }
 .gb-paso2-head .gb-paso-n {
   display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
@@ -152,9 +170,24 @@
   flex: 1 1 140px; min-width: 0; padding: 7px 10px; border: 1px solid #cfdde9; border-radius: 8px; font-size: 13px;
 }
 
+/* Paso 3-4: tablas */
+.gb-tablas-4 { grid-template-columns: repeat(2, 1fr); }
+.gb-tablas-asig { grid-template-columns: 3fr 2fr; align-items: start; }
+.gb-tabla tr.alerta td { background: #fff4f2; color: #9a2a1a; }
+.gb-tabla select { width: 100%; padding: 5px 6px; border: 1px solid #cfdde9; border-radius: 7px; font-size: 12.5px; background: #fff; }
+.gb-call { display: flex; flex-direction: column; gap: 8px; border: 1px solid #e1ecf5; border-radius: 12px; padding: 12px; background: #fbfdff; }
+.gb-call h4 { margin: 0; }
+.gb-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: #35506b; }
+.gb-checks label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.gb-avisos { display: flex; flex-direction: column; gap: 6px; }
+.gb-alerta { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 12.5px; color: #8a3b12; background: #fff4ec; border-radius: 10px; padding: 10px 12px; }
+.gb-alerta mat-icon { font-size: 18px; width: 18px; height: 18px; color: #d9822b; flex: none; }
+.gb-acciones select { padding: 7px 8px; border: 1px solid #cfdde9; border-radius: 8px; font-size: 13px; background: #fff; }
+
 @media (max-width: 1024px) {
   .gb-grid { grid-template-columns: 1fr; }
-  .gb-pasos { grid-template-columns: repeat(2, 1fr); }
+  .gb-stepper { grid-template-columns: repeat(2, 1fr); }
+  .gb-tablas-asig, .gb-tablas-4 { grid-template-columns: 1fr; }
   .gb-kpis { grid-template-columns: repeat(2, 1fr); }
   .gb-tablas { grid-template-columns: 1fr; }
 }

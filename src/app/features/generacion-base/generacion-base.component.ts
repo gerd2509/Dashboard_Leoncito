@@ -1,9 +1,9 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import * as XLSX from 'xlsx';
 import { SHARED_MATERIAL_IMPORTS } from '../common_imports';
 import { CargaComponent } from '../../shared/skeleton/carga.component';
 import {
-  ArchivoGeneracion, Candidato, EstadoProveedor, FilaBase, Generacion, GeneracionBaseService, LocalFijo,
+  ArchivoGeneracion, Candidato, ConfigCall, EstadoAsignacion, EstadoProveedor, FilaBase, Generacion, GeneracionBaseService, LocalFijo,
   MicrozonaFija, ResumenBase, ResumenCandidatos, ResumenGeneracion,
 } from '../../services/generacion-base.service';
 
@@ -24,6 +24,29 @@ const COLS_EXCEL: [string, string][] = [
   ['producto_interes', 'Producto Interes'], ['fecha_gestion', 'FechaUltimaGestion'],
 ];
 
+/**
+ * Excel en el MISMO formato que la base mensual entregada (hoja «PISO FINAL» de BD DICIEMBRE 2026):
+ * mismas 40 columnas y en el mismo orden. Latitud/Longitud no vienen en AFECTACIONES (van vacías).
+ */
+const COLS_MENSUAL: [string, (f: FilaBase) => unknown][] = [
+  ['Zonas', f => (f['canal'] === 'REALZZA' ? f['zona'] : (f['sede_asignada'] || f['zona'])) ?? ''],
+  ['Dni', f => f['dni']], ['NombreCliente', f => f['nombre']], ['CEL actual', f => f['cel_actual']],
+  ['Telefono', f => f['telefono']], ['Fax', f => f['fax']], ['Movil', f => f['movil']], ['Nextel', f => f['nextel']],
+  ['ProvedorExterno1', f => f['proveedor1']], ['ProvedorExterno2', f => f['proveedor2']], ['ProvedorExterno3', f => f['proveedor3']],
+  ['Numeros', f => f['numeros']], ['Microzona', f => f['microzona']], ['Distrito', f => f['distrito']],
+  ['C.P', f => f['centro_poblado']], ['TipoVia', f => f['tipo_via']], ['NombreVia', f => f['nombre_via']],
+  ['NumeroVia', f => f['numero_via']], ['Tipo de Zona', f => f['tipo_zona']],
+  ['Direccion', f => [f['tipo_via'], f['nombre_via'], f['numero_via']].filter(x => x !== null && x !== undefined && String(x).trim() !== '').join(' ')],
+  ['Referencia', f => f['referencia']], ['UltimaCuotaPagada', f => f['monto_cuota']], ['Aval1', f => f['aval1']],
+  ['CondicionDomicilio', f => f['condicion_domicilio']], ['CME6', f => f['cme6']], ['CME12', f => f['cme12']],
+  ['Referidos', f => f['referidos']], ['Latitud', () => ''], ['Longitud', () => ''], ['Vendedor', f => f['vendedor']],
+  ['PRODUCTO GESTION', f => f['producto_interes']], ['Bancarizado', f => f['bancarizado']],
+  ['DETALLE GESTION', f => f['detalle_gestion']],
+  ['Recurrencia', f => f['recurrencia'] || (f['tipo_base'] === 'AFILIACIONES' ? 'AFILIACIONES' : '')],
+  ['TipoBase', f => f['tipo_base']], ['TipoCliente', f => f['tipo_cliente']], ['Edad', f => f['edad']],
+  ['Canal', f => f['canal']], ['AsignacionPiso', f => f['asignacion_piso']], ['AsignacionFinal', f => f['asignacion_final']],
+];
+
 interface EstadoSubida { subiendo: boolean; txt: string; pct: number; error: string; ok: string; }
 
 /**
@@ -33,7 +56,8 @@ interface EstadoSubida { subiendo: boolean; txt: string; pct: number; error: str
  * primeras cuotas con la fecha de corte; validado 99,5 % contra el Excel del 30-nov.
  * Paso 3: armado de la base (= DniSeleccionador): datos de la última compra, Proveedor Externo,
  * consulta masiva y última gestión de sedes; validado contra la plantilla del 24-oct.
- * Paso 4 (asignación piso/Realzza/contact y vendedores) viene después.
+ * Paso 4: destino de cada zona (sedes que cierran), canal y vendedor con el CAP; descargas
+ * en el formato de la base mensual. Se ve un paso a la vez con la barra de pasos fija arriba.
  */
 @Component({
   selector: 'app-generacion-base',
@@ -52,7 +76,7 @@ export class GeneracionBaseComponent implements OnInit {
   ];
   readonly archivosDef: { tipo: ArchivoGeneracion; titulo: string; icono: string; ayuda: string }[] = [
     { tipo: 'afiliaciones', titulo: 'Afiliaciones', icono: 'how_to_reg',
-      ayuda: 'Export del sistema. Entran solo las APROBADAS con bancarización BOK u NB.' },
+      ayuda: 'Export del sistema. Entran las APROBADAS con bancarización BOK, BJR, NB o BSD.' },
     { tipo: 'masiva', titulo: 'Consulta masiva', icono: 'manage_search',
       ayuda: 'Archivo REPORTE_FINAL (.xls). Entran todos los DNI.' },
   ];
@@ -99,6 +123,20 @@ export class GeneracionBaseComponent implements OnInit {
   provModo: 'combinar' | 'reemplazar' = 'combinar';
   provSubida: EstadoSubida = { subiendo: false, txt: '', pct: 0, error: '', ok: '' };
 
+  // Paso 4
+  asig: EstadoAsignacion | null = null;
+  cargandoAsig = false;
+  asignando = false;
+  errorAsig = '';
+  call: ConfigCall = { asesora: '', sedes: [], cantidad: 300 };
+  sedeDescarga = '';
+  canales: string[] = [];
+  pivotSedes: { sede: string; c: Record<string, number>; total: number }[] = [];
+
+  /** Paso que se está viendo (uno a la vez). */
+  vista = 1;
+  @ViewChild('stepper') stepper?: ElementRef<HTMLElement>;
+
   // Tablas fijas
   verFijas = false;
   locales: LocalFijo[] = [];
@@ -120,7 +158,7 @@ export class GeneracionBaseComponent implements OnInit {
 
   get ocupado(): boolean {
     return this.subidas.afiliaciones.subiendo || this.subidas.masiva.subiendo || this.calculando
-      || this.armando || this.provSubida.subiendo;
+      || this.armando || this.asignando || this.provSubida.subiendo;
   }
 
   cargar(seleccionarId?: number): void {
@@ -155,9 +193,138 @@ export class GeneracionBaseComponent implements OnInit {
     for (const k of Object.keys(this.subidas) as ArchivoGeneracion[]) {
       this.subidas[k] = { subiendo: false, txt: '', pct: 0, error: '', ok: refrescar ? this.subidas[k].ok : '' };
     }
+    if (!refrescar) { this.vista = this.primerPendiente(g); this.sedeDescarga = ''; }
     this.cargarResumen();
     this.cargarCandidatos();
     this.cargarBase();
+    this.cargarAsignacion();
+  }
+
+  // ── Navegación por pasos ────────────────────────────────────────────────
+  hecho(n: number): boolean {
+    const g = this.seleccion;
+    if (!g) return false;
+    return n === 1 ? g.afiliaciones > 0 : n === 2 ? !!g.candidatos_en : n === 3 ? !!g.base_en : !!g.asignado_en;
+  }
+
+  habilitado(n: number): boolean {
+    return n <= 2 || this.hecho(n - 1);
+  }
+
+  estadoPaso(n: number): string {
+    const g = this.seleccion;
+    if (!g) return '';
+    if (n === 1) return g.afiliaciones ? `${g.afiliaciones_entran.toLocaleString('es-PE')} afiliaciones` : 'Subir archivos';
+    if (n === 2) return g.candidatos_en ? `${g.candidatos.toLocaleString('es-PE')} entran` : 'Por calcular';
+    if (n === 3) return g.base_en ? `Base de ${g.base.toLocaleString('es-PE')}` : (this.hecho(2) ? 'Por armar' : 'Primero el paso 2');
+    return g.asignado_en ? 'Asignada' : (this.hecho(3) ? 'Por asignar' : 'Primero el paso 3');
+  }
+
+  /** El primer paso sin hacer (el 4 si ya está todo). */
+  private primerPendiente(g: Generacion): number {
+    if (!g.afiliaciones) return 1;
+    if (!g.candidatos_en) return 2;
+    if (!g.base_en) return 3;
+    return 4;
+  }
+
+  /** Cambia de paso y sube a la barra de pasos (sin tener que desplazarse a mano). */
+  irA(n: number, forzar = false): void {
+    if (!forzar && !this.habilitado(n)) return;
+    this.vista = n;
+    setTimeout(() => {
+      const el = this.stepper?.nativeElement;
+      if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  // ── Paso 4 ──────────────────────────────────────────────────────────────
+  cargarAsignacion(): void {
+    if (!this.seleccion) return;
+    const id = this.seleccion.id;
+    this.cargandoAsig = true; this.errorAsig = '';
+    this.srv.asignacion(id).subscribe({
+      next: (r) => {
+        if (this.seleccion?.id !== id) return;
+        this.asig = r; this.cargandoAsig = false;
+        if (r.cfg?.call) this.call = { asesora: r.cfg.call.asesora || '', sedes: [...(r.cfg.call.sedes || [])], cantidad: r.cfg.call.cantidad ?? 300 };
+        else this.call = { asesora: '', sedes: [], cantidad: 300 };
+        this.armarPivot();
+      },
+      error: () => { this.asig = null; this.cargandoAsig = false; this.errorAsig = 'No se pudieron cargar las sedes y zonas.'; },
+    });
+  }
+
+  private armarPivot(): void {
+    const filas = this.asig?.resumen?.por_sede_canal || [];
+    const orden = ['PISO', 'CONTACT', 'CALL', 'REALZZA', 'SIN DESTINO', 'NO ASIGNADO'];
+    const presentes = new Set(filas.map(f => f.canal));
+    this.canales = [...orden.filter(c => presentes.has(c)), ...[...presentes].filter(c => !orden.includes(c))];
+    const m = new Map<string, { sede: string; c: Record<string, number>; total: number }>();
+    for (const f of filas) {
+      const s = m.get(f.sede) || { sede: f.sede, c: {}, total: 0 };
+      s.c[f.canal] = (s.c[f.canal] || 0) + f.n; s.total += f.n; m.set(f.sede, s);
+    }
+    this.pivotSedes = [...m.values()].sort((a, b) => b.total - a.total);
+  }
+
+  get sedesPiso() { return (this.asig?.sedes || []).filter(s => !s.sede.startsWith('REALZZA')); }
+
+  get todosVendedores(): string[] {
+    return [...new Set((this.asig?.sedes || []).flatMap(s => s.vendedores))].sort();
+  }
+
+  destinoEfectivo(z: EstadoAsignacion['zonas'][number]): string | null {
+    return z.destino || z.por_defecto;
+  }
+
+  cambiarDestino(z: EstadoAsignacion['zonas'][number], destino: string): void {
+    const antes = z.destino;
+    z.destino = destino || null; this.errorAsig = '';
+    this.srv.guardarDestino(z.zona, destino).subscribe({
+      error: (e) => { z.destino = antes; this.errorAsig = e?.error?.message || 'No se pudo guardar el destino.'; },
+    });
+  }
+
+  toggleSedeCall(sede: string): void {
+    this.call.sedes = this.call.sedes.includes(sede) ? this.call.sedes.filter(s => s !== sede) : [...this.call.sedes, sede];
+  }
+
+  asignarBase(): void {
+    if (!this.seleccion || this.ocupado) return;
+    const id = this.seleccion.id;
+    this.asignando = true; this.errorAsig = '';
+    this.srv.asignar(id, { ...this.call, cantidad: Number(this.call.cantidad) || 0 }).subscribe({
+      next: () => { this.asignando = false; this.cargar(id); },
+      error: (e) => { this.asignando = false; this.errorAsig = e?.error?.message || 'No se pudo asignar la base.'; },
+    });
+  }
+
+  /** Excel con el formato de la base mensual: toda, sin Realzza, solo Realzza o una sede. */
+  descargarMensual(modo: 'todo' | 'piso' | 'realzza' | 'sede'): void {
+    if (!this.seleccion || this.descargandoBase) return;
+    const g = this.seleccion, sede = this.sedeDescarga;
+    this.descargandoBase = true; this.errorBase = ''; this.errorAsig = '';
+    this.srv.base(g.id, false).subscribe({
+      next: (l: FilaBase[]) => {
+        this.descargandoBase = false;
+        const sel = l.filter(f => modo === 'todo' ? true
+          : modo === 'piso' ? f['canal'] !== 'REALZZA'
+          : modo === 'realzza' ? f['canal'] === 'REALZZA'
+          : (f['sede_asignada'] || '—') === sede);
+        const filas = sel.map(f => {
+          const o: Record<string, unknown> = {};
+          for (const [t, fn] of COLS_MENSUAL) { const v = fn(f); o[t] = v === null || v === undefined ? '' : v; }
+          return o;
+        });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(filas, { header: COLS_MENSUAL.map(c => c[0]) }),
+          modo === 'realzza' ? 'REALZZA' : 'PISO FINAL');
+        const suf = modo === 'todo' ? '' : modo === 'piso' ? '_Piso' : modo === 'realzza' ? '_Realzza' : `_${sede.replace(/[^A-Za-z0-9]+/g, '_')}`;
+        XLSX.writeFile(wb, `BD_${this.periodoTxt(g.periodo).replace(' ', '_').toUpperCase()}${g.tipo === 'QUINCENA' ? '_QUINCENA' : ''}${suf}.xlsx`);
+      },
+      error: () => { this.descargandoBase = false; this.errorAsig = this.errorBase = 'No se pudo descargar la base.'; },
+    });
   }
 
   // ── Paso 3 ──────────────────────────────────────────────────────────────
@@ -175,7 +342,7 @@ export class GeneracionBaseComponent implements OnInit {
     this.armando = true; this.errorBase = '';
     const id = this.seleccion.id;
     this.srv.armarBase(id).subscribe({
-      next: () => { this.armando = false; this.cargar(id); },
+      next: () => { this.armando = false; this.cargar(id); this.irA(4, true); },
       error: (e) => { this.armando = false; this.errorBase = e?.error?.message || 'No se pudo armar la base.'; },
     });
   }
@@ -252,7 +419,7 @@ export class GeneracionBaseComponent implements OnInit {
     this.calculando = true; this.errorCand = '';
     const id = this.seleccion.id;
     this.srv.calcularCandidatos(id).subscribe({
-      next: () => { this.calculando = false; this.cargar(id); },
+      next: () => { this.calculando = false; this.cargar(id); this.irA(3, true); },
       error: (e) => { this.calculando = false; this.errorCand = e?.error?.message || 'No se pudo calcular los candidatos.'; },
     });
   }
@@ -324,7 +491,7 @@ export class GeneracionBaseComponent implements OnInit {
     if (!this.seleccion) return;
     const id = this.seleccion.id;
     this.srv.eliminar(id).subscribe({
-      next: () => { this.seleccion = null; this.resumen = null; this.cand = null; this.base = null; this.confirmarBorrar = false; this.cargar(); },
+      next: () => { this.seleccion = null; this.resumen = null; this.cand = null; this.base = null; this.asig = null; this.confirmarBorrar = false; this.cargar(); },
       error: (e) => { this.confirmarBorrar = false; this.errorLista = e?.error?.message || 'No se pudo eliminar.'; },
     });
   }

@@ -22,6 +22,7 @@ export interface Generacion {
   candidatos_en: string | null;
   base: number;
   base_en: string | null;
+  asignado_en: string | null;
 }
 
 export interface ResumenCandidatos {
@@ -60,6 +61,26 @@ export type FilaBase = Record<string, string | number | boolean | null>;
 export interface EstadoProveedor {
   success: boolean; dnis: number; con_celular: number; actualizado_en: string | null;
   ultima_carga: { archivo: string | null; filas: number; modo: string; cargado_por: string | null; creado_en: string } | null;
+}
+
+/** Paso 4: asignación (destino de cada zona, sedes activas del CAP y resumen). */
+export interface ConfigCall { asesora: string; sedes: string[]; cantidad: number; }
+export interface AvisosAsignacion {
+  sin_destino: { zona: string; n: number }[];
+  sedes_sin_vendedores: { sede: string; n: number }[];
+  vendedores_sin_cartera: { sede: string; vendedor: string }[];
+}
+export interface EstadoAsignacion {
+  success: boolean;
+  zonas: { zona: string; n: number; destino: string | null; por_defecto: string | null }[];
+  sedes: { sede: string; vendedores: string[] }[];
+  cfg: { call?: ConfigCall; avisos?: AvisosAsignacion } | null;
+  asignado_en: string | null;
+  resumen: {
+    por_sede_canal: { sede: string; canal: string; n: number }[];
+    por_vendedor: { sede: string; vendedor: string; piso: number; contact: number; realzza: number; call: number; total: number }[];
+    avisos: AvisosAsignacion | null;
+  } | null;
 }
 
 export interface LocalFijo { local: string; sede: string | null; filtro_bds: boolean; }
@@ -126,6 +147,20 @@ export class GeneracionBaseService {
 
   base(id: number, todos = false): Observable<FilaBase[]> {
     return this.http.get<FilaBase[]>(`${this.root}/${id}/base${todos ? '?todos=1' : ''}`);
+  }
+
+  /** Paso 4 */
+  asignacion(id: number): Observable<EstadoAsignacion> {
+    return this.http.get<EstadoAsignacion>(`${this.root}/${id}/asignacion`);
+  }
+
+  asignar(id: number, call: ConfigCall): Observable<{ success: boolean; filas: number; avisos: AvisosAsignacion }> {
+    return this.http.post<{ success: boolean; filas: number; avisos: AvisosAsignacion }>(`${this.root}/${id}/asignar`, { call });
+  }
+
+  /** Destino fijo de una zona ('' = el de por defecto). */
+  guardarDestino(zona: string, destino: string): Observable<{ success: boolean }> {
+    return this.http.put<{ success: boolean }>(`${this.cfg}/zona-destino`, { zona, destino });
   }
 
   proveedor(): Observable<EstadoProveedor> {

@@ -9,14 +9,6 @@
     </div>
   </div>
 
-  <!-- Pasos -->
-  <ol class="gb-pasos">
-    <li *ngFor="let p of pasos" [class.activo]="p.n <= 3" [class.pendiente]="p.n > 3">
-      <span class="gb-paso-n">{{ p.n }}</span>
-      <span class="gb-paso-txt"><b>{{ p.titulo }}</b><small>{{ p.n > 3 ? 'Próxima etapa' : p.desc }}</small></span>
-    </li>
-  </ol>
-
   <div class="gb-grid">
 
     <!-- Columna izquierda: nueva + lista -->
@@ -51,7 +43,7 @@
         <li *ngFor="let g of generaciones" [class.sel]="seleccion?.id === g.id" (click)="elegir(g)">
           <div class="gb-lista-top">
             <b>{{ tipoTxt(g.tipo) }} · {{ periodoTxt(g.periodo) }}</b>
-            <span class="gb-chip">{{ g.estado }}</span>
+            <span class="gb-chip" [class.listo]="g.asignado_en">{{ g.asignado_en ? 'ASIGNADA' : g.estado }}</span>
           </div>
           <small>Corte {{ g.fecha_corte | date:'dd/MM/yyyy' }} · {{ g.afiliaciones_entran | number }} afiliaciones · {{ g.masiva | number }} masiva<ng-container *ngIf="g.candidatos_en"> · {{ g.candidatos | number }} candidatos</ng-container><ng-container *ngIf="g.base_en"> · base {{ g.base | number }}</ng-container></small>
         </li>
@@ -85,76 +77,90 @@
           </div>
         </div>
 
-        <!-- Archivos -->
-        <div class="gb-archivos">
-          <div class="gb-archivo" *ngFor="let a of archivosVisibles">
-            <div class="gb-archivo-top">
-              <mat-icon>{{ a.icono }}</mat-icon>
-              <div>
-                <b>{{ a.titulo }}</b>
-                <small>{{ a.ayuda }}</small>
+        <!-- Barra de pasos: siempre visible arriba, se puede saltar a cualquier paso disponible -->
+        <nav class="gb-stepper" #stepper aria-label="Pasos de la generación">
+          <button type="button" *ngFor="let p of pasos" [class.sel]="vista === p.n" [class.hecho]="hecho(p.n)"
+                  [disabled]="!habilitado(p.n)" (click)="irA(p.n)" [attr.aria-current]="vista === p.n ? 'step' : null">
+            <span class="gb-paso-n"><mat-icon *ngIf="hecho(p.n)">check</mat-icon><ng-container *ngIf="!hecho(p.n)">{{ p.n }}</ng-container></span>
+            <span class="gb-paso-txt"><b>{{ p.titulo }}</b><small>{{ estadoPaso(p.n) }}</small></span>
+          </button>
+        </nav>
+
+        <!-- ═════════════ PASO 1: archivos ═════════════ -->
+        <ng-container *ngIf="vista === 1">
+          <div class="gb-archivos">
+            <div class="gb-archivo" *ngFor="let a of archivosVisibles">
+              <div class="gb-archivo-top">
+                <mat-icon>{{ a.icono }}</mat-icon>
+                <div>
+                  <b>{{ a.titulo }}</b>
+                  <small>{{ a.ayuda }}</small>
+                </div>
+              </div>
+              <div class="gb-archivo-estado" *ngIf="archivoDe(a.tipo) as f">
+                <mat-icon>description</mat-icon>
+                <span>{{ f.archivo || 'archivo' }} · {{ f.filas | number }} filas · {{ f.creado_en | date:'dd/MM HH:mm' }}</span>
+              </div>
+              <input type="file" hidden #inp accept=".xlsx, .xls, .xlsb, .csv" (change)="onArchivo(a.tipo, $event)" />
+              <button mat-stroked-button (click)="inp.click()" [disabled]="ocupado">
+                <mat-icon>upload</mat-icon> {{ archivoDe(a.tipo) ? 'Reemplazar archivo' : 'Subir archivo' }}
+              </button>
+              <div class="gb-progreso" *ngIf="subidas[a.tipo].subiendo">
+                <div class="gb-barra"><div [style.width.%]="subidas[a.tipo].pct"></div></div>
+                <small>{{ subidas[a.tipo].txt }}</small>
+              </div>
+              <p class="gb-ok" *ngIf="subidas[a.tipo].ok"><mat-icon>check_circle</mat-icon> {{ subidas[a.tipo].ok }}</p>
+              <p class="gb-error" *ngIf="subidas[a.tipo].error">{{ subidas[a.tipo].error }}</p>
+            </div>
+          </div>
+
+          <app-carga [visible]="cargandoResumen && !resumen" forma="kpis:4 tabla:5:3" mensaje="Cargando resumen…"></app-carga>
+          <ng-container *ngIf="resumen">
+            <div class="gb-kpis">
+              <div class="gb-kpi"><span>Afiliaciones en el archivo</span><b>{{ resumen.afiliaciones.total | number }}</b></div>
+              <div class="gb-kpi destacado"><span>Afiliaciones que entran</span><b>{{ resumen.afiliaciones.dnis_entran | number }}</b><small>DNI únicos · APROBADO + BOK/BJR/NB/BSD</small></div>
+              <div class="gb-kpi"><span>Consulta masiva</span><b>{{ resumen.masiva.dnis | number }}</b><small>DNI únicos</small></div>
+              <div class="gb-kpi"><span>Masiva con teléfono</span><b>{{ resumen.masiva.con_telefono | number }}</b></div>
+            </div>
+            <div class="gb-tablas">
+              <div *ngIf="resumen.afiliaciones.por_estado.length">
+                <h4>Afiliaciones por estado y bancarización</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Estado</th><th>Bancarización</th><th class="num">Filas</th><th>¿Entra?</th></tr></thead>
+                  <tbody>
+                    <tr *ngFor="let r of resumen.afiliaciones.por_estado" [class.entra]="r.entra">
+                      <td>{{ r.estado }}</td><td>{{ r.bancarizacion }}</td><td class="num">{{ r.n | number }}</td>
+                      <td>{{ r.entra ? 'Sí' : 'No' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <small class="gb-mini">Si cambió la regla, se vuelve a evaluar al calcular los candidatos (paso 2).</small>
+              </div>
+              <div *ngIf="resumen.masiva.por_bancarizacion.length">
+                <h4>Consulta masiva por bancarización</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Bancarización</th><th class="num">Filas</th></tr></thead>
+                  <tbody>
+                    <tr *ngFor="let r of resumen.masiva.por_bancarizacion">
+                      <td>{{ r.bancarizacion }}</td><td class="num">{{ r.n | number }}</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
             </div>
-            <div class="gb-archivo-estado" *ngIf="archivoDe(a.tipo) as f">
-              <mat-icon>description</mat-icon>
-              <span>{{ f.archivo || 'archivo' }} · {{ f.filas | number }} filas · {{ f.creado_en | date:'dd/MM HH:mm' }}</span>
-            </div>
-            <input type="file" hidden #inp accept=".xlsx, .xls, .xlsb, .csv" (change)="onArchivo(a.tipo, $event)" />
-            <button mat-stroked-button (click)="inp.click()" [disabled]="ocupado">
-              <mat-icon>upload</mat-icon> {{ archivoDe(a.tipo) ? 'Reemplazar archivo' : 'Subir archivo' }}
-            </button>
-            <div class="gb-progreso" *ngIf="subidas[a.tipo].subiendo">
-              <div class="gb-barra"><div [style.width.%]="subidas[a.tipo].pct"></div></div>
-              <small>{{ subidas[a.tipo].txt }}</small>
-            </div>
-            <p class="gb-ok" *ngIf="subidas[a.tipo].ok"><mat-icon>check_circle</mat-icon> {{ subidas[a.tipo].ok }}</p>
-            <p class="gb-error" *ngIf="subidas[a.tipo].error">{{ subidas[a.tipo].error }}</p>
-          </div>
-        </div>
+          </ng-container>
 
-        <!-- Resumen -->
-        <app-carga [visible]="cargandoResumen && !resumen" forma="kpis:4 tabla:5:3" mensaje="Cargando resumen…"></app-carga>
-        <ng-container *ngIf="resumen">
-          <div class="gb-kpis">
-            <div class="gb-kpi"><span>Afiliaciones en el archivo</span><b>{{ resumen.afiliaciones.total | number }}</b></div>
-            <div class="gb-kpi destacado"><span>Afiliaciones que entran</span><b>{{ resumen.afiliaciones.dnis_entran | number }}</b><small>DNI únicos · APROBADO + BOK/NB</small></div>
-            <div class="gb-kpi"><span>Consulta masiva</span><b>{{ resumen.masiva.dnis | number }}</b><small>DNI únicos</small></div>
-            <div class="gb-kpi"><span>Masiva con teléfono</span><b>{{ resumen.masiva.con_telefono | number }}</b></div>
+          <div class="gb-nav">
+            <span></span>
+            <button mat-flat-button color="primary" (click)="irA(2)" [disabled]="ocupado">Siguiente: candidatos <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
           </div>
-
-          <div class="gb-tablas">
-            <div *ngIf="resumen.afiliaciones.por_estado.length">
-              <h4>Afiliaciones por estado y bancarización</h4>
-              <table class="gb-tabla">
-                <thead><tr><th>Estado</th><th>Bancarización</th><th class="num">Filas</th><th>¿Entra?</th></tr></thead>
-                <tbody>
-                  <tr *ngFor="let r of resumen.afiliaciones.por_estado" [class.entra]="r.entra">
-                    <td>{{ r.estado }}</td><td>{{ r.bancarizacion }}</td><td class="num">{{ r.n | number }}</td>
-                    <td>{{ r.entra ? 'Sí' : 'No' }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div *ngIf="resumen.masiva.por_bancarizacion.length">
-              <h4>Consulta masiva por bancarización</h4>
-              <table class="gb-tabla">
-                <thead><tr><th>Bancarización</th><th class="num">Filas</th></tr></thead>
-                <tbody>
-                  <tr *ngFor="let r of resumen.masiva.por_bancarizacion">
-                    <td>{{ r.bancarizacion }}</td><td class="num">{{ r.n | number }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
         </ng-container>
 
-        <!-- Paso 2: candidatos -->
-        <div class="gb-paso2">
+        <!-- ═════════════ PASO 2: candidatos ═════════════ -->
+        <div class="gb-paso" *ngIf="vista === 2">
           <div class="gb-paso2-head">
             <div>
-              <h4><span class="gb-paso-n">2</span> Candidatos</h4>
+              <h4>Candidatos</h4>
               <small>
                 Desde las ventas y primeras cuotas de Carga de Ventas, al corte del {{ seleccion.fecha_corte | date:'dd/MM/yyyy' }}.
                 {{ seleccion.tipo === 'FIN_MES' ? 'Fin de mes: retanqueo + dormidos.' : 'Quincena: solo retanqueo.' }}
@@ -223,13 +229,67 @@
               <small *ngIf="descargando">Preparando el Excel…</small>
             </div>
           </ng-container>
+
+          <!-- Tablas fijas (afectan a los candidatos) -->
+          <button type="button" class="gb-link gb-fijas-toggle" (click)="abrirFijas()">
+            <mat-icon>{{ verFijas ? 'expand_less' : 'tune' }}</mat-icon>
+            {{ verFijas ? 'Ocultar tablas fijas' : 'Tablas fijas: locales y microzonas' }}
+          </button>
+          <div class="gb-fijas" *ngIf="verFijas">
+            <app-carga [visible]="cargandoFijas" forma="tabla:6:3" [barra]="false" mensaje="Cargando tablas fijas…"></app-carga>
+            <p class="gb-error" *ngIf="errorFijas">{{ errorFijas }}</p>
+            <ng-container *ngIf="!cargandoFijas && (locales.length || microzonas.length)">
+              <p class="gb-nota"><mat-icon>info</mat-icon> Los cambios se guardan al marcar y se aplican al volver a calcular.</p>
+              <div class="gb-tablas">
+                <div>
+                  <h4>Locales (FILTRO BDS)</h4>
+                  <div class="gb-scroll">
+                    <table class="gb-tabla">
+                      <thead><tr><th>Local</th><th>Sede</th><th>Entra</th></tr></thead>
+                      <tbody>
+                        <tr *ngFor="let l of locales">
+                          <td>{{ l.local }}</td><td>{{ l.sede }}</td>
+                          <td><input type="checkbox" [checked]="l.filtro_bds" (change)="cambiarLocal(l)" /></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div>
+                  <h4>Microzonas</h4>
+                  <div class="gb-mz-barra">
+                    <input type="search" placeholder="Buscar microzona…" [(ngModel)]="filtroMz" />
+                    <input type="text" placeholder="Nueva microzona" [(ngModel)]="nuevaMz" (keyup.enter)="agregarMz()" />
+                    <button mat-stroked-button (click)="agregarMz()" [disabled]="!nuevaMz.trim()"><mat-icon>add</mat-icon> Agregar</button>
+                  </div>
+                  <div class="gb-scroll">
+                    <table class="gb-tabla">
+                      <thead><tr><th>Microzona</th><th>Atendida</th><th>Dormidos</th></tr></thead>
+                      <tbody>
+                        <tr *ngFor="let m of microzonasFiltradas">
+                          <td>{{ m.microzona }}</td>
+                          <td><input type="checkbox" [checked]="m.atendida" (change)="cambiarMz(m, 'atendida')" /></td>
+                          <td><input type="checkbox" [checked]="m.dormidos" (change)="cambiarMz(m, 'dormidos')" /></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+
+          <div class="gb-nav">
+            <button mat-stroked-button (click)="irA(1)" [disabled]="ocupado"><mat-icon>arrow_back</mat-icon> Archivos</button>
+            <button mat-flat-button color="primary" (click)="irA(3)" [disabled]="ocupado || !habilitado(3)">Siguiente: armado <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
+          </div>
         </div>
 
-        <!-- Paso 3: armado de la base -->
-        <div class="gb-paso2" *ngIf="cand">
+        <!-- ═════════════ PASO 3: armado de la base ═════════════ -->
+        <div class="gb-paso" *ngIf="vista === 3">
           <div class="gb-paso2-head">
             <div>
-              <h4><span class="gb-paso-n">3</span> Armado de la base</h4>
+              <h4>Armado de la base</h4>
               <small>
                 A los que entran (y a las afiliaciones) se les pega su última compra, Proveedor Externo,
                 la consulta masiva y la última gestión de sedes
@@ -288,7 +348,7 @@
               <mat-icon>info</mat-icon>
               {{ base.sin_masiva | number }} clientes no están en la consulta masiva (sin bancarización ni edad): igual entran.
             </p>
-            <div class="gb-tablas">
+            <div class="gb-tablas gb-tablas-4">
               <div>
                 <h4>Por tipo de base</h4>
                 <table class="gb-tabla">
@@ -319,70 +379,160 @@
               </div>
             </div>
             <div class="gb-acciones">
-              <button mat-stroked-button (click)="descargarBase(false)" [disabled]="descargandoBase || armando">
-                <mat-icon>download</mat-icon> Excel de la base
+              <button mat-stroked-button (click)="descargarMensual('todo')" [disabled]="descargandoBase || armando">
+                <mat-icon>download</mat-icon> Excel de la base (formato mensual)
               </button>
               <button mat-stroked-button (click)="descargarBase(true)" [disabled]="descargandoBase || armando">
-                <mat-icon>table_view</mat-icon> Excel de todos (con motivo)
+                <mat-icon>table_view</mat-icon> Excel de revisión (todos, con motivo)
               </button>
               <small *ngIf="descargandoBase">Preparando el Excel…</small>
             </div>
-            <p class="gb-nota">
-              <mat-icon>info</mat-icon>
-              Siguiente etapa (paso 4): asignación a piso, Realzza y contact, y reparto de vendedores.
-            </p>
           </ng-container>
+
+          <div class="gb-nav">
+            <button mat-stroked-button (click)="irA(2)" [disabled]="ocupado"><mat-icon>arrow_back</mat-icon> Candidatos</button>
+            <button mat-flat-button color="primary" (click)="irA(4)" [disabled]="ocupado || !habilitado(4)">Siguiente: asignación <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
+          </div>
         </div>
 
-        <div class="gb-paso2 gb-paso-fijas">
+        <!-- ═════════════ PASO 4: asignación y descargas ═════════════ -->
+        <div class="gb-paso" *ngIf="vista === 4">
+          <div class="gb-paso2-head">
+            <div>
+              <h4>Asignación y descargas</h4>
+              <small>
+                Cada zona va a su sede si tiene vendedores activos en el CAP. Si una sede cerró, elige a dónde se manda:
+                se reparte entre los vendedores vigentes de esa sede. Vigentes y afiliaciones → piso; dormidos y no vigentes
+                → piso si tuvieron gestión o no tienen número, si no → contact. Cada cliente se queda con su último vendedor
+                si sigue activo en la sede; el resto se reparte parejo por tipo de base.
+              </small>
+            </div>
+            <button mat-flat-button color="primary" (click)="asignarBase()" [disabled]="ocupado || !asig">
+              <mat-icon>groups</mat-icon> {{ asignando ? 'Asignando…' : (seleccion.asignado_en ? 'Volver a asignar' : 'Asignar la base') }}
+            </button>
+          </div>
+          <p class="gb-error" *ngIf="errorAsig">{{ errorAsig }}</p>
+          <app-carga [visible]="cargandoAsig && !asig" forma="tabla:6:3" [barra]="false" mensaje="Cargando sedes y zonas…"></app-carga>
 
-          <!-- Tablas fijas -->
-          <button type="button" class="gb-link gb-fijas-toggle" (click)="abrirFijas()">
-            <mat-icon>{{ verFijas ? 'expand_less' : 'tune' }}</mat-icon>
-            {{ verFijas ? 'Ocultar tablas fijas' : 'Tablas fijas: locales y microzonas' }}
-          </button>
-          <div class="gb-fijas" *ngIf="verFijas">
-            <app-carga [visible]="cargandoFijas" forma="tabla:6:3" [barra]="false" mensaje="Cargando tablas fijas…"></app-carga>
-            <p class="gb-error" *ngIf="errorFijas">{{ errorFijas }}</p>
-            <ng-container *ngIf="!cargandoFijas && (locales.length || microzonas.length)">
-              <p class="gb-nota"><mat-icon>info</mat-icon> Los cambios se guardan al marcar y se aplican al volver a calcular.</p>
-              <div class="gb-tablas">
+          <ng-container *ngIf="asig">
+            <div class="gb-tablas gb-tablas-asig">
+              <!-- Destino por zona -->
+              <div>
+                <h4>¿A dónde va cada zona?</h4>
+                <table class="gb-tabla">
+                  <thead><tr><th>Zona</th><th class="num">Clientes</th><th>Destino</th></tr></thead>
+                  <tbody>
+                    <tr *ngFor="let z of asig.zonas" [class.alerta]="!destinoEfectivo(z)">
+                      <td>{{ z.zona }}</td>
+                      <td class="num">{{ z.n | number }}</td>
+                      <td>
+                        <select [ngModel]="z.destino || ''" (ngModelChange)="cambiarDestino(z, $event)" [disabled]="ocupado"
+                                [attr.aria-label]="'Destino de ' + z.zona">
+                          <option value="">{{ z.por_defecto ? 'Por defecto: ' + z.por_defecto : '— Elegir (sede sin vendedores) —' }}</option>
+                          <option *ngFor="let s of asig.sedes" [value]="s.sede">{{ s.sede }} ({{ s.vendedores.length }} vendedores)</option>
+                          <option value="NO ASIGNAR">No asignar</option>
+                        </select>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <small class="gb-mini">Lo que elijas se guarda y se usa en los meses siguientes.</small>
+              </div>
+
+              <!-- Call sedes -->
+              <div class="gb-call">
+                <h4>Call sedes</h4>
+                <small class="gb-mini">Una asesora toma clientes de contact de las sedes que marques (primero no vigentes).</small>
+                <label class="gb-campo">
+                  <span>Asesora</span>
+                  <input type="text" list="gb-cap" [(ngModel)]="call.asesora" placeholder="Nombre como en el CAP" [disabled]="ocupado" />
+                  <datalist id="gb-cap"><option *ngFor="let v of todosVendedores" [value]="v"></option></datalist>
+                </label>
+                <label class="gb-campo">
+                  <span>Clientes por sede</span>
+                  <input type="number" min="0" max="5000" [(ngModel)]="call.cantidad" [disabled]="ocupado" />
+                </label>
+                <div class="gb-checks">
+                  <label *ngFor="let s of sedesPiso">
+                    <input type="checkbox" [checked]="call.sedes.includes(s.sede)" (change)="toggleSedeCall(s.sede)" [disabled]="ocupado" /> {{ s.sede }}
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="gb-progreso" *ngIf="asignando">
+              <div class="gb-barra gb-barra-ind"><div></div></div>
+              <small>Repartiendo los clientes entre los vendedores…</small>
+            </div>
+
+            <!-- Resultado -->
+            <ng-container *ngIf="asig.resumen && seleccion.asignado_en">
+              <div class="gb-avisos" *ngIf="asig.resumen.avisos as av">
+                <p class="gb-alerta" *ngIf="av.sin_destino.length">
+                  <mat-icon>warning</mat-icon>
+                  Sin destino (no se asignaron): <ng-container *ngFor="let x of av.sin_destino; let u = last">{{ x.zona }} ({{ x.n | number }}){{ u ? '' : ', ' }}</ng-container>.
+                  Elige su destino arriba y vuelve a asignar.
+                </p>
+                <p class="gb-alerta" *ngIf="av.sedes_sin_vendedores.length">
+                  <mat-icon>warning</mat-icon>
+                  Sedes sin vendedores activos: <ng-container *ngFor="let x of av.sedes_sin_vendedores; let u = last">{{ x.sede }} ({{ x.n | number }}){{ u ? '' : ', ' }}</ng-container>.
+                </p>
+                <p class="gb-nota" *ngIf="av.vendedores_sin_cartera.length">
+                  <mat-icon>info</mat-icon>
+                  Vendedores activos sin clientes: <ng-container *ngFor="let x of av.vendedores_sin_cartera; let u = last">{{ x.vendedor }} ({{ x.sede }}){{ u ? '' : ', ' }}</ng-container>.
+                </p>
+              </div>
+
+              <div class="gb-tablas gb-tablas-asig">
                 <div>
-                  <h4>Locales (FILTRO BDS)</h4>
-                  <div class="gb-scroll">
-                    <table class="gb-tabla">
-                      <thead><tr><th>Local</th><th>Sede</th><th>Entra</th></tr></thead>
-                      <tbody>
-                        <tr *ngFor="let l of locales">
-                          <td>{{ l.local }}</td><td>{{ l.sede }}</td>
-                          <td><input type="checkbox" [checked]="l.filtro_bds" (change)="cambiarLocal(l)" /></td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
+                  <h4>Por sede y canal</h4>
+                  <table class="gb-tabla">
+                    <thead><tr><th>Sede</th><th *ngFor="let c of canales" class="num">{{ c }}</th><th class="num">Total</th></tr></thead>
+                    <tbody>
+                      <tr *ngFor="let s of pivotSedes">
+                        <td>{{ s.sede }}</td><td *ngFor="let c of canales" class="num">{{ (s.c[c] || 0) | number }}</td><td class="num"><b>{{ s.total | number }}</b></td>
+                      </tr>
+                    </tbody>
+                  </table>
                 </div>
                 <div>
-                  <h4>Microzonas</h4>
-                  <div class="gb-mz-barra">
-                    <input type="search" placeholder="Buscar microzona…" [(ngModel)]="filtroMz" />
-                    <input type="text" placeholder="Nueva microzona" [(ngModel)]="nuevaMz" (keyup.enter)="agregarMz()" />
-                    <button mat-stroked-button (click)="agregarMz()" [disabled]="!nuevaMz.trim()"><mat-icon>add</mat-icon> Agregar</button>
-                  </div>
+                  <h4>Por vendedor</h4>
                   <div class="gb-scroll">
                     <table class="gb-tabla">
-                      <thead><tr><th>Microzona</th><th>Atendida</th><th>Dormidos</th></tr></thead>
+                      <thead><tr><th>Sede</th><th>Vendedor</th><th class="num">Piso</th><th class="num">Contact</th><th class="num">Call</th><th class="num">Realzza</th><th class="num">Total</th></tr></thead>
                       <tbody>
-                        <tr *ngFor="let m of microzonasFiltradas">
-                          <td>{{ m.microzona }}</td>
-                          <td><input type="checkbox" [checked]="m.atendida" (change)="cambiarMz(m, 'atendida')" /></td>
-                          <td><input type="checkbox" [checked]="m.dormidos" (change)="cambiarMz(m, 'dormidos')" /></td>
+                        <tr *ngFor="let v of asig.resumen.por_vendedor">
+                          <td>{{ v.sede }}</td><td>{{ v.vendedor }}</td><td class="num">{{ v.piso | number }}</td><td class="num">{{ v.contact | number }}</td>
+                          <td class="num">{{ v.call | number }}</td><td class="num">{{ v.realzza | number }}</td><td class="num"><b>{{ v.total | number }}</b></td>
                         </tr>
                       </tbody>
                     </table>
                   </div>
                 </div>
               </div>
+
+              <div class="gb-acciones">
+                <button mat-flat-button color="primary" (click)="descargarMensual('piso')" [disabled]="descargandoBase">
+                  <mat-icon>download</mat-icon> Base mensual (sin Realzza)
+                </button>
+                <button mat-stroked-button (click)="descargarMensual('realzza')" [disabled]="descargandoBase">
+                  <mat-icon>storefront</mat-icon> Realzza (aparte)
+                </button>
+                <select [(ngModel)]="sedeDescarga" aria-label="Sede a descargar">
+                  <option value="">Una sede…</option>
+                  <option *ngFor="let s of pivotSedes" [value]="s.sede">{{ s.sede }}</option>
+                </select>
+                <button mat-stroked-button (click)="descargarMensual('sede')" [disabled]="descargandoBase || !sedeDescarga">
+                  <mat-icon>download</mat-icon> Excel de la sede
+                </button>
+                <small *ngIf="descargandoBase">Preparando el Excel…</small>
+              </div>
             </ng-container>
+          </ng-container>
+
+          <div class="gb-nav">
+            <button mat-stroked-button (click)="irA(3)" [disabled]="ocupado"><mat-icon>arrow_back</mat-icon> Armado</button>
+            <span></span>
           </div>
         </div>
       </ng-container>
