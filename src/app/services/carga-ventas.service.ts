@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEvent, HttpParams } from '@angular/common/http';
-import { Observable, firstValueFrom } from 'rxjs';
+import { Observable, firstValueFrom, timeout } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { environment } from '../../environments/environment';
 
@@ -119,21 +119,27 @@ export class CargaVentasService {
     for (let b = 0; b < bloques.length; b++) {
       avance({ fase: 'subiendo', hechos: b, total: bloques.length });
       let r: any = null;
-      for (let intento = 1; ; intento++) {   // hasta 3 intentos por bloque (red / arranque en frío)
-        try { r = await firstValueFrom(this.http.post<any>(`${ruta}/lote`, { headers, rows: bloques[b] })); break; }
+      // Hasta 4 intentos por bloque (red / arranque en frío / reinicio del servidor). Cada intento
+      // espera como máximo 3 min: si el servidor se reinicia a mitad de la carga la petición
+      // nunca responde y antes la pantalla se quedaba cargando para siempre.
+      for (let intento = 1; ; intento++) {
+        try {
+          r = await firstValueFrom(this.http.post<any>(`${ruta}/lote`, { headers, rows: bloques[b] }).pipe(timeout(180_000)));
+          break;
+        }
         catch (e: any) {
-          if (intento >= 3 || (e?.status && e.status < 500)) {
-            const msg = e?.error?.message || 'Se cortó la conexión.';
+          if (intento >= 4 || (e?.status && e.status < 500)) {
+            const msg = e?.error?.message || (e?.name === 'TimeoutError' ? 'El servidor no respondió.' : 'Se cortó la conexión.');
             throw new Error(`Falló el bloque ${b + 1} de ${bloques.length}: ${msg} Lo ya guardado se conserva; vuelve a subir el archivo para completar.`);
           }
-          await new Promise(res => setTimeout(res, 3000 * intento));
+          await new Promise(res => setTimeout(res, 5000 * intento));
         }
       }
       for (const k of Object.keys(tot) as (keyof typeof tot)[]) tot[k] += Number(r?.[k]) || 0;
       if (b === 0 && Array.isArray(r?.faltan)) faltan = r.faltan;
     }
     avance({ fase: 'subiendo', hechos: bloques.length, total: bloques.length });
-    const fin = await firstValueFrom(this.http.post<any>(`${ruta}/fin`, { ...tot, archivo: archivo.name, cargado_por: cargadoPor }));
+    const fin = await firstValueFrom(this.http.post<any>(`${ruta}/fin`, { ...tot, archivo: archivo.name, cargado_por: cargadoPor }).pipe(timeout(60_000)));
     return tipo === 'primeras-cuotas'
       ? { success: true, filas: tot.filas, codigos: tot.codigos, reemplazados: tot.reemplazados, updated_at: fin?.updated_at ?? '' }
       : { success: true, filas: tot.filas, insertados: tot.insertados, actualizados: tot.actualizados, updated_at: fin?.updated_at ?? '', faltan };
