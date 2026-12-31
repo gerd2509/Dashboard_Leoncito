@@ -108,6 +108,29 @@ slides['siguientes'] = sec('siguientes', 'dark', '''<p class="eyebrow">Para defi
 <p><b>Sedes:</b> confirmar que aplica a todas las sedes Leoncito.</p>
 </div>''')
 
+slides['jefes-bono'] = sec('jefes-bono', 'light', '''<p class="eyebrow">Para jefes de tienda</p>
+<h2>Tu bono por las motos de aliados de tu sede</h2>
+<div class="jtiers">
+<div class="jt"><p class="q">Desde 10 motos</p><p class="m">S/ 20</p><p class="u">por moto</p></div>
+<div class="jt"><p class="q">Desde 15 motos</p><p class="m">S/ 35</p><p class="u">por moto</p></div>
+<div class="jt t3"><p class="q">Desde 20 motos</p><p class="m">S/ 50</p><p class="u">por moto</p></div>
+</div>
+<div class="aliados"><p class="tag">Cuentan</p><span class="al">Global Go</span><span class="al">Efectiva</span><span class="al">Alfin</span>
+<p class="tag" style="margin-left:40px">No cuentan</p><span class="al no">Créditos propios</span></div>
+<p class="note">Se cuentan las motos de aliados vendidas por toda la sede en el mes; el tramo alcanzado paga <b>todas</b> las motos.</p>''' + FOOT,
+ 'Con menos de 10 motos de aliados en el mes no hay bono. Las motos se cuentan al cierre del mes, como para los vendedores.')
+
+slides['jefes-ejemplos'] = sec('jefes-ejemplos', 'light', '''<p class="eyebrow">Para jefes de tienda · Ejemplos</p>
+<h2>¿Cuánto gana el jefe de tienda?</h2>
+<table class="cases jx">
+<tr><th>Motos de aliados de la sede en el mes</th><th>Tramo</th><th>Bono del jefe</th></tr>
+<tr><td>8 motos</td><td>No llega a 10</td><td><b>S/ 0</b></td></tr>
+<tr><td>12 motos</td><td>S/ 20 por moto</td><td><b>S/ 240</b></td></tr>
+<tr><td>17 motos</td><td>S/ 35 por moto</td><td><b>S/ 595</b></td></tr>
+<tr><td>22 motos</td><td>S/ 50 por moto</td><td><b>S/ 1,100</b></td></tr>
+</table>
+<p class="note">Una sede con 20 motos de aliados y 6 de crédito propio cuenta 20: <b>S/ 1,000</b>.</p>''' + FOOT)
+
 slides['cierre'] = sec('cierre', 'dark cover leo', f'''<div class="cover-txt">
 <p class="eyebrow">Leoncito · Categorías por motos</p>
 <h1 class="largo">Cada moto cuenta</h1>
@@ -115,7 +138,7 @@ slides['cierre'] = sec('cierre', 'dark cover leo', f'''<div class="cover-txt">
 </div>
 <div class="cover-art leo-badges">{badge_svg('turbo', 340, 'Insignia Turbo')}</div>''')
 
-order = ['cover', 'objetivo', 'niveles', 'insignias', 'conteo', 'ejemplos', 'panel', 'standby', 'siguientes', 'cierre']
+order = ['cover', 'objetivo', 'niveles', 'insignias', 'conteo', 'ejemplos', 'panel', 'standby', 'siguientes', 'jefes-bono', 'jefes-ejemplos', 'cierre']
 for k, v in slides.items():
     with open(os.path.join(S, k + '.html'), 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(v)
@@ -139,7 +162,8 @@ deck = {"v": 5, "createdOnFiles": {"v": 1, "at": "2026-12-31T21:37:51Z"}, "lists
         "title": "Leoncito · Categorías por motos", "order": order, "cover": "cover",
         "sections": {"s1": {"description": "Qué es y niveles", "start": "cover"},
                      "s2": {"description": "Cómo se cuenta, ejemplos y Mi Panel", "start": "conteo"},
-                     "s3": {"description": "En espera y próximos pasos", "start": "standby"}},
+                     "s3": {"description": "En espera y próximos pasos", "start": "standby"},
+                     "s4": {"description": "Para jefes de tienda: bono por motos de aliados", "start": "jefes-bono"}},
         "faces": {"figtree": {"family": "Figtree", "href": "https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"}},
         "designSystems": []}
 with open(os.path.join(P, 'deck.json'), 'w', encoding='utf-8', newline='\n') as fh:

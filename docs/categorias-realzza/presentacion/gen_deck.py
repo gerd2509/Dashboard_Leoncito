@@ -701,29 +701,6 @@ slides['pendientes'] = sec('pendientes', 'dark', '''<p class="eyebrow">Resumen</
 <p><b>Inicio:</b> 2 de enero de 2027. Primer cierre a inicios de febrero.</p>
 </div>''', 'Siguen en evaluación otros beneficios: prioridad de descanso, vale de combustible y prioridad de leads.')
 
-slides['jefes-bono'] = sec('jefes-bono', 'light', '''<p class="eyebrow">Para jefes de tienda</p>
-<h2>Tu bono por las motos de aliados de tu tienda</h2>
-<div class="jtiers">
-<div class="jt"><p class="q">Desde 10 motos</p><p class="m">S/ 20</p><p class="u">por moto</p></div>
-<div class="jt"><p class="q">Desde 15 motos</p><p class="m">S/ 35</p><p class="u">por moto</p></div>
-<div class="jt t3"><p class="q">Desde 20 motos</p><p class="m">S/ 50</p><p class="u">por moto</p></div>
-</div>
-<div class="aliados"><p class="tag">Cuentan</p><span class="al">Global Go</span><span class="al">Efectiva</span><span class="al">Alfin</span>
-<p class="tag" style="margin-left:40px">No cuentan</p><span class="al no">Créditos propios</span></div>
-<p class="note">Se cuentan las motos de aliados vendidas por toda la tienda en el mes; el tramo alcanzado paga <b>todas</b> las motos.</p>''' + FOOT,
- 'Con menos de 10 motos de aliados en el mes no hay bono. Las motos se cuentan al cierre del mes, como para los vendedores.')
-
-slides['jefes-ejemplos'] = sec('jefes-ejemplos', 'light', '''<p class="eyebrow">Para jefes de tienda · Ejemplos</p>
-<h2>¿Cuánto gana el jefe de tienda?</h2>
-<table class="cases jx">
-<tr><th>Motos de aliados de la tienda en el mes</th><th>Tramo</th><th>Bono del jefe</th></tr>
-<tr><td>8 motos</td><td>No llega a 10</td><td><b>S/ 0</b></td></tr>
-<tr><td>12 motos</td><td>S/ 20 por moto</td><td><b>S/ 240</b></td></tr>
-<tr><td>17 motos</td><td>S/ 35 por moto</td><td><b>S/ 595</b></td></tr>
-<tr><td>22 motos</td><td>S/ 50 por moto</td><td><b>S/ 1,100</b></td></tr>
-</table>
-<p class="note">Una tienda con 20 motos de aliados y 6 de crédito propio cuenta 20: <b>S/ 1,000</b>.</p>''' + FOOT)
-
 slides['cierre'] = sec('cierre', 'dark cover ruge', f'''<div class="cover-txt">
 <p class="eyebrow">Ruge Realzza · Verano Salvaje</p>
 <h1 class="largo">Este verano, que se escuche tu rugido</h1>
@@ -732,7 +709,7 @@ slides['cierre'] = sec('cierre', 'dark cover ruge', f'''<div class="cover-txt">
 <div class="portada">{ri('leon-moto-nitro-anim', 'pm', 'León Realzza en su moto Nitro', 800, 450)}</div>''')
 
 order = ['cover', 'foco12', 'foco-estados', 'foco-abre', 'objetivo', 'temporadas', 'dos', 'tiendas', 'condiciones', 'niveles-ventas', 'niveles-motos', 'nota', 'gestion', 'publicaciones', 'publicaciones-impacto', 'regla', 'si-falta', 'ambas', 'reglas',
-         'bonos-categorias', 'beneficios', 'vista', 'panel-chiclayo', 'panel-piura-lima', 'panel-ganar', 'reconocimiento', 'mis-insignias', 'diploma', 'mascotas', 'leones-ventas', 'leones-motos', 'cub-ventas', 'cub-motos', 'cub-combo', 'cub-matriz', 'insignias', 'cronograma', 'pendientes', 'jefes-bono', 'jefes-ejemplos', 'cierre']
+         'bonos-categorias', 'beneficios', 'vista', 'panel-chiclayo', 'panel-piura-lima', 'panel-ganar', 'reconocimiento', 'mis-insignias', 'diploma', 'mascotas', 'leones-ventas', 'leones-motos', 'cub-ventas', 'cub-motos', 'cub-combo', 'cub-matriz', 'insignias', 'cronograma', 'pendientes', 'cierre']
 
 for k, v in slides.items():
     with open(os.path.join(S, k + '.html'), 'w', encoding='utf-8', newline='\n') as fh:
@@ -747,8 +724,7 @@ deck = {"v": 5, "createdOnFiles": {"v": 1, "at": "2026-12-17T16:30:15Z"}, "lists
                      "s3": {"description": "Cómo se define la categoría, reglas y bonos", "start": "regla"},
                      "s6": {"description": "Mi Panel: avance, reconocimiento, insignias y diploma", "start": "vista"},
                      "s4": {"description": "Identidad: leones e insignias", "start": "mascotas"},
-                     "s5": {"description": "Cronograma y resumen", "start": "cronograma"},
-                     "s7": {"description": "Para jefes de tienda: bono por motos de aliados", "start": "jefes-bono"}},
+                     "s5": {"description": "Cronograma y resumen", "start": "cronograma"}},
         "faces": {"figtree": {"family": "Figtree", "href": "https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"}},
         "designSystems": []}
 with open(os.path.join(P, 'deck.json'), 'w', encoding='utf-8', newline='\n') as fh:
