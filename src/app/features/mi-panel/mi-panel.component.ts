@@ -31,6 +31,7 @@ import { MisAgendamientosComponent, ResumenAgenda } from './mis-agendamientos/mi
 import { MisExpedientesComponent } from './mis-expedientes/mis-expedientes.component';
 import { MisPublicacionesComponent } from './mis-publicaciones/mis-publicaciones.component';
 import { cuentaOperacion } from '../../shared/cierre-mes';
+import { claveBonoRz } from '../../shared/bonos-realzza';
 
 @Component({
   selector: 'app-mi-panel',
@@ -1053,8 +1054,15 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     const [ay, am] = (this.sueldoMesSel || '').split('-').map(Number);
     if (!ay || !am) { this.montoVendidoMes = this.comisionVentas = this.motosGlobal = this.pagoMotos = 0; this.totalGanar = this.sueldoBase; return; }
 
+    // Realzza (nov-2026+): mismo criterio que Pago de Bonos (shared/bonos-realzza.ts). Las
+    // ventas que vienen de Call (tipo base CALL) se pagan en la fila CALL, no al vendedor
+    // de la tienda: no suman a su comisión, y su NC tampoco le resta.
+    const excluirCall = !this.esCallSueldo && (ay > 2026 || (ay === 2026 && am >= 11));
+    const vaACall = (r: any) => excluirCall && claveBonoRz(r.vendedor, r.tipo_base,
+      new Date(+r.anio_cv, (+r.mes_cv || 1) - 1, +r.dia_cv || 1)) === 'CALL';
     let monto = 0;
     for (const r of [...this.todas, ...this.todasRzDerivadas]) {
+      if (vaACall(r)) continue;
       const m = Number(r.monto_consolidado || 0);
       if (Number(r.anio_cv) === ay && Number(r.mes_cv) === am) monto += m;
       if (this.esReductor(r) && Number(r.anio_af) === ay && Number(r.mes_af) === am) monto -= m;
