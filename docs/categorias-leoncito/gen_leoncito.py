@@ -30,10 +30,10 @@ slides['cover'] = sec('cover', 'dark cover leo', f'''<div class="cover-txt">
 <h1>Categorías por motos</h1>
 <p class="lead">Cada moto te acerca al siguiente nivel</p>
 <p class="sub">Arranque · Aceleración · Turbo · Nitro</p>
-<p class="meta">Propuesta · Fecha de inicio por definir</p>
+<p class="meta">Inicia el 2 de enero de 2027</p>
 </div>
 <div class="cover-art leo-badges">{badge_svg('nitro', 380, 'Insignia Nitro')}</div>''',
- 'Propuesta para las sedes Leoncito. Solo la categoría por motos; la parte de gestión queda en espera.')
+ 'Propuesta para las sedes Leoncito. Inicia el sábado 2 de enero de 2027, igual que Realzza (el 1 es feriado). Solo la categoría por motos; la parte de gestión queda en espera.')
 
 slides['objetivo'] = sec('objetivo', 'light', '''<p class="eyebrow">Por qué</p>
 <h2>Reconocer a quien vende motos</h2>
@@ -103,7 +103,7 @@ slides['siguientes'] = sec('siguientes', 'dark', '''<p class="eyebrow">Para defi
 <h2>Próximos pasos</h2>
 <div class="rules dark-rules">
 <p><b>Cortes y bonos:</b> confirmar si se usan los de Realzza (5, 8, 11 y 15 motos; S/ 100 a 500).</p>
-<p><b>Inicio:</b> fijar el mes en que arranca.</p>
+<p><b>Inicio:</b> 2 de enero de 2027, igual que Realzza. Primer cierre a inicios de febrero.</p>
 <p><b>Gestión y evaluación:</b> decidir si se suman más adelante.</p>
 <p><b>Sedes:</b> confirmar que aplica a todas las sedes Leoncito.</p>
 </div>''')
@@ -140,8 +140,7 @@ deck = {"v": 5, "createdOnFiles": {"v": 1, "at": "2026-12-31T21:37:51Z"}, "lists
         "sections": {"s1": {"description": "Qué es y niveles", "start": "cover"},
                      "s2": {"description": "Cómo se cuenta, ejemplos y Mi Panel", "start": "conteo"},
                      "s3": {"description": "En espera y próximos pasos", "start": "standby"}},
-        "faces": {"oswald": {"family": "Oswald", "href": "https://fonts.googleapis.com/css2?family=Oswald:wght@400..700&display=swap"},
-                  "dm-sans": {"family": "DM Sans", "href": "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap"}},
+        "faces": {"figtree": {"family": "Figtree", "href": "https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"}},
         "designSystems": []}
 with open(os.path.join(P, 'deck.json'), 'w', encoding='utf-8', newline='\n') as fh:
     json.dump(deck, fh, ensure_ascii=False, indent=1)

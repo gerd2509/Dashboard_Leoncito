@@ -243,6 +243,7 @@ def ri(k, cls, alt, w, h):
 
 # ---------------- DECK ----------------
 FOOT = '<p class="foot">Ruge Realzza · Temporada 1: Verano Salvaje</p>'
+MODELO_F = '<p class="foot">Ejemplos con datos ficticios · Foco 12 · Ruge Realzza</p>'
 
 def sec(id_, cls, body, notes=''):
     a = f'<aside>{notes}</aside>' if notes else ''
@@ -259,6 +260,39 @@ slides['cover'] = sec('cover', 'dark cover ruge', f'''<div class="cover-txt">
 </div>
 <div class="portada">{ri('leon-corona-diamante-anim', 'pl', 'León Realzza con corona de diamantes', 461, 820)}</div>''',
  'El 1 de enero es feriado: por eso la temporada inicia el sábado 2. Presentación para vendedores y jefes de tienda.')
+
+slides['foco12'] = sec('foco12', 'dark', '''<p class="eyebrow">Lo principal · Foco 12</p>
+<h2>Foco 12: así se mide tu mes</h2>
+<div class="f12">
+<div class="n a"><p class="v">12</p><h3>motos al mes</h3><p>La meta mínima: llegar es estar EN FOCO.</p></div>
+<div class="n"><p class="v">90<small>%</small></p><h3>de gestión</h3><p>Llamadas, agendamientos, Market Place, KOMMO y 2 publicaciones diarias.</p></div>
+<div class="n"><p class="v">1–5</p><h3>nota semanal</h3><p>Tu jefe te evalúa cada semana en 5 puntos.</p></div>
+</div>
+<div class="ritmo3"><div class="r"><b>3</b><span>motos por semana llevan a 12 en el mes</span></div><div class="r"><b>1</b><span>moto cada dos días laborables</span></div><div class="r"><b>90%</b><span>de gestión llena tu embudo para lograrlo</span></div></div>''', 'Foco 12 es la base de todo: los mismos tres números que mide Evaluación de vendedores. Sobre esa base se ganan las categorías de Ruge Realzza.')
+
+slides['foco-estados'] = sec('foco-estados', 'light', '''<p class="eyebrow">Foco 12 · Motos</p>
+<h2>12 motos al mes te ponen EN FOCO</h2>
+<div class="focos">
+<div class="fr"><p class="who">Vendedor A · 14 motos</p><div class="tr"><i style="width:93%;background:#17845f"></i><span class="goal" style="left:80%"></span></div><p class="st"><span class="pill p-ok">EN FOCO</span></p></div>
+<div class="fr"><p class="who">Vendedor B · 7 motos</p><div class="tr"><i style="width:47%;background:#d9822b"></i><span class="goal" style="left:80%"></span></div><p class="st"><span class="pill p-mid">FUERA DE FOCO · faltan 5</span></p></div>
+<div class="fr"><p class="who">Vendedor C · 2 motos</p><div class="tr"><i style="width:13%;background:#b3261e"></i><span class="goal" style="left:80%"></span></div><p class="st"><span class="pill p-bad">ALERTA CRÍTICA</span></p></div>
+</div>
+<div class="facts tight">
+<p>La línea roja punteada es la meta de 12. Cuentan todas las motos a tu nombre, al cierre del mes.</p>
+<p><b>3 motos por semana</b> llevan a 12 en el mes. El sistema te muestra la brecha, tu proyección y el ritmo que necesitas.</p>
+</div>''' + MODELO_F, 'Ejemplos para explicar los estados; no son personas reales.')
+
+slides['foco-abre'] = sec('foco-abre', 'light', '''<p class="eyebrow">De Foco 12 a Ruge Realzza</p>
+<h2>Foco 12 es la base; las categorías son el premio</h2>
+<div class="puerta">
+<div class="pz base"><p class="tag">La base · Foco 12</p><h3>Lo que se mide cada mes</h3>
+<ul><li>Meta de 12 motos: EN FOCO</li><li>Gestión diaria de 90% o más</li><li>Nota semanal de tu jefe</li></ul></div>
+<div class="flecha">→</div>
+<div class="pz cat"><p class="tag">El premio · Ruge Realzza</p><h3>Categorías y bonos</h3>
+<ul><li>Ventas: Bronce a Diamante (Chiclayo)</li><li>Motos: Arranque a Nitro</li><li>Bono de S/ 100 a S/ 500 por categoría</li></ul></div>
+</div>
+<p class="note">Con la misma gestión y la misma nota de Foco 12 se abren tus categorías: <b>sin gestión de 90% no hay categoría</b>.</p>''' + FOOT,
+ 'La gestión y la nota que pide cada categoría son las mismas de Foco 12. Por eso Foco 12 es lo principal: es la puerta de entrada.')
 
 slides['objetivo'] = sec('objetivo', 'light', '''<p class="eyebrow">Por qué</p>
 <h2>Reconocer a quien vende, gestiona y se prepara</h2>
@@ -667,6 +701,29 @@ slides['pendientes'] = sec('pendientes', 'dark', '''<p class="eyebrow">Resumen</
 <p><b>Inicio:</b> 2 de enero de 2027. Primer cierre a inicios de febrero.</p>
 </div>''', 'Siguen en evaluación otros beneficios: prioridad de descanso, vale de combustible y prioridad de leads.')
 
+slides['jefes-bono'] = sec('jefes-bono', 'light', '''<p class="eyebrow">Para jefes de tienda</p>
+<h2>Tu bono por las motos de aliados de tu tienda</h2>
+<div class="jtiers">
+<div class="jt"><p class="q">Desde 10 motos</p><p class="m">S/ 20</p><p class="u">por moto</p></div>
+<div class="jt"><p class="q">Desde 15 motos</p><p class="m">S/ 35</p><p class="u">por moto</p></div>
+<div class="jt t3"><p class="q">Desde 20 motos</p><p class="m">S/ 50</p><p class="u">por moto</p></div>
+</div>
+<div class="aliados"><p class="tag">Cuentan</p><span class="al">Global Go</span><span class="al">Efectiva</span><span class="al">Alfin</span>
+<p class="tag" style="margin-left:40px">No cuentan</p><span class="al no">Créditos propios</span></div>
+<p class="note">Se cuentan las motos de aliados vendidas por toda la tienda en el mes; el tramo alcanzado paga <b>todas</b> las motos.</p>''' + FOOT,
+ 'Con menos de 10 motos de aliados en el mes no hay bono. Las motos se cuentan al cierre del mes, como para los vendedores.')
+
+slides['jefes-ejemplos'] = sec('jefes-ejemplos', 'light', '''<p class="eyebrow">Para jefes de tienda · Ejemplos</p>
+<h2>¿Cuánto gana el jefe de tienda?</h2>
+<table class="cases jx">
+<tr><th>Motos de aliados de la tienda en el mes</th><th>Tramo</th><th>Bono del jefe</th></tr>
+<tr><td>8 motos</td><td>No llega a 10</td><td><b>S/ 0</b></td></tr>
+<tr><td>12 motos</td><td>S/ 20 por moto</td><td><b>S/ 240</b></td></tr>
+<tr><td>17 motos</td><td>S/ 35 por moto</td><td><b>S/ 595</b></td></tr>
+<tr><td>22 motos</td><td>S/ 50 por moto</td><td><b>S/ 1,100</b></td></tr>
+</table>
+<p class="note">Una tienda con 20 motos de aliados y 6 de crédito propio cuenta 20: <b>S/ 1,000</b>.</p>''' + FOOT)
+
 slides['cierre'] = sec('cierre', 'dark cover ruge', f'''<div class="cover-txt">
 <p class="eyebrow">Ruge Realzza · Verano Salvaje</p>
 <h1 class="largo">Este verano, que se escuche tu rugido</h1>
@@ -674,8 +731,8 @@ slides['cierre'] = sec('cierre', 'dark cover ruge', f'''<div class="cover-txt">
 </div>
 <div class="portada">{ri('leon-moto-nitro-anim', 'pm', 'León Realzza en su moto Nitro', 800, 450)}</div>''')
 
-order = ['cover', 'objetivo', 'temporadas', 'dos', 'tiendas', 'condiciones', 'niveles-ventas', 'niveles-motos', 'nota', 'gestion', 'publicaciones', 'publicaciones-impacto', 'regla', 'si-falta', 'ambas', 'reglas',
-         'bonos-categorias', 'beneficios', 'vista', 'panel-chiclayo', 'panel-piura-lima', 'panel-ganar', 'reconocimiento', 'mis-insignias', 'diploma', 'mascotas', 'leones-ventas', 'leones-motos', 'cub-ventas', 'cub-motos', 'cub-combo', 'cub-matriz', 'insignias', 'cronograma', 'pendientes', 'cierre']
+order = ['cover', 'foco12', 'foco-estados', 'foco-abre', 'objetivo', 'temporadas', 'dos', 'tiendas', 'condiciones', 'niveles-ventas', 'niveles-motos', 'nota', 'gestion', 'publicaciones', 'publicaciones-impacto', 'regla', 'si-falta', 'ambas', 'reglas',
+         'bonos-categorias', 'beneficios', 'vista', 'panel-chiclayo', 'panel-piura-lima', 'panel-ganar', 'reconocimiento', 'mis-insignias', 'diploma', 'mascotas', 'leones-ventas', 'leones-motos', 'cub-ventas', 'cub-motos', 'cub-combo', 'cub-matriz', 'insignias', 'cronograma', 'pendientes', 'jefes-bono', 'jefes-ejemplos', 'cierre']
 
 for k, v in slides.items():
     with open(os.path.join(S, k + '.html'), 'w', encoding='utf-8', newline='\n') as fh:
@@ -685,14 +742,14 @@ for k, v in slides.items():
 deck = {"v": 5, "createdOnFiles": {"v": 1, "at": "2026-12-17T16:30:15Z"}, "lists": "css",
         "format": {"v": 1, "shared": ["project/deck.css"]},
         "title": "Ruge Realzza · Temporada 1: Verano Salvaje", "order": order, "cover": "cover",
-        "sections": {"s1": {"description": "Qué son las categorías y por qué", "start": "cover"},
+        "sections": {"s1": {"description": "Foco 12, la base, y por qué las categorías", "start": "cover"},
                      "s2": {"description": "Cómo se gana: condiciones, niveles, nota y gestión", "start": "condiciones"},
                      "s3": {"description": "Cómo se define la categoría, reglas y bonos", "start": "regla"},
                      "s6": {"description": "Mi Panel: avance, reconocimiento, insignias y diploma", "start": "vista"},
                      "s4": {"description": "Identidad: leones e insignias", "start": "mascotas"},
-                     "s5": {"description": "Cronograma y resumen", "start": "cronograma"}},
-        "faces": {"oswald": {"family": "Oswald", "href": "https://fonts.googleapis.com/css2?family=Oswald:wght@400..700&display=swap"},
-                  "dm-sans": {"family": "DM Sans", "href": "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap"}},
+                     "s5": {"description": "Cronograma y resumen", "start": "cronograma"},
+                     "s7": {"description": "Para jefes de tienda: bono por motos de aliados", "start": "jefes-bono"}},
+        "faces": {"figtree": {"family": "Figtree", "href": "https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"}},
         "designSystems": []}
 with open(os.path.join(P, 'deck.json'), 'w', encoding='utf-8', newline='\n') as fh:
     json.dump(deck, fh, ensure_ascii=False, indent=1)

@@ -12,7 +12,7 @@ def loc(m):
     return uri(f if os.path.exists(f) else f'{L}/scenes/_{k}_070.webp')
 JS = """<script>onload=()=>{const R=[],S=document.querySelector('section');S.querySelectorAll('*').forEach(e=>{if(e.parentElement.closest('svg'))return;const r=e.getBoundingClientRect();if(r.right>1921||r.bottom>1081||r.left<-1||(e.clientWidth>0&&e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).display!='inline'))R.push((e.className.baseVal||e.className||e.tagName)+':'+[r.left,r.top,r.right,r.bottom].map(Math.round))});
 const f=S.querySelector('.foot'),t=f?f.getBoundingClientRect().top-8:1000;let m=0;[...S.children].forEach(e=>{if(e!==f&&!e.matches('.conf'))m=Math.max(m,e.getBoundingClientRect().bottom)});if(m>t)R.push('PISA '+Math.round(m)+'>'+Math.round(t));document.title=JSON.stringify(R)}</script>"""
-HEAD = '<html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400..700&family=DM+Sans:wght@400;600;700&display=swap"><link rel="stylesheet" href="../project/deck.css"><style>body{margin:0}section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden}*{animation:none!important}</style></head><body>'
+HEAD = '<html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap"><link rel="stylesheet" href="../project/deck.css"><style>body{margin:0}section{width:1920px;height:1080px;box-sizing:border-box;position:relative;overflow:hidden}*{animation:none!important}</style></head><body>'
 def one(s):
     h = open(f'{P}/slides/{s}.html', encoding='utf-8').read()
     h = re.sub(r'<aside>.*?</aside>', '', re.sub(r'/_blob/([0-9a-f]{32})', loc, h), flags=re.S)
