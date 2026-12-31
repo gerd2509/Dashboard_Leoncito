@@ -13,7 +13,7 @@ export interface PublicacionMp {
   vencida: boolean;        // pendiente de un día anterior
 }
 export interface EquipoPublicaciones { asesor: string; tienda: string; subidas: number; validas: number; pendientes: number; rechazadas: number; }
-export interface MisPublicaciones { hoy: string; desde: string; meta: number; rows: PublicacionMp[]; }
+export interface MisPublicaciones { hoy: string; desde: string; meta: number; rows: PublicacionMp[]; /** tienda con vista previa antes del inicio (no cuenta) */ vistaPrevia?: boolean; }
 export interface ControlPublicaciones extends MisPublicaciones { fecha: string; motivos: string[]; equipo: EquipoPublicaciones[]; }
 
 /** Día en que empieza (= DESDE de _publicaciones.js). */

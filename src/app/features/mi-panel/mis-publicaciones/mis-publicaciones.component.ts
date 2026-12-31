@@ -26,6 +26,7 @@ import {
     </button>
 
     <div class="mpub-body" *ngIf="abierto">
+      <p class="mpub-previa" *ngIf="vistaPrevia"><mat-icon>visibility</mat-icon> <span><b>Vista previa.</b> Puedes probarla desde ya; empieza a contar en tu gestión el {{ dia(desde) }}.</span></p>
       <p class="mpub-nota"><mat-icon>info</mat-icon> Sube la captura de cada publicación de hoy. En la captura debe verse
         <b>la hora del celular</b> y el <b>«Publicado hace…»</b> de Market Place. Tu jefe la valida en el día; solo las válidas suman a tu gestión.</p>
 
@@ -77,6 +78,7 @@ import {
   .mpub-chev { color: #90a4ae; transition: transform .25s; flex: none; }
   .mpub.open .mpub-chev { transform: rotate(180deg); }
   .mpub-body { padding: 0 18px 18px; }
+  .mpub-previa { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; background: #EEF5FF; color: #1A5FAD; font-size: 13px; }
   .mpub-nota { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; font-size: 12.5px; color: #5d748b; }
   .mpub-nota mat-icon { font-size: 18px; width: 18px; height: 18px; color: #1A5FAD; flex: none; }
   .mpub-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
@@ -117,12 +119,13 @@ export class MisPublicacionesComponent implements OnInit {
   hoy = '';
   desde = '';
   meta = 2;
+  vistaPrevia = false;
   filas: PublicacionMp[] = [];
   readonly dia = diaPub;
   readonly hora = horaDe;
 
   /** Empieza el 2-ene-2027: antes la sección no se muestra si no hay nada. */
-  get mostrar(): boolean { return !!this.error || this.filas.length > 0 || (!!this.hoy && this.hoy >= this.desde); }
+  get mostrar(): boolean { return !!this.error || this.vistaPrevia || this.filas.length > 0 || (!!this.hoy && this.hoy >= this.desde); }
   get deHoy(): PublicacionMp[] { return this.filas.filter(f => f.fecha === this.hoy); }
   get activasHoy(): PublicacionMp[] { return this.deHoy.filter(f => f.estado !== 'NO_VALIDA'); }
   get anteriores(): PublicacionMp[] { return this.filas.filter(f => f.fecha !== this.hoy); }
@@ -133,7 +136,7 @@ export class MisPublicacionesComponent implements OnInit {
     this.cargando = true;
     this.error = '';
     this.srv.mias().subscribe({
-      next: (r) => { this.hoy = r.hoy; this.desde = r.desde; this.meta = r.meta; this.filas = r.rows || []; this.cargando = false; },
+      next: (r) => { this.hoy = r.hoy; this.desde = r.desde; this.meta = r.meta; this.vistaPrevia = !!r.vistaPrevia; this.filas = r.rows || []; this.cargando = false; },
       error: () => { this.error = 'No se pudieron cargar tus publicaciones.'; this.cargando = false; },
     });
   }
