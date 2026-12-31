@@ -57,7 +57,7 @@ interface Fila {
 }
 
 /** Gestión del mes ya indexada por asesor + horarios de Chiclayo. */
-interface DatosGestion { porAsesor: Map<string, Map<string, RealGestion>>; reglas: HorarioReglas | null; cambios: HorarioCambio[]; }
+interface DatosGestion { porAsesor: Map<string, Map<string, RealGestion>>; pendPub: Map<string, number>; reglas: HorarioReglas | null; cambios: HorarioCambio[]; }
 const normNombre = (v: string) => (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -578,12 +578,14 @@ export class EvaluacionVendedorComponent implements OnInit {
         lastValueFrom(this.horarios.obtenerCambios(sede, this.anio, this.mes)).catch(e => { console.error(e); return [] as HorarioCambio[]; }),
       ]);
       const porAsesor = new Map<string, Map<string, RealGestion>>();
+      const pendPub = new Map<string, number>();   // `${asesor}|${fecha}` → publicaciones sin revisar
       for (const r of rows || []) {
         const k = normNombre(r.asesor);
         if (!porAsesor.has(k)) porAsesor.set(k, new Map());
-        porAsesor.get(k)!.set(r.fecha, { llamadas: r.llamadas || 0, agenda: r.agenda || 0, market: r.market || 0, kommo: r.kommo || 0 });
+        porAsesor.get(k)!.set(r.fecha, { llamadas: r.llamadas || 0, agenda: r.agenda || 0, market: r.market || 0, kommo: r.kommo || 0, publicaciones: r.publicaciones || 0 });
+        if (r.publicacionesPend) pendPub.set(`${k}|${r.fecha}`, r.publicacionesPend);
       }
-      return { porAsesor, reglas, cambios: cambios || [] };
+      return { porAsesor, pendPub, reglas, cambios: cambios || [] };
     } catch (e) { console.error(e); return null; }
   }
 
@@ -604,7 +606,7 @@ export class EvaluacionVendedorComponent implements OnInit {
       const laborable = tienda === 'REALZZA' && d.reglas
         ? estadoDiaAsesor(vendedor, new Date(this.anio, this.mes - 1, dia), d.reglas, d.cambios) === 'trabaja'
         : laborableSinHorario(fecha, real);
-      dias.push({ fecha, laborable, real });
+      dias.push({ fecha, laborable, real, pendPub: d.pendPub.get(`${normNombre(vendedor)}|${fecha}`) || 0 });
     }
     return calcularGestionMes(dias, hoy, manejaKommo(vendedor));
   }

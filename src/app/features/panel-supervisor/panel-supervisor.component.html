@@ -161,6 +161,9 @@
         <p class="nota">Las letras son los días de la semana: el check indica que ese día se anotó seguimiento al asesor.</p>
       </section>
 
+      <!-- ── Publicaciones en Market Place: capturas de los asesores, para validar en el día ── -->
+      <app-publicaciones-control *ngIf="tab === 'publicaciones'" [tienda]="t.tienda"></app-publicaciones-control>
+
       <!-- ── Expedientes de motos: lo marcado por los asesores, para verificar ── -->
       <app-expedientes-control *ngIf="tab === 'expedientes'" [tienda]="t.tienda"></app-expedientes-control>
 

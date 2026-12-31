@@ -68,6 +68,9 @@
     <!-- ══════════ MIS AGENDAMIENTOS — hoy / atrasados / próximos (Realzza y Call) ══════════ -->
     <app-mis-agendamientos *ngIf="esRealzza || esCall" (resumen)="onResumenAgenda($event)" (registrado)="cargarGestiones()"></app-mis-agendamientos>
 
+    <!-- Publicaciones en Market Place (Realzza): 2 capturas al día; las valida el jefe de tienda -->
+    <app-mis-publicaciones *ngIf="esRealzza"></app-mis-publicaciones>
+
     <!-- Expedientes de motos (Realzza): pasos que marca el asesor; los verifica el jefe de tienda -->
     <app-mis-expedientes *ngIf="esRealzza"></app-mis-expedientes>
 

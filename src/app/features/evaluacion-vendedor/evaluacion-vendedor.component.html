@@ -87,7 +87,7 @@
           <th *ngFor="let v of variables" [title]="v.label">{{ v.corto }}</th>
           <th>Prom.</th>
           <th *ngIf="semanasMes.length" title="Ruge Realzza: promedio de las notas semanales y semanas evaluadas">Nota<br>semanal</th>
-          <th [title]="'Promedio de los días laborables: ' + metasGestion.llamadas + ' llamadas, ' + metasGestion.agenda + ' agendamientos, ' + metasGestion.market + ' market place y ' + metasGestion.kommo + ' KOMMO al día. La llave es ' + llaveGestion + ' %.'">Gestión<br>del mes</th>
+          <th [title]="'Promedio de los días laborables: ' + metasGestion.llamadas + ' llamadas, ' + metasGestion.agenda + ' agendamientos, ' + metasGestion.market + ' market place, ' + metasGestion.kommo + ' KOMMO y ' + metasGestion.publicaciones + ' publicaciones en Market Place validadas al día. La llave es ' + llaveGestion + ' %.'">Gestión<br>del mes</th>
           <th>Seguimiento<br>diario</th>
           <th></th>
         </tr>
@@ -199,6 +199,7 @@
                   <td *ngFor="let a of ambitosGestion">
                     <ng-container *ngIf="g.metas[a.k].aplica; else na">
                       <span [class.ok]="d.real[a.k] >= metasGestion[a.k]">{{ d.real[a.k] }}</span>
+                      <small class="gm-pend" *ngIf="a.k === 'publicaciones' && d.pendPub" title="Capturas que la jefatura aún no revisa: suman cuando las valide">+{{ d.pendPub }} por revisar</small>
                     </ng-container>
                     <ng-template #na><span class="gm-na">—</span></ng-template>
                   </td>

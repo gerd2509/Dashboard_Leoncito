@@ -210,5 +210,6 @@ div.kpi { cursor: default; }
 .gm-tabla .ok { color: #17845F; font-weight: 800; }
 .gm-tag { font-size: 10px; font-weight: 700; background: #EEF1F5; color: #5B6475; border-radius: 8px; padding: 1px 6px; margin-left: 4px; }
 .gm-na { color: #C2C8D2; }
+.gm-pend { display: block; font-size: 10px; color: #B45309; white-space: nowrap; }
 @media (max-width: 700px) { .gm-metas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media print { .gm-tabla-wrap { max-height: none; overflow: visible; } }

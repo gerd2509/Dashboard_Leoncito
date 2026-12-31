@@ -29,11 +29,12 @@ import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { LionIconComponent } from '../../shared/lion-icon/lion-icon.component';
 import { MisAgendamientosComponent, ResumenAgenda } from './mis-agendamientos/mis-agendamientos.component';
 import { MisExpedientesComponent } from './mis-expedientes/mis-expedientes.component';
+import { MisPublicacionesComponent } from './mis-publicaciones/mis-publicaciones.component';
 import { cuentaOperacion } from '../../shared/cierre-mes';
 
 @Component({
   selector: 'app-mi-panel',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, SkeletonComponent, LionIconComponent, MisAgendamientosComponent, MisExpedientesComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, SkeletonComponent, LionIconComponent, MisAgendamientosComponent, MisExpedientesComponent, MisPublicacionesComponent],
   templateUrl: './mi-panel.component.html',
   styleUrl: './mi-panel.component.css',
 })

@@ -115,7 +115,11 @@ export interface MotosVendedor {
 }
 
 /** Gestión de un asesor en un día (GET /ruge/gestion-mes). */
-export interface GestionDiaAsesor { fecha: string; asesor: string; llamadas: number; agenda: number; market: number; kommo: number; }
+export interface GestionDiaAsesor {
+  fecha: string; asesor: string; llamadas: number; agenda: number; market: number; kommo: number;
+  /** publicaciones en Market Place validadas (tope 2) y las que aún no revisa la jefatura */
+  publicaciones?: number; publicacionesPend?: number;
+}
 
 /** Evaluación y Plan de Desarrollo por Vendedor — Realzza. */
 
