@@ -32,6 +32,7 @@ import { MisExpedientesComponent } from './mis-expedientes/mis-expedientes.compo
 import { MisPublicacionesComponent } from './mis-publicaciones/mis-publicaciones.component';
 import { cuentaOperacion } from '../../shared/cierre-mes';
 import { claveBonoRz } from '../../shared/bonos-realzza';
+import { ResumenEfectiva, ResumenAlfin, resumenEfectiva, resumenAlfin, pagoAlfin, TRAMOS_EFECTIVA } from '../../shared/incentivos-aliados';
 
 @Component({
   selector: 'app-mi-panel',
@@ -123,7 +124,13 @@ export class MiPanelComponent implements OnInit, OnDestroy {
   motosGlobal = 0;                       // motos GLOBAL GO vendidas en el mes
   tarifaMoto = 0;                        // S/ por moto (Realzza: 125 si ≥5 —Lima: 150—, si no 100; Call: 125)
   pagoMotos = 0;                         // motosGlobal * tarifaMoto
-  totalGanar = 0;                        // sueldoBase + comisionVentas + pagoMotos
+  totalGanar = 0;                        // sueldoBase + comisionVentas + pagoMotos (+ aliados en Realzza)
+  // Incentivos por moto de los aliados EFECTIVA y ALFIN (solo Realzza; ver shared/incentivos-aliados.ts).
+  incEfectiva: ResumenEfectiva = resumenEfectiva([]);
+  incAlfin: ResumenAlfin = resumenAlfin([]);
+  readonly tramosEfectiva = TRAMOS_EFECTIVA;
+  readonly opcionesEfectiva = TRAMOS_EFECTIVA.slice().reverse()
+    .map(t => ({ value: t.pago, label: `MAF ≥ ${t.desde.toLocaleString('es-PE')} → S/ ${t.pago}` }));
   get aplicaSueldo(): boolean { return this.esCall || this.esRealzza; }
 
   // ── Mi sueldo estimado (VENDEDOR DE SEDE): comisión electro/melamina/motos + bonos ──
@@ -139,6 +146,11 @@ export class MiPanelComponent implements OnInit, OnDestroy {
   simTarifaMoto = 0;                     // S/ por moto según la cantidad simulada
   simPagoMotos = 0;                      // simMotos * simTarifaMoto
   simTotal = 0;                          // base + comisión + motos simulados
+  simMotosEfectiva = 0;                  // Realzza: motos Efectiva a simular
+  simTramoEfectiva = 70;                 // S/ por moto Efectiva según el MAF elegido (50/70/100)
+  simMotosAlfin = 0;                     // Realzza: motos Alfin (MAF > 3,000) a simular
+  simPagoEfectiva = 0;
+  simPagoAlfin = 0;
 
   // Escala de bonos por MONTO VENDIDO del mes. Son las mismas tablas que muestran
   // Ventas Call y Ventas Realzza; se toma el mayor tramo cuyo umbral ≤ monto vendido.
@@ -1083,11 +1095,24 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     this.tarifaMoto = this.tarifaPorMotos(this.motosGlobal);
     this.pagoMotos = this.motosGlobal * this.tarifaMoto;
 
-    this.totalGanar = this.sueldoBase + this.comisionVentas + this.pagoMotos;
+    // Aliados EFECTIVA / ALFIN (Realzza): motos del mes al cierre, con su MAF (monto de la moto).
+    const motosDe = (ent: string) => this.esRealzza
+      ? this.todas.filter(r =>
+          cuentaOperacion(r) &&
+          Number(r.anio_cv) === ay && Number(r.mes_cv) === am &&
+          (r.tipo_producto ?? '').toString().toUpperCase().includes('MOTO') &&
+          (r.entidad ?? '').toString().toUpperCase().includes(ent)).map(r => Number(r.monto_consolidado) || 0)
+      : [];
+    this.incEfectiva = resumenEfectiva(motosDe('EFECTIVA'));
+    this.incAlfin = resumenAlfin(motosDe('ALFIN'));
+
+    this.totalGanar = this.sueldoBase + this.comisionVentas + this.pagoMotos + this.incEfectiva.pago + this.incAlfin.pago;
 
     // El simulador parte de los valores reales del mes; el asesor puede editarlos.
     this.simVentas = Math.round(monto);
     this.simMotos = this.motosGlobal;
+    this.simMotosEfectiva = this.incEfectiva.motos - this.incEfectiva.sinIncentivo;
+    this.simMotosAlfin = this.incAlfin.motos;
     this.calcularSimulacion();
   }
 
@@ -1137,7 +1162,28 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     this.simComision = this.bonoPorMonto(v);
     this.simTarifaMoto = this.tarifaPorMotos(n);
     this.simPagoMotos = n * this.simTarifaMoto;
-    this.simTotal = this.sueldoBase + this.simComision + this.simPagoMotos;
+    const ne = this.esRealzza ? Math.max(0, Math.floor(Number(this.simMotosEfectiva) || 0)) : 0;
+    const na = this.esRealzza ? Math.max(0, Math.floor(Number(this.simMotosAlfin) || 0)) : 0;
+    this.simPagoEfectiva = ne * (Number(this.simTramoEfectiva) || 0);
+    this.simPagoAlfin = pagoAlfin(na);
+    this.simTotal = this.sueldoBase + this.simComision + this.simPagoMotos + this.simPagoEfectiva + this.simPagoAlfin;
+  }
+
+  /** Detalle Efectiva: "2 × S/ 70 · 1 × S/ 50" (+ las que no llegan a 4,000). */
+  get detalleEfectiva(): string {
+    const p = this.incEfectiva.porTramo.filter(t => t.n).map(t => `${t.n} × S/ ${t.pago}`);
+    if (this.incEfectiva.sinIncentivo) p.push(`${this.incEfectiva.sinIncentivo} bajo S/ 4,000`);
+    return p.length ? p.join(' · ') : 'Sin motos este mes';
+  }
+  /** Detalle Alfin: "1ª 150 · 2ª 100 · 2 × 170". */
+  get detalleAlfin(): string {
+    const n = this.incAlfin.motos;
+    const p: string[] = [];
+    if (n >= 1) p.push('1ª S/ 150');
+    if (n >= 2) p.push('2ª S/ 100');
+    if (n >= 3) p.push(`${n - 2} × S/ 170`);
+    if (this.incAlfin.sinIncentivo) p.push(`${this.incAlfin.sinIncentivo} con MAF ≤ 3,000`);
+    return p.length ? p.join(' · ') : 'Sin motos este mes';
   }
 
   /** El asesor cambia el mes del cálculo de sueldo. */

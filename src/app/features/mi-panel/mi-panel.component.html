@@ -235,7 +235,7 @@
           </div>
 
           <!-- Desglose -->
-          <div class="mp-sueldo-grid">
+          <div class="mp-sueldo-grid" [class.rz]="esRealzza">
             <div class="msd base">
               <div class="msd-h"><mat-icon>badge</mat-icon> Sueldo base</div>
               <div class="msd-v">{{ soles(sueldoBase) }}</div>
@@ -253,10 +253,26 @@
                 <span *ngIf="esRealzza">({{ motosGlobal >= 5 ? '≥5' : '<5' }})</span>
               </div>
             </div>
+            <ng-container *ngIf="esRealzza">
+              <div class="msd efectiva">
+                <div class="msd-h"><mat-icon>two_wheeler</mat-icon> Motos EFECTIVA
+                  <span class="msd-n">{{ incEfectiva.motos }}</span></div>
+                <div class="msd-v">{{ soles(incEfectiva.pago) }}</div>
+                <div class="msd-x">{{ detalleEfectiva }}</div>
+                <div class="msd-t">S/ 50 desde MAF 4,000 · S/ 70 desde 6,000 · S/ 100 desde 9,000</div>
+              </div>
+              <div class="msd alfin">
+                <div class="msd-h"><mat-icon>two_wheeler</mat-icon> Motos ALFIN
+                  <span class="msd-n">{{ incAlfin.motos }}</span></div>
+                <div class="msd-v">{{ soles(incAlfin.pago) }}</div>
+                <div class="msd-x">{{ detalleAlfin }}</div>
+                <div class="msd-t">MAF mayor a 3,000 · 1ª S/ 150 · 2ª S/ 100 · desde la 3ª S/ 170 c/u</div>
+              </div>
+            </ng-container>
             <div class="msd total">
               <div class="msd-h"><mat-icon>payments</mat-icon> Total a cobrar</div>
               <div class="msd-v">{{ soles(totalGanar) }}</div>
-              <div class="msd-x">Base + comisión + motos</div>
+              <div class="msd-x">{{ esRealzza ? 'Base + comisión + motos de aliados' : 'Base + comisión + motos' }}</div>
             </div>
           </div>
 
@@ -279,9 +295,26 @@
                 <dx-number-box [(value)]="simMotos" [min]="0" [step]="1" format="#,##0"
                   stylingMode="outlined" [showSpinButtons]="true" (onValueChanged)="calcularSimulacion()"></dx-number-box>
               </div>
+              <ng-container *ngIf="esRealzza">
+                <div class="msim-f">
+                  <label><mat-icon>two_wheeler</mat-icon> Motos EFECTIVA</label>
+                  <dx-number-box [(value)]="simMotosEfectiva" [min]="0" [step]="1" format="#,##0"
+                    stylingMode="outlined" [showSpinButtons]="true" (onValueChanged)="calcularSimulacion()"></dx-number-box>
+                </div>
+                <div class="msim-f">
+                  <label><mat-icon>sell</mat-icon> MAF de las motos Efectiva</label>
+                  <dx-select-box [items]="opcionesEfectiva" [(value)]="simTramoEfectiva" displayExpr="label" valueExpr="value"
+                    stylingMode="outlined" (onValueChanged)="calcularSimulacion()"></dx-select-box>
+                </div>
+                <div class="msim-f">
+                  <label><mat-icon>two_wheeler</mat-icon> Motos ALFIN (MAF &gt; 3,000)</label>
+                  <dx-number-box [(value)]="simMotosAlfin" [min]="0" [step]="1" format="#,##0"
+                    stylingMode="outlined" [showSpinButtons]="true" (onValueChanged)="calcularSimulacion()"></dx-number-box>
+                </div>
+              </ng-container>
             </div>
 
-            <div class="mp-sueldo-grid msim-out">
+            <div class="mp-sueldo-grid msim-out" [class.rz]="esRealzza">
               <div class="msd base">
                 <div class="msd-h"><mat-icon>badge</mat-icon> Sueldo base</div>
                 <div class="msd-v">{{ soles(sueldoBase) }}</div>
@@ -299,6 +332,18 @@
                   <span *ngIf="esRealzza">({{ simMotos >= 5 ? '≥5' : '<5' }})</span>
                 </div>
               </div>
+              <ng-container *ngIf="esRealzza">
+                <div class="msd efectiva">
+                  <div class="msd-h"><mat-icon>two_wheeler</mat-icon> Efectiva</div>
+                  <div class="msd-v">{{ soles(simPagoEfectiva) }}</div>
+                  <div class="msd-x">{{ simMotosEfectiva || 0 }} motos × S/ {{ simTramoEfectiva }}</div>
+                </div>
+                <div class="msd alfin">
+                  <div class="msd-h"><mat-icon>two_wheeler</mat-icon> Alfin</div>
+                  <div class="msd-v">{{ soles(simPagoAlfin) }}</div>
+                  <div class="msd-x">{{ simMotosAlfin || 0 }} motos</div>
+                </div>
+              </ng-container>
               <div class="msd total">
                 <div class="msd-h"><mat-icon>savings</mat-icon> Total simulado</div>
                 <div class="msd-v">{{ soles(simTotal) }}</div>
