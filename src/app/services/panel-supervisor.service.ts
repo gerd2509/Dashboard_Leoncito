@@ -9,6 +9,8 @@ export interface MarcaPanel { corte: string; item: number; hora: string | null; 
 export interface CierrePanel { hora: string; tarde: boolean; quien: string | null; }
 export interface AsesorPanel {
   asesor: string; llamadas: number; agenda: number; market: number; kommo: number;
+  /** publicaciones en Market Place validadas hoy (tope 2) y las que faltan revisar */
+  publicaciones?: number; publicacionesPend?: number;
   evaluacion: EstadoAsesorSemana | null; exclusion: string | null;
   seguimiento: string[];          // días de esta semana con anotación (aaaa-mm-dd)
 }
@@ -34,7 +36,7 @@ export interface PanelSupervisor {
   /** Días que cuentan en la semana (sin feriados; entonces incluye el domingo). */
   diasSemana?: string[];
   prueba: boolean; midiendo: boolean; evaluacionesDesde: string;
-  metas: { llamadas: number; agenda: number; market: number; kommo: number; rellamadas: number; motos: number; reportes: number };
+  metas: { llamadas: number; agenda: number; market: number; kommo: number; publicaciones?: number; publicacionesDesde?: string; rellamadas: number; motos: number; reportes: number };
   tiendas: TiendaPanel[];
 }
 export interface AgendaPanel {

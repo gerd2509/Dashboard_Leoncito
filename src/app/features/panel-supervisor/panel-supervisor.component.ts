@@ -25,7 +25,7 @@ import {
 
 type Tab = 'hoy' | 'semana' | 'desempeno' | 'expedientes' | 'publicaciones';
 type EstadoCorte = 'listo' | 'ahora' | 'falta' | 'luego';
-interface FilaEquipo extends AsesorPanel { corto: string; descansa: boolean; avance: number; celdas: { v: number; meta: number; pct: number; aplica: boolean }[]; }
+interface FilaEquipo extends AsesorPanel { corto: string; descansa: boolean; avance: number; celdas: { v: number; meta: number; pct: number; aplica: boolean; pend: number }[]; }
 interface Tarea { icono: string; titulo: string; hecho: number; meta: number; pct: number; texto: string; boton: string; modulo: string; listo: boolean; }
 
 const NOMBRE_TIENDA: Record<string, string> = { 'REALZZA': 'Chiclayo', 'REALZZA PIURA': 'Piura', 'REALZZA LIMA': 'Lima' };
@@ -293,8 +293,11 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
     if (!t || !d) { this.equipo = []; this.tareas = []; this.siguiente = null; return; }
     const M = d.metas;
     this.equipo = t.asesores.map(a => {
-      const celdas = [[a.llamadas, M.llamadas], [a.agenda, M.agenda], [a.market, M.market], [a.kommo, M.kommo]]
-        .map(([v, meta], i) => ({ v, meta, pct: Math.min(100, v / meta * 100), aplica: i < 3 || manejaKommo(a.asesor) }));
+      // 5ª meta: publicaciones en Market Place validadas (desde M.publicacionesDesde); las pendientes no suman.
+      const conPub = !!M.publicaciones && !!M.publicacionesDesde && d.hoy >= M.publicacionesDesde;
+      const celdas = [[a.llamadas, M.llamadas], [a.agenda, M.agenda], [a.market, M.market], [a.kommo, M.kommo], [a.publicaciones || 0, M.publicaciones || 2]]
+        .map(([v, meta], i) => ({ v, meta, pct: Math.min(100, v / meta * 100), aplica: i === 4 ? conPub : i < 3 || manejaKommo(a.asesor),
+          pend: i === 4 ? a.publicacionesPend || 0 : 0 }));
       const usadas = celdas.filter(c => c.aplica);
       return { ...a, corto: this.corto(a.asesor), descansa: t.tienda === 'REALZZA' && this.descansan.has(a.asesor), celdas,
         avance: Math.floor(usadas.reduce((s, c) => s + c.pct, 0) / usadas.length + 1e-6) };   // sin redondear hacia arriba: 89.6 no es 90

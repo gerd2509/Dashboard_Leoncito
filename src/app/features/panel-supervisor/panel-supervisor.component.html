@@ -110,12 +110,13 @@
           <div class="desliza">
             <table class="tabla equipo">
               <thead><tr><th class="l">Asesor</th><th class="mg">% Gestión<small>del día</small></th><th class="m0">Llamadas<small>meta {{ d.metas.llamadas }}</small></th><th class="m1">Agenda<span>mientos</span><small>meta {{ d.metas.agenda }}</small></th>
-                <th class="m2">Market Place<small>meta {{ d.metas.market }}</small></th><th class="m3">KOMMO<small>meta {{ d.metas.kommo }}</small></th></tr></thead>
+                <th class="m2">Market Place<small>meta {{ d.metas.market }}</small></th><th class="m3">KOMMO<small>meta {{ d.metas.kommo }}</small></th>
+                <th class="m4">Publicac. MP<small>meta {{ d.metas.publicaciones || 2 }} válidas</small></th></tr></thead>
               <tbody>
                 <tr *ngFor="let a of equipo; trackBy: porAsesor" [class.gris]="a.descansa">
                   <td class="l" [title]="a.asesor">{{ a.corto }}<small *ngIf="a.descansa">Descansa hoy</small></td>
                   <td class="mg"><span class="estado {{ tono(a.avance) }}" *ngIf="!a.descansa; else nadaG">{{ a.avance }}%</span><ng-template #nadaG><span class="nada">–</span></ng-template></td>
-                  <td *ngFor="let c of a.celdas; let i = index" class="m{{ i }}"><span class="nada" *ngIf="!c.aplica">No aplica</span><span class="cel" *ngIf="c.aplica" [class.ok]="c.v >= c.meta"><b>{{ c.v }}</b><span class="barra mini"><i [style.width.%]="c.pct"></i></span><mat-icon [attr.aria-label]="c.v >= c.meta ? 'Meta cumplida' : null">{{ c.v >= c.meta ? 'check_circle' : '' }}</mat-icon></span></td>
+                  <td *ngFor="let c of a.celdas; let i = index" class="m{{ i }}"><span class="nada" *ngIf="!c.aplica">No aplica</span><span class="cel" *ngIf="c.aplica" [class.ok]="c.v >= c.meta"><b>{{ c.v }}</b><span class="barra mini"><i [style.width.%]="c.pct"></i></span><mat-icon [attr.aria-label]="c.v >= c.meta ? 'Meta cumplida' : null">{{ c.v >= c.meta ? 'check_circle' : '' }}</mat-icon></span><small class="pend" *ngIf="c.aplica && c.pend">+{{ c.pend }} por revisar</small></td>
                 </tr>
               </tbody>
             </table>
