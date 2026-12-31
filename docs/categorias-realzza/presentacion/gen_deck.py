@@ -292,7 +292,7 @@ slides['condiciones'] = sec('condiciones', 'light', '''<p class="eyebrow">Cómo 
 <div class="cards three">
 <div class="card"><p class="num">1</p><h3>Resultado del mes</h3><p>Monto neto vendido (ventas) o motos vendidas (motos).</p></div>
 <div class="card"><p class="num">2</p><h3>Nota de evaluación</h3><p>Promedio de tus notas semanales: 5 variables que califica tu jefe, del 1 al 5.</p></div>
-<div class="card"><p class="num">3</p><h3>Gestión de 90% o más</h3><p>Promedio de cumplimiento de tus metas diarias de gestión.</p></div>
+<div class="card"><p class="num">3</p><h3>Gestión de 90% o más</h3><p>Promedio de tus 5 metas diarias, incluidas las 2 publicaciones en Market Place.</p></div>
 </div>
 <p class="note">Si una condición se queda corta, tu categoría baja o no se da: lo vemos en «Tu categoría la marca el requisito más bajo».</p>''' + FOOT)
 
@@ -355,19 +355,49 @@ slides['nota'] = sec('nota', 'light', '''<p class="eyebrow">Condición 2</p>
 </div>''' + FOOT, 'Ejemplo: semanas 3.4, 3.8, 3.6 y 4.0 dan 3.7 en el mes, que alcanza Plata o Aceleración, pero no Oro ni Turbo (piden 4.0).')
 
 slides['gestion'] = sec('gestion', 'light', '''<p class="eyebrow">Condición 3</p>
-<h2>La gestión: metas diarias, máximo 100% cada una</h2>
-<div class="kpis">
+<h2>La gestión: 5 metas diarias, máximo 100% cada una</h2>
+<div class="kpis k5">
 <div class="kpi"><p class="big">30</p><p>llamadas</p></div>
 <div class="kpi"><p class="big">5</p><p>agendamientos</p></div>
-<div class="kpi"><p class="big">5</p><p>KOMMO</p></div>
 <div class="kpi"><p class="big">5</p><p>Market Place</p></div>
+<div class="kpi"><p class="big">2</p><p>KOMMO</p></div>
+<div class="kpi nuevo"><p class="kn">Nuevo</p><p class="big">2</p><p>publicaciones en Market Place</p></div>
 </div>
 <div class="facts">
 <p>Cada meta del día cuenta hasta 100%: pasarte en una no compensa otra.</p>
 <p><b>Ejemplo:</b> 24 llamadas = 80%; 7 agendamientos = 100% (no 140%).</p>
-<p>Se promedian los días del mes. Para calificar se necesita <b>90% o más</b>.</p>
-<p class="muted">Las mismas metas para las 3 tiendas: Chiclayo, Piura y Lima.</p>
-</div>''' + FOOT)
+<p>Se promedian las metas del día y luego los días del mes. Para calificar se necesita <b>90% o más</b>.</p>
+<p class="muted">Las mismas metas en Chiclayo, Piura y Lima. Quien no maneja KOMMO se mide con las otras 4.</p>
+</div>''' + FOOT, 'Desde el 2 de enero se suma una quinta meta: 2 publicaciones diarias en Market Place, con su captura validada por el jefe de tienda.')
+
+slides['publicaciones'] = sec('publicaciones', 'light', '''<p class="eyebrow">Nuevo · Gestión</p>
+<h2>2 publicaciones diarias en Market Place</h2>
+<div class="cards three pubs">
+<div class="card"><p class="num">1</p><h3>Publica y toma la captura</h3><p>En la captura deben verse la <b>fecha y la hora</b> de la publicación.</p></div>
+<div class="card"><p class="num">2</p><h3>Súbela en Mi Panel</h3><p>El mismo día, antes de las 9 p. m. Dos capturas, una por publicación.</p></div>
+<div class="card"><p class="num">3</p><h3>Tu jefe la valida</h3><p>En el Panel del supervisor, ese mismo día: válida o no válida, con el motivo.</p></div>
+</div>
+<div class="pubx">
+<div class="pubc no"><p class="tag">No es válida si</p>
+<p>No se ve la fecha u hora</p><p>La fecha no es de hoy</p><p>No es una publicación de Market Place</p><p>Es repetida o de otra persona</p><p>No se lee o está borrosa</p></div>
+<div class="pubc si"><p class="tag">Si tu jefe revisa tarde</p>
+<p>Mientras no la revise, queda <b>pendiente</b> y aún no suma.</p>
+<p>Cuando la valida, sale como <b>atención tardía</b>, pero <b>igual te cuenta</b> en el día que publicaste.</p></div>
+</div>''' + FOOT, 'Las publicaciones son diarias y siguen el horario de cada vendedor: en su día de descanso no se piden.')
+
+slides['publicaciones-impacto'] = sec('publicaciones-impacto', 'light', '''<p class="eyebrow">Nuevo · Cómo afecta tu categoría</p>
+<h2>Sin publicaciones no llegas al 90%</h2>
+<table class="cases pubt">
+<tr><th>Un día con las otras 4 metas al 100%</th><th>Publicaciones válidas</th><th>Gestión del día</th></tr>
+<tr><td>30 llamadas · 5 agend. · 5 Market Place · 2 KOMMO</td><td><b>2 de 2</b></td><td><span class="listo">100%</span></td></tr>
+<tr><td>30 llamadas · 5 agend. · 5 Market Place · 2 KOMMO</td><td><b>1 de 2</b></td><td><b>90%</b></td></tr>
+<tr><td>30 llamadas · 5 agend. · 5 Market Place · 2 KOMMO</td><td><b>0</b></td><td><span class="pend">80%</span></td></tr>
+</table>
+<div class="facts tight">
+<p>Las publicaciones valen lo mismo que cualquier otra meta: <b>1 de las 5</b> del día.</p>
+<p>Si no publicas en todo el mes, tu gestión no pasa de <b>80%</b>: <b>no hay categoría</b>, vendas lo que vendas.</p>
+<p>Solo suman las <b>validadas</b>. Una captura no válida no cuenta.</p>
+</div>''' + FOOT, 'Es la llave: aunque venda S/ 130,000 o 15 motos, sin la gestión de 90% no hay categoría ni bono de categoría.')
 
 slides['regla'] = sec('regla', 'light', '''<p class="eyebrow">Cómo se define tu categoría</p>
 <h2>Tu categoría la marca el requisito más bajo</h2>
@@ -406,13 +436,13 @@ slides['ambas'] = sec('ambas', 'light', '''<p class="eyebrow">Ejemplos · ventas
 slides['reglas'] = sec('reglas', 'light', '''<p class="eyebrow">Reglas</p>
 <h2>Reglas del juego</h2>
 <div class="rules">
-<p><b>Monto neto:</b> se descuentan notas de crédito e incautaciones.</p>
-<p><b>Sin derivación:</b> esas ventas no suman al vendedor.</p>
+<p><b>Monto neto:</b> sin notas de crédito ni incautaciones; las ventas sin derivación no suman.</p>
 <p><b>Motos:</b> para el vendedor de la venta, al cierre del mes.</p>
 <p><b>Mes cerrado:</b> no cambia después del cierre.</p>
 <p><b>Reconocimiento:</b> apenas alcanzas un nivel. Insignia y diploma, al cierre.</p>
 <p><b>Cortes:</b> motos, igual en las 3 tiendas; ventas, solo Chiclayo. Se revisan en abril.</p>
 <p><b>Evaluación semanal:</b> la nota del mes es el promedio de las semanas.</p>
+<p><b>Publicaciones MP:</b> 2 al día con captura; solo suman las validadas.</p>
 <p><b>Revisión:</b> puedes pedir que gerencia revise tu caso.</p>
 </div>''' + FOOT)
 
@@ -422,11 +452,13 @@ slides['vista'] = sec('vista', 'light', '''<p class="eyebrow">Seguimiento</p>
 <div class="card panel"><p class="tag">Vendedor · Mi Panel</p>
 <p class="row">Tu categoría de hoy y cuánto falta para la siguiente</p>
 <p class="row">Tu nota, tu gestión y el requisito que te frena</p>
+<p class="row">Tus 2 publicaciones del día: subes la captura ahí mismo</p>
 <p class="row">Tus insignias y diplomas ganados</p>
 <p class="row">Un reconocimiento apenas alcanzas un nivel</p></div>
 <div class="card panel"><p class="tag">Jefe de tienda · Categorías Realzza</p>
 <p class="row">Ranking del mes por tienda</p>
 <p class="row">Vendedores con evaluación pendiente</p>
+<p class="row">Publicaciones por validar del día</p>
 <p class="row">Quién está cerca del siguiente nivel</p></div>
 </div>''' + FOOT, 'Las láminas que siguen muestran cómo se vería Mi Panel. Son modelos con datos de ejemplo: aún no está en el sistema.')
 
@@ -630,6 +662,7 @@ slides['pendientes'] = sec('pendientes', 'dark', '''<p class="eyebrow">Resumen</
 <p><b>Niveles:</b> Bronce, Plata, Oro y Diamante en ventas; Arranque, Aceleración, Turbo y Nitro en motos.</p>
 <p><b>Tiendas:</b> Chiclayo con ventas y motos; Piura y Lima solo con motos.</p>
 <p><b>Requisitos:</b> gestión de 90% o más y nota mínima de 3.0, 3.5, 4.0 o 4.5 según el nivel.</p>
+<p><b>Gestión:</b> 5 metas diarias, incluidas 2 publicaciones en Market Place validadas.</p>
 <p><b>Bonos:</b> S/ 100, 200, 300 y 500. Ventas y motos se suman, además de los bonos actuales.</p>
 <p><b>Inicio:</b> 2 de enero de 2027. Primer cierre a inicios de febrero.</p>
 </div>''', 'Siguen en evaluación otros beneficios: prioridad de descanso, vale de combustible y prioridad de leads.')
@@ -641,7 +674,7 @@ slides['cierre'] = sec('cierre', 'dark cover ruge', f'''<div class="cover-txt">
 </div>
 <div class="portada">{ri('leon-moto-nitro-anim', 'pm', 'León Realzza en su moto Nitro', 800, 450)}</div>''')
 
-order = ['cover', 'objetivo', 'temporadas', 'dos', 'tiendas', 'condiciones', 'niveles-ventas', 'niveles-motos', 'nota', 'gestion', 'regla', 'si-falta', 'ambas', 'reglas',
+order = ['cover', 'objetivo', 'temporadas', 'dos', 'tiendas', 'condiciones', 'niveles-ventas', 'niveles-motos', 'nota', 'gestion', 'publicaciones', 'publicaciones-impacto', 'regla', 'si-falta', 'ambas', 'reglas',
          'bonos-categorias', 'beneficios', 'vista', 'panel-chiclayo', 'panel-piura-lima', 'panel-ganar', 'reconocimiento', 'mis-insignias', 'diploma', 'mascotas', 'leones-ventas', 'leones-motos', 'cub-ventas', 'cub-motos', 'cub-combo', 'cub-matriz', 'insignias', 'cronograma', 'pendientes', 'cierre']
 
 for k, v in slides.items():

@@ -58,7 +58,7 @@ section.cover { flex-direction: row; align-items: center; justify-content: space
 .grid4 { flex-wrap: wrap; }
 .grid4 .card { flex: 1 1 700px; padding: 36px 48px; gap: 12px; }
 .panel { gap: 24px; }
-.panel .row { font-size: 32px; color: var(--ink); padding-bottom: 20px; border-bottom: 2px solid var(--line); }
+.panel .row { font-size: 32px; color: var(--ink); padding-bottom: 16px; border-bottom: 2px solid var(--line); }
 
 /* datos */
 .facts { margin-top: 56px; display: flex; flex-direction: column; gap: 16px; }
@@ -323,3 +323,23 @@ section.ruge { background: linear-gradient(115deg, #0B1A33 0%, #123A6B 45%, #7A2
 .pbt h3 { font-size: 40px; color: var(--ink); }
 .pbt p { font-size: 28px; }
 .pbono .pbm { font-family: 'Oswald', 'Trebuchet MS', sans-serif; font-size: 64px; line-height: 1; font-weight: 700; color: var(--blue); }
+
+/* publicaciones Market Place (nuevo) */
+.kpis.k5 { gap: 28px; }
+.kpis.k5 .kpi { padding: 32px 30px; }
+.kpis.k5 .kpi .big { font-size: 104px; }
+.kpi.nuevo { background: var(--blue); position: relative; }
+.kpi.nuevo .big { color: #FFFFFF; }
+.kpi.nuevo p { color: #DCE8F7; }
+.kpi .kn { position: absolute; top: 18px; right: 20px; font-size: 20px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  background: var(--gold); color: var(--ink) !important; padding: 4px 12px; border-radius: 10px; }
+.pubs .card { padding: 36px 40px; gap: 14px; }
+.pubs .card p { font-size: 28px; }
+.pubx { display: flex; gap: 40px; margin-top: 24px; }
+.pubc { flex: 1; border-radius: 24px; padding: 24px 36px; display: flex; flex-direction: column; gap: 6px; }
+.pubc p { font-size: 27px; color: var(--ink); }
+.pubc.no { background: #FDECEC; border: 2px solid #F3C3C3; }
+.pubc.no .tag { color: #B3261E; }
+.pubc.no p:not(.tag)::before { content: '✕  '; color: #B3261E; font-weight: 700; }
+.pubc.si { background: #EAF4FF; border: 2px solid #C8DDF5; }
+.pubt td:last-child, .pubt th:last-child { text-align: center; }
