@@ -30,13 +30,15 @@ import { LionIconComponent } from '../../shared/lion-icon/lion-icon.component';
 import { MisAgendamientosComponent, ResumenAgenda } from './mis-agendamientos/mis-agendamientos.component';
 import { MisExpedientesComponent } from './mis-expedientes/mis-expedientes.component';
 import { MisPublicacionesComponent } from './mis-publicaciones/mis-publicaciones.component';
+import { MiRugeComponent } from './mi-ruge/mi-ruge.component';
+import { METAS_GESTION_MES } from '../../shared/gestion-mes';
 import { cuentaOperacion } from '../../shared/cierre-mes';
 import { claveBonoRz } from '../../shared/bonos-realzza';
 import { ResumenEfectiva, ResumenAlfin, resumenEfectiva, resumenAlfin, pagoAlfin, TRAMOS_EFECTIVA } from '../../shared/incentivos-aliados';
 
 @Component({
   selector: 'app-mi-panel',
-  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, SkeletonComponent, LionIconComponent, MisAgendamientosComponent, MisExpedientesComponent, MisPublicacionesComponent],
+  imports: [...SHARED_MATERIAL_IMPORTS, ...DX_COMMON_MODULES, SkeletonComponent, LionIconComponent, MisAgendamientosComponent, MisExpedientesComponent, MisPublicacionesComponent, MiRugeComponent],
   templateUrl: './mi-panel.component.html',
   styleUrl: './mi-panel.component.css',
 })
@@ -311,10 +313,11 @@ export class MiPanelComponent implements OnInit, OnDestroy {
   private readonly MOTIVO_AGENDA = 'CONSULTARÁ - AGENDAR PARA RESPUESTA (INTERNO)';
   // Metas diarias por asesor de Realzza Chiclayo: gestión normal (llamadas), agendamientos
   // (cuentan de CUALQUIER gestión normal, ya se calculan así arriba), KOMMO y Market Place.
-  private readonly META_RZ_LLAMADAS = 50;
-  private readonly META_RZ_AGENDA = 5;
-  private readonly META_RZ_KOMMO = 5;
-  private readonly META_RZ_MARKET = 5;
+  // Desde enero 2027: las metas de Ruge Realzza (shared/gestion-mes.ts): 30 / 5 / 2 KOMMO / 5 Market Place.
+  private readonly META_RZ_LLAMADAS = METAS_GESTION_MES.llamadas;
+  private readonly META_RZ_AGENDA = METAS_GESTION_MES.agenda;
+  private readonly META_RZ_KOMMO = METAS_GESTION_MES.kommo;
+  private readonly META_RZ_MARKET = METAS_GESTION_MES.market;
   // KOMMO del día
   kommoTotal = 0; kommoContacto = 0; kommoNoContacto = 0;
   // Market Place del día
@@ -906,6 +909,7 @@ export class MiPanelComponent implements OnInit, OnDestroy {
         this.construirMesesSueldo();
         this.calcularSueldo();
         this.cargando = false;
+        this.rugeVersion++;
       },
       error: () => { this.error = 'No se pudieron cargar tus ventas.'; this.cargando = false; },
     });
@@ -1061,14 +1065,9 @@ export class MiPanelComponent implements OnInit, OnDestroy {
    *    5 o más (Lima: 150 desde la 5ta), 100 si son menos. Call: siempre 125.
    * El monto real del mes = + venta (mes de CV) − afectación NC/incaut. (mes de AF).
    */
-  calcularSueldo(): void {
-    if (!this.aplicaSueldo) return;
-    const [ay, am] = (this.sueldoMesSel || '').split('-').map(Number);
-    if (!ay || !am) { this.montoVendidoMes = this.comisionVentas = this.motosGlobal = this.pagoMotos = 0; this.totalGanar = this.sueldoBase; return; }
-
-    // Realzza (nov-2026+): mismo criterio que Pago de Bonos (shared/bonos-realzza.ts). Las
-    // ventas que vienen de Call (tipo base CALL) se pagan en la fila CALL, no al vendedor
-    // de la tienda: no suman a su comisión, y su NC tampoco le resta.
+  /** Monto real del mes: + venta (mes de CV) − NC/incautación (mes de AF). Realzza desde nov-2026: sin
+   *  las ventas que se pagan en la fila CALL (criterio de Pago de Bonos). Lo usan el sueldo y Ruge Realzza. */
+  private montoRealMes(ay: number, am: number): number {
     const excluirCall = !this.esCallSueldo && (ay > 2026 || (ay === 2026 && am >= 11));
     const vaACall = (r: any) => excluirCall && claveBonoRz(r.vendedor, r.tipo_base,
       new Date(+r.anio_cv, (+r.mes_cv || 1) - 1, +r.dia_cv || 1)) === 'CALL';
@@ -1079,6 +1078,27 @@ export class MiPanelComponent implements OnInit, OnDestroy {
       if (Number(r.anio_cv) === ay && Number(r.mes_cv) === am) monto += m;
       if (this.esReductor(r) && Number(r.anio_af) === ay && Number(r.mes_af) === am) monto -= m;
     }
+    return monto;
+  }
+
+  // ── Ruge Realzza (tarjeta <app-mi-ruge>): monto neto y motos del mes, contadas al cierre (como Foco 12). ──
+  rugeVersion = 0;
+  readonly rugeResultado = (ay: number, am: number): { monto: number; motos: number } | null => {
+    if (this.cargando) return null;
+    const motos = this.todas.filter(r => cuentaOperacion(r) && Number(r.anio_cv) === ay && Number(r.mes_cv) === am &&
+      (r.tipo_producto ?? '').toString().toUpperCase().includes('MOTO')).length;
+    return { monto: this.montoRealMes(ay, am), motos };
+  };
+
+  calcularSueldo(): void {
+    if (!this.aplicaSueldo) return;
+    const [ay, am] = (this.sueldoMesSel || '').split('-').map(Number);
+    if (!ay || !am) { this.montoVendidoMes = this.comisionVentas = this.motosGlobal = this.pagoMotos = 0; this.totalGanar = this.sueldoBase; return; }
+
+    // Realzza (nov-2026+): mismo criterio que Pago de Bonos (shared/bonos-realzza.ts). Las
+    // ventas que vienen de Call (tipo base CALL) se pagan en la fila CALL, no al vendedor
+    // de la tienda: no suman a su comisión, y su NC tampoco le resta.
+    const monto = this.montoRealMes(ay, am);
     this.montoVendidoMes = monto;
 
     // Comisión por bono según el monto vendido (mismo escalonado que Ventas Call/Realzza).

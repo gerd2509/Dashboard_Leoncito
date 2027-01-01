@@ -23,6 +23,9 @@ import {
 } from '../../shared/gestion-mes';
 import { HorarioCambio, HorarioReglas, HorariosService, estadoDiaAsesor } from '../../services/horarios.service';
 import { manejaKommo } from '../../shared/asesores';
+import { CargaVentasService } from '../../services/carga-ventas.service';
+import { TIENDAS_RZ, calcularBonosRealzza, ventaBonoDesdeFila, VentaBonoRz } from '../../shared/bonos-realzza';
+import { RUGE_DESDE as RUGE_MES_DESDE, ResultadoRuge, calcularRuge, categoriasDeTienda, textoEstadoRuge } from '../../shared/ruge-categorias';
 /** Notas que exigen comentario. */
 const NOTAS_CON_COMENTARIO = [1, 2, 5];
 
@@ -54,6 +57,8 @@ interface Fila {
   semanas: NotaSemanal[];        // notas semanales Ruge del mes (por lunes)
   notaSem: number | null;        // promedio de las notas semanales
   gestion: GestionMes | null;    // % de gestión del mes (null = sin dato o mes futuro)
+  monto: number;                 // monto neto del mes (regla de Pago de Bonos)
+  ruge: ResultadoRuge[] | null;  // categorías Ruge Realzza del mes (null = antes de ene-2027)
 }
 
 /** Gestión del mes ya indexada por asesor + horarios de Chiclayo. */
@@ -82,6 +87,8 @@ export class EvaluacionVendedorComponent implements OnInit {
   private auth = inject(AuthService);
   private cap = inject(CapSedesService);
   private horarios = inject(HorariosService);
+  private ventasSrv = inject(CargaVentasService);
+  readonly textoRuge = textoEstadoRuge;
   // Gestión del mes (misma fórmula que el Panel de Supervisión y la medición de Cierre de Gestión).
   readonly ambitosGestion = AMBITOS_GESTION;
   readonly metasGestion = METAS_GESTION_MES;
@@ -113,7 +120,7 @@ export class EvaluacionVendedorComponent implements OnInit {
   tiendaSel = this.tiendas.length > 1 ? '' : (this.tiendas[0]?.id || 'REALZZA');
   anio = new Date().getFullYear();
   mes = new Date().getMonth() + 1;
-  filtroEstado: '' | 'critico' | 'fuera' | 'foco' | 'sinEval' = '';
+  filtroEstado: '' | 'critico' | 'fuera' | 'foco' | 'sinEval' | 'cerca' = '';
 
   cargando = false;
   mensaje = ''; tipoMensaje: 'ok' | 'error' = 'ok';
@@ -191,14 +198,18 @@ export class EvaluacionVendedorComponent implements OnInit {
       this.semanasMes = this.calcularSemanas();
       this.semanasFicha = this.conSemanaEnCurso(this.semanasMes);
       const sems = this.semanasFicha;
-      const [mot, ev, notasSem, , , datosGestion] = await Promise.all([
+      const conRuge = `${this.anio}-${String(this.mes).padStart(2, '0')}` >= RUGE_MES_DESDE;
+      const [mot, ev, notasSem, , , datosGestion, filasMonto] = await Promise.all([
         lastValueFrom(this.srv.motos(this.anio, this.mes)),
         lastValueFrom(this.srv.delMes(this.anio, this.mes)),
         sems.length ? lastValueFrom(this.srv.notasSemanales(sems[0].lunes, sems[sems.length - 1].lunes)).catch(e => { console.error(e); return null; }) : Promise.resolve([] as NotaSemanal[]),
         this.asesores.cargar(),
         this.cargarCumplimiento(),
         this.cargarGestion(),
+        conRuge ? lastValueFrom(this.ventasSrv.obtenerVentasRealzzaModulo(this.anio)).catch(e => { console.error(e); return null; }) : Promise.resolve(null),
       ]);
+      this.montoError = conRuge && filasMonto === null;
+      const montos = this.montosDelMes(filasMonto || []);
       this.gestionError = datosGestion === null;
       // El servidor dice qué tiendas tiene a cargo (sede de la cuenta o, si es "todas", las del CAP).
       if (Array.isArray(ev?.tiendas)) {
@@ -273,7 +284,15 @@ export class EvaluacionVendedorComponent implements OnInit {
             semanas: semPorVend.get(vendedor) || [],
             notaSem: this.promedioSemanas(semPorVend.get(vendedor) || []),
             gestion: this.gestionDe(vendedor, t, datosGestion, hoy),
+            monto: montos.get(vendedor) || 0,
+            ruge: null,
           });
+          const f = filas[filas.length - 1];
+          if (conRuge) {
+            const entrada = { monto: f.monto, motos: f.motos, nota: f.notaSem, gestion: f.gestion?.pct ?? null,
+              semanasSinNota: this.semanasMes.filter(s => s.estado === 'pendiente' && !f.semanas.some(n => n.semana === s.lunes)).length };
+            f.ruge = categoriasDeTienda(t).map(c => calcularRuge(c, entrada));
+          }
         }
       }
       // Por motos vendidas de mayor a menor (empate: más ventas totales, luego nombre).
@@ -283,6 +302,35 @@ export class EvaluacionVendedorComponent implements OnInit {
       console.error(e);
       this.aviso('No se pudieron cargar los datos.', 'error');
     } finally { this.cargando = false; }
+  }
+
+  // ───────────── Ruge Realzza ─────────────
+  montoError = false;
+  /** Monto neto del mes por vendedor con la fórmula única de Pago de Bonos (shared/bonos-realzza.ts). */
+  private montosDelMes(rows: any[]): Map<string, number> {
+    const out = new Map<string, number>();
+    const ventas = rows.map(ventaBonoDesdeFila).filter((x): x is VentaBonoRz => !!x);
+    if (!ventas.length) return out;
+    const desde = new Date(this.anio, this.mes - 1, 1), fin = new Date(this.anio, this.mes, 0), hoy = new Date();
+    const hasta = hoy < fin ? hoy : fin;
+    const tiendaDe = (v: string, f: string) => this.asesores.tiendaDeVendedor(v, f);
+    for (const t of TIENDAS_RZ) {
+      for (const f of calcularBonosRealzza(ventas, t, desde, hasta, tiendaDe).filas) {
+        if (f.clave === 'CALL' || f.clave === 'BRILLA') continue;
+        out.set(f.clave, (out.get(f.clave) || 0) + f.neto);
+      }
+    }
+    return out;
+  }
+  /** «Cerca del siguiente nivel»: le falta 20 % o menos para subir por resultado. */
+  cercaDeSubir(f: Fila): boolean { return !!f.ruge?.some(r => r.siguiente && r.siguiente.pct >= 80); }
+  get kCerca(): number { return this.base.filter(f => this.cercaDeSubir(f)).length; }
+  get kConCategoria(): number { return this.base.filter(f => f.ruge?.some(r => r.estado === 'gana')).length; }
+  get conRuge(): boolean { return `${this.anio}-${String(this.mes).padStart(2, '0')}` >= RUGE_MES_DESDE; }
+  tituloRuge(f: Fila, r: ResultadoRuge): string {
+    const valor = r.cat === 'ventas' ? `S/ ${Math.round(r.valor).toLocaleString('es-PE')}` : `${r.valor} motos`;
+    const sig = r.siguiente ? ` · faltan ${r.cat === 'ventas' ? 'S/ ' + r.siguiente.falta.toLocaleString('es-PE') : r.siguiente.falta + ' motos'} para ${r.siguiente.nivel.nombre}` : '';
+    return `${r.cat === 'ventas' ? 'Ventas' : 'Motos'}: ${valor}${sig} · ${this.textoRuge(r)}${r.bono ? ' · bono S/ ' + r.bono : ''}`;
   }
 
   /** 🟢 anotación hoy/ayer · 🟡 hace 2-3 días · 🔴 más de 3 días o nunca. */
@@ -406,6 +454,7 @@ export class EvaluacionVendedorComponent implements OnInit {
         case 'fuera': return f.estado === 'FUERA DE FOCO';
         case 'foco': return f.estado === 'EN FOCO';
         case 'sinEval': return !f.ev;
+        case 'cerca': return this.cercaDeSubir(f);
         default: return true;
       }
     });
@@ -626,6 +675,8 @@ export class EvaluacionVendedorComponent implements OnInit {
       { header: 'Promedio', key: 'prom', width: 10 }, { header: 'Diagnóstico', key: 'diag', width: 40 }, { header: 'Plan de acción', key: 'plan', width: 40 },
       { header: 'Compromiso motos', key: 'comp', width: 11 }, { header: 'Evaluado por', key: 'por', width: 22 },
       { header: 'Gestión del mes %', key: 'gest', width: 11 }, { header: 'Días medidos', key: 'gdias', width: 9 },
+      { header: 'Monto neto', key: 'monto', width: 12 }, { header: 'Ruge ventas', key: 'rv', width: 24 }, { header: 'Ruge motos', key: 'rm', width: 24 },
+      { header: 'Bono Ruge', key: 'rb', width: 10 },
       { header: 'Seguimiento', key: 'seg', width: 15 }, { header: 'Última bitácora', key: 'ult', width: 13 }, { header: 'Anotaciones del mes', key: 'nb', width: 11 },
       { header: 'Kommo', key: 'kommo', width: 8 }, { header: 'Market Place', key: 'mp', width: 9 }, { header: 'Interesados', key: 'int', width: 10 },
       { header: 'Llamadas', key: 'llam', width: 9 }, { header: 'Ventas (todas)', key: 'ventas', width: 9 },
@@ -639,6 +690,10 @@ export class EvaluacionVendedorComponent implements OnInit {
         prom: f.promedio ?? '', diag: f.ev?.diagnostico || '', plan: f.ev?.plan_accion || '', comp: f.ev?.compromiso_motos ?? '',
         por: f.ev?.evaluado_por || '',
         gest: f.gestion?.pct == null ? '' : Math.floor(f.gestion.pct * 1000 + 1e-6) / 10, gdias: f.gestion?.diasContados ?? '',
+        monto: Math.round(f.monto),
+        rv: f.ruge?.find(r => r.cat === 'ventas') ? this.textoRuge(f.ruge.find(r => r.cat === 'ventas')!) : '',
+        rm: f.ruge?.find(r => r.cat === 'motos') ? this.textoRuge(f.ruge.find(r => r.cat === 'motos')!) : '',
+        rb: f.ruge ? f.ruge.reduce((s, r) => s + r.bono, 0) : '',
         seg: this.textoSeguimiento(f.seguimiento), ult: this.fechaCorta(f.ultimaBitacora), nb: f.nBitacoraMes,
         kommo: f.embudo.kommo, mp: f.embudo.mp, int: f.embudo.interesados, llam: f.embudo.llamadas, ventas: f.ventas,
         cgen: this.convGeneral(f) ?? '', cdni: this.convDni(f) ?? '', cdniTxt: `${f.embudo.compraron || 0} de ${f.embudo.int_dni || 0}`, cmot: this.convMotos(f) ?? '',

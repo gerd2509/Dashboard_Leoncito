@@ -71,6 +71,9 @@
     <!-- Publicaciones en Market Place (Realzza): 2 capturas al día; las valida el jefe de tienda -->
     <app-mis-publicaciones *ngIf="esRealzza"></app-mis-publicaciones>
 
+    <!-- Ruge Realzza (desde ene-2027): categoría del mes en ventas (Chiclayo) y motos, insignias y diplomas -->
+    <app-mi-ruge *ngIf="esRealzza" [vendedor]="vendedor" [resultadoMes]="rugeResultado" [version]="rugeVersion"></app-mi-ruge>
+
     <!-- Expedientes de motos (Realzza): pasos que marca el asesor; los verifica el jefe de tienda -->
     <app-mis-expedientes *ngIf="esRealzza"></app-mis-expedientes>
 

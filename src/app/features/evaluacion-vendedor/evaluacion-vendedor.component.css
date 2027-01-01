@@ -213,3 +213,10 @@ div.kpi { cursor: default; }
 .gm-pend { display: block; font-size: 10px; color: #B45309; white-space: nowrap; }
 @media (max-width: 700px) { .gm-metas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media print { .gm-tabla-wrap { max-height: none; overflow: visible; } }
+
+/* Ruge Realzza */
+.ruge-cel { white-space: nowrap; }
+.rg { display: block; margin: 2px 0; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #eef2f9; color: #546e7a; cursor: help; }
+.rg.gana { background: #eaf6ec; color: #2E7D32; }
+.rg.pendiente { background: #fff4e5; color: #b45309; }
+.rg.sin-gestion, .rg.nota-baja { background: #fdecea; color: #b3261e; }

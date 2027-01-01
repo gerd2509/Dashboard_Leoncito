@@ -1,0 +1,117 @@
+<section class="ruge" *ngIf="mostrar" id="mi-ruge" [class.open]="abierto">
+  <button class="ruge-head" type="button" (click)="abierto = !abierto" [attr.aria-expanded]="abierto">
+    <span class="ruge-ico"><mat-icon>emoji_events</mat-icon></span>
+    <span class="ruge-tit">
+      <b>Ruge Realzza</b>
+      <small>{{ cabecera }}</small>
+    </span>
+    <span class="ruge-sum" *ngIf="actual && !cargando">
+      <ng-container *ngFor="let r of actual.cats; let ultimo = last">
+        <span [class.gana]="r.estado === 'gana'">{{ nombreCat(r.cat) }}: {{ r.estado === 'gana' ? r.nivel!.nombre : (nivelResultado(r)?.nombre || '—') }}</span><span *ngIf="!ultimo"> · </span>
+      </ng-container>
+    </span>
+    <mat-icon class="ruge-chev">expand_more</mat-icon>
+  </button>
+
+  <div class="ruge-body" *ngIf="abierto">
+    <p class="ruge-aviso" *ngIf="!empezo"><mat-icon>event</mat-icon>
+      <span><b>Empieza el 2 de enero de 2027.</b> Desde ese día cuentan tus ventas, tus motos, tu gestión y tu nota semanal.</span></p>
+    <div class="ruge-error" *ngIf="error">{{ error }} <button type="button" class="ruge-link" (click)="cargar()">Reintentar</button></div>
+    <app-skeleton *ngIf="cargando && !actual" tipo="kpis" [columnas]="2" mensaje="Calculando tu categoría…"></app-skeleton>
+
+    <ng-container *ngIf="actual as m">
+      <!-- Tarjetas por categoría -->
+      <div class="ruge-cats" [class.una]="m.cats.length === 1">
+        <article class="ruge-cat" *ngFor="let r of m.cats" [ngClass]="r.cat">
+          <div class="rc-img">
+            <img *ngIf="nivelResultado(r) as n; else sinNivel" [src]="imagen(n.clave)" [alt]="'León ' + n.nombre" loading="lazy">
+            <ng-template #sinNivel><img [src]="imagen(NIVELES[r.cat][0].clave)" alt="" class="gris" loading="lazy"></ng-template>
+          </div>
+          <div class="rc-info">
+            <span class="rc-tag">{{ nombreCat(r.cat) }}</span>
+            <h4>{{ nivelResultado(r) ? 'Vas en ' + nivelResultado(r)!.nombre : 'Aún sin nivel' }}</h4>
+            <p class="rc-dato"><b>{{ valorTexto(r) }}</b>{{ metaTexto(r) }}</p>
+            <div class="rc-barra" *ngIf="r.siguiente"><span [style.width.%]="r.siguiente.pct"></span></div>
+            <p class="rc-falta">{{ faltaTexto(r) }}</p>
+            <p class="rc-estado" [ngClass]="r.estado"><mat-icon>{{ r.estado === 'gana' ? 'verified' : r.estado === 'pendiente' ? 'hourglass_top' : 'info' }}</mat-icon>{{ estadoMes(m, r) }}</p>
+            <ul class="rc-frenos" *ngIf="frenos(m, r).length">
+              <li *ngFor="let t of frenos(m, r)">{{ t }}</li>
+            </ul>
+          </div>
+          <!-- Escalera de niveles -->
+          <ol class="rc-escalera">
+            <li *ngFor="let n of NIVELES[r.cat]; let i = index" [class.hecho]="r.porResultado >= n.n" [class.actual]="r.nivel?.n === n.n">
+              <img [src]="insignia(n.clave)" alt="" loading="lazy">
+              <b>{{ n.nombre }}</b>
+              <small>{{ rango(n, i, r.cat) }}</small>
+              <small>nota {{ n.nota.toFixed(1) }} · S/ {{ n.bono }}</small>
+            </li>
+          </ol>
+        </article>
+      </div>
+
+      <!-- Requisitos comunes: la misma gestión y la misma nota valen para ventas y motos -->
+      <div class="ruge-reqs">
+        <div class="rq" [class.ok]="gestionOk(m)" [class.no]="m.gestion != null && !gestionOk(m)">
+          <mat-icon>{{ gestionOk(m) ? 'check_circle' : 'speed' }}</mat-icon>
+          <div><b>{{ pctGestion(m.gestion) }}</b><span>Gestión del mes</span>
+            <small>{{ m.gestion == null ? 'Aún sin días medidos' : gestionOk(m) ? 'Cumple el ' + llave + '% que se pide' : 'La llave es ' + llave + '% o más' }}</small></div>
+        </div>
+        <div class="rq" [class.ok]="m.nota != null && m.nota >= 3" [class.no]="m.nota != null && m.nota < 3">
+          <mat-icon>star</mat-icon>
+          <div><b>{{ m.nota != null ? m.nota.toFixed(1) : '—' }}</b><span>Nota del mes</span><small>{{ textoNota(m) }}</small></div>
+        </div>
+        <div class="rq" [class.no]="m.semanasSinNota > 0">
+          <mat-icon>event_note</mat-icon>
+          <div><b>{{ m.semanasConNota }} / {{ m.semanas }}</b><span>Semanas evaluadas</span>
+            <small>{{ m.semanasSinNota ? 'Falta evaluar ' + m.semanasSinNota : 'Toda semana debe quedar evaluada' }}</small></div>
+        </div>
+      </div>
+      <p class="ruge-nota"><mat-icon>info</mat-icon> Tu categoría es el nivel más bajo entre tu resultado y tu nota, y solo se abre con gestión de {{ llave }}% o más.
+        La insignia, el diploma y el bono se confirman al cierre del mes. El bono se suma a tus bonos actuales.</p>
+
+      <!-- Mis logros -->
+      <button class="ruge-logros-btn" type="button" (click)="abrirLogros()"><mat-icon>military_tech</mat-icon> Mis logros: insignias y diplomas
+        <mat-icon class="ruge-chev" [class.rot]="logrosAbierto">expand_more</mat-icon></button>
+      <div class="ruge-logros" *ngIf="logrosAbierto">
+        <app-skeleton *ngIf="cargandoLogros" tipo="tabla" [filas]="2" [columnas]="4" mensaje="Cargando tus logros…"></app-skeleton>
+        <ng-container *ngIf="!cargandoLogros">
+          <div class="rl-fila" *ngFor="let c of catsTienda">
+            <span class="rl-t">{{ nombreCat(c) }}</span>
+            <div class="rl-ins" *ngFor="let n of NIVELES[c]" [class.gris]="!vecesGanada(c, n.n)">
+              <img [src]="insignia(n.clave)" [alt]="'Insignia ' + n.nombre" loading="lazy">
+              <b>{{ n.nombre }}</b>
+              <small>{{ vecesGanada(c, n.n) ? 'Ganada ' + vecesGanada(c, n.n) + (vecesGanada(c, n.n) === 1 ? ' vez' : ' veces') : 'Por ganar' }}</small>
+            </div>
+          </div>
+          <h5>Mis diplomas</h5>
+          <p class="rl-vacio" *ngIf="!diplomas.length">Aún no tienes diplomas. El primero se entrega al cierre de enero de 2027.</p>
+          <ul class="rl-dip" *ngIf="diplomas.length">
+            <li *ngFor="let d of diplomas">
+              <img [src]="insignia(d.r.nivel!.clave)" alt="">
+              <span><b>{{ mesTexto(d.m) | titlecase }}</b> · {{ d.r.nivel!.nombre }} en {{ d.r.cat }} · bono S/ {{ d.r.bono }}</span>
+              <button type="button" class="ruge-link" (click)="diploma(d.m, d.r)"><mat-icon>download</mat-icon> Descargar</button>
+            </li>
+          </ul>
+        </ng-container>
+      </div>
+    </ng-container>
+  </div>
+</section>
+
+<!-- Reconocimiento: sale apenas alcanzas un nivel (y otra vez al subir) -->
+<div class="ruge-recon" *ngIf="recon" role="dialog" aria-modal="true" aria-label="Reconocimiento Ruge Realzza">
+  <div class="rr-caja" [ngClass]="recon.cat">
+    <i class="rr-conf" *ngFor="let i of [1,2,3,4,5,6,7,8,9,10,11,12,13,14]" [style.left.%]="i * 7" [style.animation-delay.ms]="i * 90"></i>
+    <small class="rr-e">Ruge Realzza · {{ cabecera }}</small>
+    <img class="rr-leon" [src]="imagen(recon.nivel.clave)" [alt]="'León ' + recon.nivel.nombre">
+    <h3>¡Felicidades! Llegaste a {{ recon.nivel.nombre }} en {{ recon.cat }}</h3>
+    <p>{{ reconValor() }}</p>
+    <div class="rr-ins"><img [src]="insignia(recon.nivel.clave)" alt="">
+      <span><b>Insignia {{ recon.nivel.nombre }} y bono de S/ {{ recon.nivel.bono }}</b> Se confirman al cierre, con tu nota y tu gestión.</span></div>
+    <div class="rr-btns">
+      <button type="button" class="rr-sec" (click)="cerrarRecon(true)">Ver qué me falta</button>
+      <button type="button" class="rr-pri" (click)="cerrarRecon()">Continuar</button>
+    </div>
+  </div>
+</div>

@@ -21,6 +21,7 @@ import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { BarraCargaComponent } from '../../shared/skeleton/barra-carga.component';
 import { MedicionProvisionalComponent, ConteoDiaAsesor } from './medicion-provisional/medicion-provisional.component';
 import { detectorAtrasados, clavesCliente } from './medicion-provisional/atrasados';
+import { METAS_GESTION_MES } from '../../shared/gestion-mes';
 
 // Gestión de UNA tienda (Call Center o una de las 3 Realzza) lista para pintar sus 3
 // grillas. `customizeTextoPct` va pre-armado (closure con el % ya calculado) porque
@@ -635,11 +636,19 @@ export class CierreGestionComponent implements OnInit {
     });
   }
 
-  // Metas diarias por asesor — Realzza Chiclayo únicamente (igual que en Mi Panel).
-  private readonly META_RZ_LLAMADAS = 50;
-  private readonly META_RZ_KOMMO = 5;
-  private readonly META_RZ_MARKET = 5;
-  private readonly META_RZ_AGENDA = 5;
+  // Metas diarias por asesor — Realzza Chiclayo (igual que en Mi Panel). Desde enero 2027 son las de
+  // Ruge Realzza (30 llamadas, 5 agendamientos, 2 KOMMO, 5 Market Place, shared/gestion-mes.ts);
+  // los meses anteriores se siguen viendo con las de entonces (50/5/5/5).
+  private metasRzDelMes(): MetasRz {
+    const f: Date = this.formCierreGestion?.value?.fechaGestion || new Date();
+    return f.getFullYear() >= 2027
+      ? { llamadas: METAS_GESTION_MES.llamadas, agenda: METAS_GESTION_MES.agenda, kommo: METAS_GESTION_MES.kommo, market: METAS_GESTION_MES.market }
+      : { llamadas: 50, agenda: 5, kommo: 5, market: 5 };
+  }
+  private get META_RZ_LLAMADAS(): number { return this.metasRzDelMes().llamadas; }
+  private get META_RZ_KOMMO(): number { return this.metasRzDelMes().kommo; }
+  private get META_RZ_MARKET(): number { return this.metasRzDelMes().market; }
+  private get META_RZ_AGENDA(): number { return this.metasRzDelMes().agenda; }
 
   // ══════════ REPORTE DE OBJETIVOS (solo admin) ══════════
   // Quién cumplió su meta diaria en cada ámbito (Llamadas, Agendamientos, KOMMO, Market
@@ -659,11 +668,13 @@ export class CierreGestionComponent implements OnInit {
     { k: 'llamadas', t: 'Llamadas' }, { k: 'agenda', t: 'Agendamientos' },
     { k: 'kommo', t: 'KOMMO' }, { k: 'market', t: 'Market Place' },
   ];
-  reporteMetas: Record<string, MetasRz> = {
-    'REALZZA': { llamadas: 50, agenda: 5, kommo: 5, market: 5 },
-    'REALZZA PIURA': { llamadas: 50, agenda: 5, kommo: 5, market: 5 },
-    'REALZZA LIMA': { llamadas: 50, agenda: 5, kommo: 5, market: 5 },
-  };
+  reporteMetas: Record<string, MetasRz> = this.metasReporte();
+  /** Las 3 tiendas con la misma meta (la del mes elegido); se pueden ajustar en el reporte. */
+  private metasReporte(): Record<string, MetasRz> {
+    const m = () => this.metasRzDelMes();
+    return { 'REALZZA': m(), 'REALZZA PIURA': m(), 'REALZZA LIMA': m() };
+  }
+  private metasReporteMes = '';
 
   reporteVista: 'objetivos' | 'agenda' = 'objetivos';
 
@@ -673,6 +684,8 @@ export class CierreGestionComponent implements OnInit {
       await this.actualizar({ completo: true });
       if (this.mesCargado !== this.claveMes()) return;   // falló: queda el aviso en pantalla
     }
+    // Otro mes: vuelve a las metas de ese mes (las editadas a mano valen mientras se mire el mismo mes).
+    if (this.metasReporteMes !== this.claveMes()) { this.reporteMetas = this.metasReporte(); this.metasReporteMes = this.claveMes(); }
     this.reporteVisible = true;
     this.ventasAgenda = null;   // vuelve a traer las ventas al abrir
     this.atencionExtra = null;  // y las gestiones del mes siguiente

@@ -121,6 +121,13 @@ export interface GestionDiaAsesor {
   publicaciones?: number; publicacionesPend?: number;
 }
 
+/** GET /mi-ruge: lo del asesor de la sesión para su categoría Ruge Realzza. */
+export interface MiRuge {
+  hoy: string; anio: number; mes: number; tienda: string | null;
+  notas: { semana: string; nota: number | null }[];
+  gestion: GestionDiaAsesor[];
+}
+
 /** Evaluación y Plan de Desarrollo por Vendedor — Realzza. */
 
 @Injectable({ providedIn: 'root' })
@@ -155,6 +162,10 @@ export class EvalVendedorService {
   /** Gestión de cada asesor Realzza por día del mes (hasta hoy), sin agendamientos pasados. */
   gestionMes(anio: number, mes: number): Observable<GestionDiaAsesor[]> {
     return this.http.get<GestionDiaAsesor[]>(`${this.g}/ruge/gestion-mes`, { params: new HttpParams().set('anio', anio).set('mes', mes) });
+  }
+  /** Mi Panel (Ruge Realzza): tienda, notas semanales y gestión por día del asesor de la sesión. */
+  miRuge(anio: number, mes: number): Observable<MiRuge> {
+    return this.http.get<MiRuge>(`${this.g}/mi-ruge`, { params: new HttpParams().set('anio', anio).set('mes', mes) });
   }
   supervisores(anio: number, mes: number): Observable<CumplimientoSupervisores> {
     return this.http.get<CumplimientoSupervisores>(`${this.g}/ruge/supervisores`, { params: new HttpParams().set('anio', anio).set('mes', mes) });
