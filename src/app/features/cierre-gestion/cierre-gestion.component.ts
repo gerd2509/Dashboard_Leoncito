@@ -21,7 +21,8 @@ import { SkeletonComponent } from '../../shared/skeleton/skeleton.component';
 import { BarraCargaComponent } from '../../shared/skeleton/barra-carga.component';
 import { MedicionProvisionalComponent, ConteoDiaAsesor } from './medicion-provisional/medicion-provisional.component';
 import { detectorAtrasados, clavesCliente } from './medicion-provisional/atrasados';
-import { METAS_GESTION_MES } from '../../shared/gestion-mes';
+import { DiaEntrada, METAS_GESTION_MES, PUBLICACIONES_DESDE, calcularGestionMes, laborableSinHorario, realVacio } from '../../shared/gestion-mes';
+import { EvalVendedorService, GestionDiaAsesor } from '../../services/eval-vendedor.service';
 
 // Gestión de UNA tienda (Call Center o una de las 3 Realzza) lista para pintar sus 3
 // grillas. `customizeTextoPct` va pre-armado (closure con el % ya calculado) porque
@@ -35,11 +36,13 @@ interface BloqueTienda {
   // Cumplimiento de meta diaria por asesor (TOTAL/meta en cada fila, campo META_PCT) —
   // solo Realzza Chiclayo por ahora, el resto de tiendas aún no tiene metas definidas.
   tieneMetaChiclayo: boolean;
+  /** Realzza: publicaciones MP del día y gestión del mes por asesor (null = Call o sin dato). */
+  pubGestion: any[] | null;
 }
 
 // Reporte de cumplimiento de objetivos (solo admin) — tiendas Realzza.
-type AmbitoRz = 'llamadas' | 'agenda' | 'kommo' | 'market';
-interface MetasRz { llamadas: number; agenda: number; kommo: number; market: number; }
+type AmbitoRz = 'llamadas' | 'agenda' | 'kommo' | 'market' | 'publicaciones';
+interface MetasRz { llamadas: number; agenda: number; kommo: number; market: number; publicaciones: number; }
 interface CeldaObjetivo { real: number; meta: number; pct: number; diasOk: number; cumple: boolean; aplica: boolean; }
 interface FilaObjetivo {
   nombre: string; completo: string;
@@ -89,6 +92,16 @@ export class CierreGestionComponent implements OnInit {
   private cap = inject(CapSedesService);
   private tiendas = new AsesoresPorTienda(this.cap);
   private horariosSvc = inject(HorariosService);
+  private evalSrv = inject(EvalVendedorService);
+  /** Gestión del mes de los asesores Realzza por día (misma fuente y fórmula que Panel del supervisor y
+   *  Evaluación de Vendedores: /ruge/gestion-mes). Trae las publicaciones MP validadas y pendientes. */
+  private gestionMesRz: GestionDiaAsesor[] | null = null;
+  gestionMesError = false;
+  private async cargarGestionMesRz(): Promise<void> {
+    const f: Date = this.formCierreGestion?.value?.fechaGestion || new Date();
+    try { this.gestionMesRz = await lastValueFrom(this.evalSrv.gestionMes(f.getFullYear(), f.getMonth() + 1)); this.gestionMesError = false; }
+    catch (e) { console.error(e); this.gestionMesRz = null; this.gestionMesError = true; }
+  }
   private ventasSvc = inject(CargaVentasService);
 
   // Sede donde Horarios (rotación de día libre) está implementado — hoy solo Realzza
@@ -489,6 +502,7 @@ export class CierreGestionComponent implements OnInit {
       await this.tiendas.cargar();
       const r = this.rangoMes();
       const horariosPromise = this.cargarHorarios(r.desde);
+      const gestionMesPromise = this.cargarGestionMesRz();
       const [dataCall, dataRealzza, dataKOMMO] = await Promise.all([
         lastValueFrom(this.service.getSheetDataCallRango(r)),   // BD gestion_call (mes)
         lastValueFrom(this.service.getSheetDataCampoRango(r)),  // BD gestion_realzza (mes)
@@ -497,6 +511,7 @@ export class CierreGestionComponent implements OnInit {
         lastValueFrom(this.service.getSheetKOMMORango(r))       // BD gestion_kommo (mes)
       ]);
       await horariosPromise;
+      await gestionMesPromise;
       this.dataOriginal = dataCall;
       this.dataRealzza = dataRealzza;
       // this.dataPostVenta = dataPost;
@@ -524,6 +539,7 @@ export class CierreGestionComponent implements OnInit {
         lastValueFrom(this.service.getSheetDataCallRango(rangoHoy)),
         lastValueFrom(this.service.getSheetDataCampoRango(rangoHoy)),
         lastValueFrom(this.service.getSheetKOMMORango(rangoHoy)),
+        this.cargarGestionMesRz(),   // publicaciones validadas en el día y gestión del mes al momento
       ]);
       const d = hoy.getDate(), m = hoy.getMonth() + 1, a = hoy.getFullYear();
       const sinHoy = (arr: any[]) => arr.filter(item => !this.esMismaFecha(item['Marca temporal'], d, m, a));
@@ -631,9 +647,59 @@ export class CierreGestionComponent implements OnInit {
       return {
         key: d.key, nombre: d.nombre, icono: d.icono, claseBarra: d.claseBarra, campoAsesor: d.campoAsesor,
         contactabilidad, kommo, market, pctTotal, tieneMetaChiclayo,
+        pubGestion: d.key === 'CALL' ? null : this.filasPubGestion(d.key, d.asesoresContactab, d.campoAsesor),
         customizeTextoPct: (_arg: any) => pctTotal,
       };
     });
+  }
+
+  // ── Publicaciones MP del día + gestión del mes por asesor (tiendas Realzza) ──
+  private static normNombre(v: string): string {
+    return (v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+  }
+  private static iso(d: Date): string { const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+  /** Gestión de un asesor por fecha (del mes cargado). */
+  private gestionPorFecha(nombre: string): Map<string, GestionDiaAsesor> {
+    const k = CierreGestionComponent.normNombre(nombre);
+    return new Map((this.gestionMesRz || []).filter(g => CierreGestionComponent.normNombre(g.asesor) === k).map(g => [g.fecha, g]));
+  }
+  private filasPubGestion(tienda: string, asesores: { value: string; viewValue: string }[], campoAsesor: string): any[] | null {
+    if (!this.gestionMesRz) return null;
+    const f: Date = this.formCierreGestion?.value?.fechaGestion || new Date();
+    const anio = f.getFullYear(), mes = f.getMonth() + 1, fechaSel = CierreGestionComponent.iso(f);
+    const hoy = CierreGestionComponent.iso(new Date());
+    const conPub = fechaSel >= PUBLICACIONES_DESDE;
+    return asesores.map(a => {
+      const suyo = this.gestionPorFecha(a.viewValue);
+      const delDia = suyo.get(fechaSel);
+      // Gestión del mes: del 1 al día elegido (Chiclayo con Horarios; Piura y Lima, lunes a sábado).
+      const dias: DiaEntrada[] = [];
+      for (let dia = 1; dia <= f.getDate(); dia++) {
+        const fecha = `${anio}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+        if (fecha > hoy) break;
+        const g = suyo.get(fecha);
+        const real = g ? { llamadas: g.llamadas || 0, agenda: g.agenda || 0, market: g.market || 0, kommo: g.kommo || 0, publicaciones: g.publicaciones || 0 } : realVacio();
+        const laborable = tienda === 'REALZZA'
+          ? estadoDiaAsesor(a.viewValue, new Date(anio, mes - 1, dia), this.horariosReglas, this.horariosCambios) === 'trabaja'
+          : laborableSinHorario(fecha, real);
+        dias.push({ fecha, laborable, real, pendPub: g?.publicacionesPend || 0 });
+      }
+      const gm = dias.length ? calcularGestionMes(dias, hoy, manejaKommo(a.viewValue)) : null;
+      const pub = delDia?.publicaciones || 0;
+      return {
+        [campoAsesor]: a.viewValue,
+        'PUBLICACIONES': pub,
+        'PENDIENTES': delDia?.publicacionesPend || 0,
+        'META_PCT': conPub ? Math.min(pub / METAS_GESTION_MES.publicaciones, 1) : null,
+        'GESTION_MES': gm?.pct ?? null,
+        'DIAS_MES': gm?.diasContados || 0,
+      };
+    });
+  }
+  /** Publicaciones validadas de cada asesor en un día (tope 2), para el Reporte de objetivos. */
+  private publicacionesDia(asesores: { value: string; viewValue: string }[], fecha: Date): number[] {
+    const f = CierreGestionComponent.iso(fecha);
+    return asesores.map(a => (f < PUBLICACIONES_DESDE ? 0 : this.gestionPorFecha(a.viewValue).get(f)?.publicaciones || 0));
   }
 
   // Metas diarias por asesor — Realzza Chiclayo (igual que en Mi Panel). Desde enero 2027 son las de
@@ -642,8 +708,8 @@ export class CierreGestionComponent implements OnInit {
   private metasRzDelMes(): MetasRz {
     const f: Date = this.formCierreGestion?.value?.fechaGestion || new Date();
     return f.getFullYear() >= 2027
-      ? { llamadas: METAS_GESTION_MES.llamadas, agenda: METAS_GESTION_MES.agenda, kommo: METAS_GESTION_MES.kommo, market: METAS_GESTION_MES.market }
-      : { llamadas: 50, agenda: 5, kommo: 5, market: 5 };
+      ? { llamadas: METAS_GESTION_MES.llamadas, agenda: METAS_GESTION_MES.agenda, kommo: METAS_GESTION_MES.kommo, market: METAS_GESTION_MES.market, publicaciones: METAS_GESTION_MES.publicaciones }
+      : { llamadas: 50, agenda: 5, kommo: 5, market: 5, publicaciones: 0 };
   }
   private get META_RZ_LLAMADAS(): number { return this.metasRzDelMes().llamadas; }
   private get META_RZ_KOMMO(): number { return this.metasRzDelMes().kommo; }
@@ -667,6 +733,7 @@ export class CierreGestionComponent implements OnInit {
   readonly ambitosRz: { k: AmbitoRz; t: string }[] = [
     { k: 'llamadas', t: 'Llamadas' }, { k: 'agenda', t: 'Agendamientos' },
     { k: 'kommo', t: 'KOMMO' }, { k: 'market', t: 'Market Place' },
+    { k: 'publicaciones', t: 'Publicac. MP' },
   ];
   reporteMetas: Record<string, MetasRz> = this.metasReporte();
   /** Las 3 tiendas con la misma meta (la del mes elegido); se pueden ajustar en el reporte. */
@@ -1117,14 +1184,17 @@ export class CierreGestionComponent implements OnInit {
         const metas = this.reporteMetas[d.key];
         const acc = d.asesores.map(() => ({
           dias: 0, descansos: 0,
-          real: { llamadas: 0, agenda: 0, kommo: 0, market: 0 } as Record<AmbitoRz, number>,
-          diasOk: { llamadas: 0, agenda: 0, kommo: 0, market: 0 } as Record<AmbitoRz, number>,
+          real: { llamadas: 0, agenda: 0, kommo: 0, market: 0, publicaciones: 0 } as Record<AmbitoRz, number>,
+          diasOk: { llamadas: 0, agenda: 0, kommo: 0, market: 0, publicaciones: 0 } as Record<AmbitoRz, number>,
+          diasPub: 0,
         }));
         for (const dia of dias) {
           const fecha = new Date(anio, mes - 1, dia);
           const conteos = this.conteosRealzzaDia(d.asesores, d.nombre, fecha);
+          const pubs = this.publicacionesDia(d.asesores, fecha);
+          const cuentaPub = CierreGestionComponent.iso(fecha) >= PUBLICACIONES_DESDE;
           d.asesores.forEach((a, i) => {
-            const v = conteos[i];
+            const v = { ...conteos[i], publicaciones: pubs[i] };
             const conGestion = ambs.some(k => v[k] > 0);
             const laborable = d.horario
               ? estadoDiaAsesor(a.viewValue, fecha, this.horariosReglas, this.horariosCambios) === 'trabaja'
@@ -1133,6 +1203,7 @@ export class CierreGestionComponent implements OnInit {
             ambs.forEach(k => x.real[k] += v[k]);   // lo gestionado siempre suma
             if (!laborable) { if (d.horario) x.descansos++; return; }
             x.dias++;
+            if (cuentaPub) x.diasPub++;
             ambs.forEach(k => { if (metas[k] > 0 && v[k] >= metas[k]) x.diasOk[k]++; });
           });
         }
@@ -1140,8 +1211,8 @@ export class CierreGestionComponent implements OnInit {
           const x = acc[i];
           const celdas = {} as Record<AmbitoRz, CeldaObjetivo>;
           ambs.forEach(k => {
-            const aplica = this.ambitoAplica(a.viewValue, k);
-            const meta = aplica ? metas[k] * x.dias : 0;
+            const aplica = this.ambitoAplica(a.viewValue, k) && (k !== 'publicaciones' || (metas[k] > 0 && x.diasPub > 0));
+            const meta = aplica ? metas[k] * (k === 'publicaciones' ? x.diasPub : x.dias) : 0;
             celdas[k] = { real: x.real[k], meta, pct: meta > 0 ? x.real[k] / meta : 0, diasOk: aplica ? x.diasOk[k] : 0, cumple: meta > 0 && x.real[k] >= meta, aplica };
           });
           return {
@@ -1164,7 +1235,7 @@ export class CierreGestionComponent implements OnInit {
   /** Llamadas, agendamientos, KOMMO y Market Place de cada asesor en UN día, con los mismos
    *  conteos de las tablas del cierre (mismo orden que `asesores`). */
   private conteosRealzzaDia(asesores: { value: string; viewValue: string }[], sede: string, fecha: Date,
-    realzza = this.dataRealzza, kommoMp = this.dataKOMMO): Record<AmbitoRz, number>[] {
+    realzza = this.dataRealzza, kommoMp = this.dataKOMMO): Record<Exclude<AmbitoRz, 'publicaciones'>, number>[] {
     const C = 'ASESOR REALZZA', E = 'ESTADO DE GESTIÓN REALZZA', MP = 'MARKET PLACE R';
     const previa = this.fechaOverride;
     this.fechaOverride = { dia: fecha.getDate(), mes: fecha.getMonth() + 1, anio: fecha.getFullYear() };
@@ -2111,6 +2182,15 @@ export class CierreGestionComponent implements OnInit {
       if (e.column?.dataField === 'META_PCT' && e.value === null) {
         e.cellElement.textContent = 'No aplica';
         e.cellElement.style.color = '#64748B';
+      } else if (e.column?.dataField === 'GESTION_MES') {
+        // Gestión del mes (llave 90 %): mismo corte que Evaluación de Vendedores.
+        if (e.value == null) { e.cellElement.textContent = '—'; e.cellElement.style.color = '#64748B'; }
+        else {
+          e.cellElement.textContent = `${Math.floor(e.value * 100 + 1e-6)}%`;
+          if (e.value >= 0.9 - 1e-9) this.pintarCelda(e.cellElement, '#4CAF50', 'black');
+          else if (e.value >= 0.7) this.pintarCelda(e.cellElement, '#FFEB3B', 'black');
+          else this.pintarCelda(e.cellElement, '#d68e3bff', 'black');
+        }
       } else if (e.column?.dataField === 'META_PCT') {
         const valor = (e.value ?? 0) * 100;
         if (valor >= 100) { this.pintarCelda(e.cellElement, '#4CAF50', 'white'); }

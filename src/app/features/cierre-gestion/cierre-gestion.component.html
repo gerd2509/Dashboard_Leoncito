@@ -577,6 +577,30 @@
                     </dx-data-grid>
                 </div>
             </div>
+
+            <!-- PUBLICACIONES MP del día + GESTIÓN DEL MES (tiendas Realzza). Misma fórmula que el Panel del
+                 supervisor y Evaluación de Vendedores: 30 llamadas, 5 agendamientos, 5 MP, 2 KOMMO y 2 publicaciones. -->
+            <div class="focqus-elevation cg-pubges mb-4" *ngIf="b.key !== 'CALL'">
+                <div class="team-label-bar" [ngClass]="b.claseBarra">📣 {{ b.nombre }} - PUBLICACIONES MP Y GESTIÓN DEL MES</div>
+                <p class="cg-pubges-aviso" *ngIf="gestionMesError">No se pudo leer la gestión del mes. Pulsa «Actualizar».</p>
+                <dx-data-grid *ngIf="b.pubGestion" [dataSource]="b.pubGestion" [showBorders]="true"
+                    [showColumnLines]="true" [showRowLines]="true" [rowAlternationEnabled]="true"
+                    [columnAutoWidth]="true" (onCellPrepared)="onCellPrepared($event)">
+                    <dxi-column [dataField]="b.campoAsesor" caption="ASESOR" />
+                    <dxi-column dataField="PUBLICACIONES" caption="PUBLICACIONES VALIDADAS (META 2)" />
+                    <dxi-column dataField="PENDIENTES" caption="POR VALIDAR" />
+                    <dxi-column dataField="META_PCT" caption="META PUBLICACIONES" [format]="{ type: 'percent', precision: 0 }" />
+                    <dxi-column dataField="GESTION_MES" caption="GESTIÓN DEL MES (LLAVE 90%)" />
+                    <dxi-column dataField="DIAS_MES" caption="DÍAS MEDIDOS" />
+                    <dxo-summary>
+                        <dxi-total-item alignment="right" [column]="b.campoAsesor" [displayFormat]="'TOTAL'" />
+                        <dxi-total-item alignment="center" column="PUBLICACIONES" summaryType="sum" displayFormat="{0}" />
+                        <dxi-total-item alignment="center" column="PENDIENTES" summaryType="sum" displayFormat="{0}" />
+                    </dxo-summary>
+                </dx-data-grid>
+                <p class="cg-pubges-nota">Publicaciones: solo suman las que validó la jefatura (en el Panel del supervisor). Gestión del mes: del 1 al día elegido,
+                    días laborables (Chiclayo según Horarios; Piura y Lima lunes a sábado); el día en curso entra al terminar; los feriados no se miden.</p>
+            </div>
         </ng-container>
         <!-- ════════════ FIN GESTIÓN POR TIENDA ════════════ -->
 
