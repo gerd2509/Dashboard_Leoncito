@@ -18,7 +18,7 @@ import { CierreDiarioService, CorteCronograma, CRONOGRAMA_REALZZA } from '../../
 import { EvalVendedorService } from '../../services/eval-vendedor.service';
 import { estadoDiaAsesor, HorariosService } from '../../services/horarios.service';
 import { EstadoPush, PushService } from '../../services/push.service';
-import { diasSemanaEvaluacion, letraDia, nombreDia } from '../../shared/semana-evaluacion';
+import { FERIADOS_EVALUACION, diasSemanaEvaluacion, letraDia, nombreDia } from '../../shared/semana-evaluacion';
 import {
   AgendaPanel, AsesorPanel, DiaPanel, MarcaPanel, PanelSupervisor, PanelSupervisorService, ProcesoPanel, TiendaPanel,
 } from '../../services/panel-supervisor.service';
@@ -214,6 +214,7 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
   private calcularSiguiente(): void {
     const t = this.t;
     if (!t) { this.siguiente = null; return; }
+    if (this.esFeriado) { this.siguiente = { texto: 'Hoy es feriado: no se mide a nadie. Los reportes y procesos vuelven a contar el próximo día laborable.', boton: '', accion: '' }; return; }
     const pend = this.cortes.filter(c => ['ahora', 'falta'].includes(this.estadoCorte(c)));
     const actual = pend.find(c => this.estadoCorte(c) === 'ahora') || pend[pend.length - 1];
     if (actual) {
@@ -247,13 +248,17 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
   private corteActual(): CorteCronograma {
     return [...this.cortes].reverse().find(c => this.min(this.horaCorte(c)) <= this.minutos) || this.cortes[0];
   }
+  /** Feriado (FERIADOS_EVALUACION): no se mide ni a vendedores ni a la jefatura. */
+  get esFeriado(): boolean { return !!this.data && FERIADOS_EVALUACION.includes(this.data.hoy); }
   estadoCorte(c: CorteCronograma): EstadoCorte {
     if (this.hechosDe(c) === c.items.length) return 'listo';
+    if (this.esFeriado) return 'luego';
     if (this.min(this.horaCorte(c)) > this.minutos) return 'luego';
     return c === this.corteActual() ? 'ahora' : 'falta';
   }
   textoCorte(c: CorteCronograma): string {
     const n = c.items.length - this.hechosDe(c);
+    if (this.esFeriado && this.estadoCorte(c) !== 'listo') return 'Feriado';
     return { listo: 'Completo', ahora: `Faltan ${n}`, falta: `Quedaron ${n}`, luego: 'Más tarde' }[this.estadoCorte(c)];
   }
   /** El administrador mira; solo la jefatura de la tienda marca. */
@@ -394,6 +399,7 @@ export class PanelSupervisorComponent implements OnInit, OnDestroy {
     const f = new Date(`${d.fecha}T12:00:00`).toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' });
     if (d.estado === 'futuro') return f;
     if (d.estado === 'descanso') return `${f}: sin actividad, se toma como descanso`;
+    if (d.estado === 'feriado') return `${f}: feriado, no se mide`;
     return `${f}: ${d.reportes} de ${this.totalDia} reportes, ${d.controles} re-llamadas, cierre ${d.cierre ? `a las ${d.cierre}${d.aTiempo ? '' : ' (tarde)'}` : 'sin enviar'}`;
   }
 

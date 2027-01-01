@@ -45,8 +45,9 @@ export function calcularGestionMes(dias: DiaEntrada[], hoy: string, kommo: boole
   const pctDia = (fecha: string, r: RealGestion) => { const u = usaDia(fecha); return u.reduce((s, k) => s + Math.min(val(r, k) / METAS_GESTION_MES[k], 1), 0) / u.length; };
   const conGestion = (r: RealGestion) => base.some(k => val(r, k) > 0);
   const salida: DiaGestion[] = dias.map(d => {
+    // Feriado: no se mide. El 25-dic-2026 contaba solo si gestionó; desde 2027 no cuenta nunca.
     const feriado = FERIADOS_EVALUACION.includes(d.fecha);
-    const estado: DiaGestion['estado'] = feriado && !conGestion(d.real) ? 'feriado' : !d.laborable ? 'descanso' : d.fecha === hoy ? 'en-curso' : 'cuenta';
+    const estado: DiaGestion['estado'] = feriado && (d.fecha >= '2027-01-01' || !conGestion(d.real)) ? 'feriado' : !d.laborable ? 'descanso' : d.fecha === hoy ? 'en-curso' : 'cuenta';
     return { ...d, estado, pct: estado === 'descanso' || estado === 'feriado' ? null : pctDia(d.fecha, d.real) };
   });
   let cuentan = salida.filter(d => d.estado === 'cuenta');

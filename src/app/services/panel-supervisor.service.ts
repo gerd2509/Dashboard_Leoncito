@@ -15,7 +15,7 @@ export interface AsesorPanel {
   seguimiento: string[];          // días de esta semana con anotación (aaaa-mm-dd)
 }
 export interface DiaPanel {
-  fecha: string; estado: 'cuenta' | 'descanso' | 'sin' | 'hoy' | 'futuro';
+  fecha: string; estado: 'cuenta' | 'descanso' | 'sin' | 'hoy' | 'futuro' | 'feriado';
   reportes: number; controles: number; cierre: string | null; aTiempo: boolean;
 }
 export interface TiendaPanel {

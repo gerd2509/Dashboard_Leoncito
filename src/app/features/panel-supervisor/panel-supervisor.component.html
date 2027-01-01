@@ -198,7 +198,7 @@
               <span *ngFor="let l of ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do']">{{ l }}</span>
               <ng-container *ngFor="let x of calendario">
                 <i *ngIf="!x" class="hueco"></i>
-                <i *ngIf="x" class="{{ claseDia(x) }}" [title]="textoDia(x)"><small>{{ +x.fecha.slice(8) }}</small>{{ x.estado === 'futuro' ? '' : x.estado === 'descanso' ? 'Desc.' : x.reportes }}</i>
+                <i *ngIf="x" class="{{ claseDia(x) }}" [title]="textoDia(x)"><small>{{ +x.fecha.slice(8) }}</small>{{ x.estado === 'futuro' ? '' : x.estado === 'descanso' ? 'Desc.' : x.estado === 'feriado' ? 'Fer.' : x.reportes }}</i>
               </ng-container>
             </div>
             <div class="ley"><span class="bien">90 % o más</span><span class="medio">70 a 89 %</span><span class="bajo">Menos de 70 %</span><span class="desc">Descanso: un día sin actividad por semana</span></div>

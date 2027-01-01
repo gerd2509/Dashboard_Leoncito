@@ -32,6 +32,7 @@ import { MisExpedientesComponent } from './mis-expedientes/mis-expedientes.compo
 import { MisPublicacionesComponent } from './mis-publicaciones/mis-publicaciones.component';
 import { MiRugeComponent } from './mi-ruge/mi-ruge.component';
 import { METAS_GESTION_MES } from '../../shared/gestion-mes';
+import { FERIADOS_EVALUACION } from '../../shared/semana-evaluacion';
 import { cuentaOperacion } from '../../shared/cierre-mes';
 import { claveBonoRz } from '../../shared/bonos-realzza';
 import { ResumenEfectiva, ResumenAlfin, resumenEfectiva, resumenAlfin, pagoAlfin, TRAMOS_EFECTIVA } from '../../shared/incentivos-aliados';
@@ -399,12 +400,14 @@ export class MiPanelComponent implements OnInit, OnDestroy {
     return this.esRealzza && sedeRealzzaDeUsuario(this.auth.getUsuario()) === 'REALZZA';
   }
 
+  private hoyIsoRz(): string { const d = new Date(), p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
   /** Quien no maneja KOMMO tiene solo 3 metas: llamadas, agendamientos y Market Place. */
   get manejaKommo(): boolean { return manejaKommo(this.vendedor); }
 
   /** Meta del día vs. lo avanzado, por categoría — solo Realzza Chiclayo. */
   get metaGestionDia(): { clave: string; icono: string; actual: number; meta: number; falta: number; pct: number }[] {
     if (!this.esRealzzaChiclayo) return [];
+    if (this.gestEsHoy && FERIADOS_EVALUACION.includes(this.hoyIsoRz())) return [];   // feriado: no se mide
     const items = [
       { clave: 'Llamadas', icono: 'call', actual: this.gestReales, meta: this.META_RZ_LLAMADAS },
       { clave: 'Agendamientos', icono: 'event_available', actual: this.gestAgendamientos, meta: this.META_RZ_AGENDA },

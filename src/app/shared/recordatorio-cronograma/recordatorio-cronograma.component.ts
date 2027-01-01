@@ -4,6 +4,7 @@ import { lastValueFrom, Subscription } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { CierreDiarioService, CorteCronograma, CRONOGRAMA_REALZZA } from '../../services/cierre-diario.service';
 import { esJefaturaRealzza } from '../canal-usuario';
+import { FERIADOS_EVALUACION } from '../semana-evaluacion';
 import { PushService } from '../../services/push.service';
 
 /** Lo que ya se avisó hoy en este navegador, para no repetirlo. */
@@ -117,6 +118,7 @@ export class RecordatorioCronogramaComponent implements OnInit, OnDestroy {
   /** Cada 30 s: si hay un corte de la última hora sin completar y no se avisó, muestra la tarjeta. */
   private async revisar(): Promise<void> {
     if (this.aviso || this.enPanel || this.revisando) return;
+    if (FERIADOS_EVALUACION.includes(this.fechaHoy)) return;   // feriado: no se mide, no hay avisos
     const d = new Date(), ahora = d.getHours() * 60 + d.getMinutes();
     const min = (c: CorteCronograma) => { const [h, m] = this.horaDe(c).split(':').map(Number); return h * 60 + m; };
     const c = [...CRONOGRAMA_REALZZA].reverse().find(x => min(x) <= ahora);
